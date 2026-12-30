@@ -408,6 +408,26 @@ html[data-color-mode="dark"] #main .studio-bulk {
   border-color: var(--mode-line);
 }
 
+html[data-color-mode="dark"] #main :is(.studio-chip, .studio-plan-tools__sort select) {
+  background: var(--mode-panel);
+  border-color: var(--mode-edge);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] #main .studio-chip[aria-pressed="true"] {
+  background: var(--mode-active);
+  border-color: var(--mode-link);
+  color: var(--mode-link);
+}
+
+html[data-color-mode="dark"] #main .studio-plan-tools__sort {
+  color: var(--mode-muted);
+}
+
+html[data-color-mode="dark"] #main .studio-row__card-title {
+  color: var(--mode-text);
+}
+
 html[data-color-mode="dark"] body:not(.is-playing-gift, .is-designing) :is(.btn--outline, .pagination button:not([aria-current="page"])) {
   background: var(--mode-raised);
   color: var(--mode-link);

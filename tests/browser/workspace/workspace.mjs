@@ -18,6 +18,8 @@ const planOrder = {
   amountVnd: 49000,
   refundVnd: 0,
   createdAt: time,
+  product: { kind: 'base', recipients: 20 },
+  designTitle: 'Thiệp Tết nhà mình',
 };
 
 function gifts(base) {
@@ -77,6 +79,7 @@ async function routeWorkspace(page, base, { failFirst, empty }) {
     trash: [{ ...more, archivedAt: time }],
   };
   let shouldFail = failFirst;
+  const planRequests = [];
   await page.route('**/api/studio/**', (route) => {
     const url = new URL(route.request().url());
     const type = url.pathname.split('/').at(-1);
@@ -86,7 +89,10 @@ async function routeWorkspace(page, base, { failFirst, empty }) {
       return route.fulfill({ status: 503, json: { error: 'Test fixture request failed' } });
     }
     const query = url.searchParams.get('q');
-    const items = empty ? [] : !query ? datasets[type] : type === 'gifts' && query === 'bao tram' ? [archived] : [];
+    if (type === 'card-plan-orders') planRequests.push(url.searchParams);
+    // Đơn mẫu đã thanh toán: lọc trạng thái khác thì không có đơn nào.
+    const status = url.searchParams.get('status');
+    const items = empty || (status && status !== 'paid') ? [] : !query ? datasets[type] : type === 'gifts' && query === 'bao tram' ? [archived] : [];
     const totalPages = Math.max(1, Math.ceil(items.length / 10));
     const current = Math.min(totalPages, Number(url.searchParams.get('page')));
     const offset = (current - 1) * 10;
@@ -101,6 +107,7 @@ async function routeWorkspace(page, base, { failFirst, empty }) {
       },
     });
   });
+  return planRequests;
 }
 
 async function assertResponsive(page) {
@@ -243,7 +250,7 @@ export async function runWorkspaceBrowser(base, cookie) {
         await context.addInitScript((locale) => globalThis.localStorage.setItem('momevia-locale', locale), language);
         const page = await context.newPage();
         const empty = width === 320;
-        await routeWorkspace(page, base, { failFirst: width === 390, empty });
+        const planRequests = await routeWorkspace(page, base, { failFirst: width === 390, empty });
         await page.goto(base + '/studio', { waitUntil: 'domcontentloaded' });
         const hero = page.locator('.studio-space__hero');
         const heading = hero.locator('h1');
@@ -352,11 +359,41 @@ export async function runWorkspaceBrowser(base, cookie) {
         );
         await assertResponsive(page);
 
+        const planTools = planSection.locator('[data-plan-tools]');
+        assert.equal(await planTools.isVisible(), false);
         await filter('plans').click();
         assert.equal(await filter('plans').locator('[data-studio-count]').innerText(), '1');
         assert.equal(await planLink.isVisible(), true);
         assert.equal(await giftSection.isVisible(), false);
         assert.equal(await page.locator('[data-studio-filter="orders"]').count(), 0);
+        // Dòng đơn mang tên gói và tên thiệp; thanh lọc chỉ hiện khi xem riêng nhóm đơn.
+        const planRow = planSection.locator('.studio-row--order');
+        assert.equal(
+          (await planRow.locator('h3').innerText()).trim(),
+          language === 'en' ? 'Plan for 20 recipients' : 'Gói 20 người nhận',
+        );
+        assert.match(await planRow.locator('.studio-row__card-title').innerText(), /Thiệp Tết nhà mình/);
+        await planTools.waitFor();
+        await assertTextContrast(planTools.locator('[data-plan-status="pending"]'));
+        await assertTextContrast(planTools.locator('[aria-pressed="true"]'));
+        await planTools.locator('[data-plan-status="pending"]').click();
+        const clearPlans = planSection.locator('.studio-empty [data-plan-status=""]');
+        await clearPlans.waitFor();
+        assert.equal(planRequests.at(-1).get('status'), 'pending');
+        // Cột trái vẫn giữ tổng số đơn chưa lọc.
+        assert.equal(await filter('plans').locator('[data-studio-count]').innerText(), '1');
+        assert.equal(await planTools.locator('[data-plan-status="pending"]').getAttribute('aria-pressed'), 'true');
+        await clearPlans.click();
+        await planLink.waitFor();
+        assert.equal(planRequests.at(-1).has('status'), false);
+        assert.equal(
+          await planTools.locator('[data-plan-status=""]').evaluate((node) => node === globalThis.document.activeElement),
+          true,
+        );
+        await planTools.locator('[data-plan-sort]').selectOption('oldest');
+        await planLink.waitFor();
+        assert.equal(planRequests.at(-1).get('sort'), 'oldest');
+        await assertResponsive(page);
 
         await filter('gifts').click();
         assert.equal(await giftSection.locator('.my-gift').count(), 10);

@@ -1,3 +1,11 @@
+## Unreleased - Đơn Gói thiệp ở Không gian của tôi: lọc theo trạng thái, sắp xếp, tên gói và tên thiệp (2026-12-31)
+
+- Khi mở riêng nhóm Đơn Gói thiệp có hàng chip lọc trạng thái (Tất cả, Chờ thanh toán, Đã thanh toán, Đang xác minh, Đã hủy, Đã hoàn tiền) và ô chọn thứ tự Mới nhất trước / Cũ nhất trước. Lọc và sắp xếp chạy ở máy chủ nên đúng trên mọi trang, kể cả khi đang tìm theo mã đơn. Ở chế độ Tất cả thanh lọc ẩn đi; quay về Tất cả hoặc xóa tìm kiếm thì bộ lọc trở về mặc định. Lọc không còn đơn nào thì hiện khung trống riêng có nút "Xem tất cả đơn". Số đơn ở cột bên trái luôn là tổng chưa lọc.
+- API `GET /api/studio/card-plan-orders` nhận thêm `status` (pending, paid, review, closed_unpaid, refunded) và `sort` (newest, oldest); giá trị khác trả 400. Đơn hoàn đủ tiền chỉ thuộc nhóm Đã hoàn tiền (không nằm trong Đã thanh toán), Đang xác minh gồm cả đơn `cancelled` như nhãn hiện có.
+- Mỗi đơn lấy tên gói làm tiêu đề ("Gói 20 người nhận", "Thêm 10 người nhận", "Được tặng 5 người nhận" cho lượt admin cấp) kèm tên thiệp của đơn; mã đơn chuyển xuống dòng thông tin cùng số tiền và ngày tạo. Tên thiệp lấy theo chủ thiệp, có cả thiệp trong thùng rác; thiệp đã xóa hẳn không còn tên thì bỏ dòng này. Đơn cũ thiếu số người nhận vẫn hiện mã đơn làm tiêu đề.
+- Trên điện thoại nút Xem đơn chỉ còn mũi tên (tên đầy đủ kèm mã đơn nằm ở aria-label) để dòng đơn bớt cao.
+- Migration `056_card_plan_owner_orders_index`: thêm chỉ mục `card_plan_orders (owner_id, created_at, id)` để đọc đơn của một người theo thời gian không phải sắp xếp toàn bộ. Chỉ thêm chỉ mục, không đổi dữ liệu; mã mới chạy đúng cả khi chưa chạy migration.
+- Triển khai: Railway trước (API mới), rồi upload Hostinger. Migration 056 chạy sau khi sao lưu, trước hay sau khi deploy Railway đều được.
 ## Unreleased - Không gian của tôi gọn hơn: phần đầu nhỏ, danh sách phẳng, Tất cả chỉ xem trước (2026-12-31)
 
 - Phần đầu trang (Không gian của tôi) thành thanh gọn khoảng 160px trên desktop thay vì banner 270px: lời chào và tiêu đề nhỏ bên trái, hàng nút bên phải; thẻ "Bản nháp gần nhất" lớn thu thành một dòng chữ có nút Tiếp tục. Trên điện thoại cả hàng nút nằm một dòng: Tạo thiết kế mới giãn hết chỗ, Khám phá mẫu và Hộp thư ẩn danh chỉ còn biểu tượng (tên vẫn có trong title và cho trình đọc màn hình).
@@ -6,7 +14,7 @@
 - Dòng bản nháp gọn từ 135px còn 80px: ảnh thu nhỏ nhỏ hơn, chỉ còn Tiếp tục và menu ba chấm trên hàng; nút Xóa màu đỏ chuyển vào menu ba chấm cùng Nhân bản. Thanh xóa hàng loạt chỉ hiện khi đã chọn ít nhất một bản nháp và bám dưới header khi cuộn. Trên điện thoại nút Tiếp tục chỉ còn mũi tên.
 - Đơn Gói thiệp hiện ngày giờ tạo đơn và nhãn trạng thái dạng chip: Chờ thanh toán, Đã thanh toán, Đang xác minh, Đã hủy (thay cho "Đã đóng đơn chưa thanh toán"), Đã hoàn tiền. Nhãn trong Studio tách khỏi nhãn của trang Quản trị.
 - Đang tải hiện khung chờ (vài dòng xám) thay cho dòng chữ, câu trạng thái vẫn đọc được bằng trình đọc màn hình.
-- Chưa làm (đợt 2, cần backend): lọc đơn theo trạng thái phía server, tên gói đã mua trên từng đơn, sắp xếp theo thời gian, kiểm tra index.
+- Đợt 2 (lọc đơn theo trạng thái phía server, tên gói trên từng đơn, sắp xếp theo thời gian, chỉ mục) ở mục ngay trên.
 - Triển khai: chỉ đổi frontend, chỉ cần upload Hostinger.
 
 ## Unreleased - Hero Tết cân bố cục tablet, thay cành mai bằng chậu quất và thỏi vàng (2026-12-30)

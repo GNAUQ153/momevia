@@ -76,6 +76,14 @@ export class MySqlDesignsRepository {
     );
     return rows.map(row => ({ id: row.id, title: row.title }));
   }
+  // Thiệp xóa hẳn giữ lại dòng nhưng tên rỗng (purge), nên bỏ qua tên rỗng.
+  async titles(ownerId, ids) {
+    const [rows] = await this.client.execute(
+      `SELECT id,title FROM designs WHERE owner_id=? AND title<>'' AND id IN (${ids.map(() => '?').join(',')})`,
+      [ownerId, ...ids],
+    );
+    return rows.map(row => ({ id: row.id, title: row.title }));
+  }
   async currentRevision(ownerId, id) {
     const [[row]] = await this.client.execute(
       'SELECT revision FROM designs WHERE id=? AND owner_id=? AND archived_at IS NULL',

@@ -55,6 +55,11 @@ export class DesignsService {
     const valid = [...new Set(ids)].filter(id => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)).slice(0, 50);
     return valid.length ? this.repository.unpublished(user.sub, valid) : [];
   }
+  /** Tên thiệp của người dùng trong `ids`, kể cả thiệp ở thùng rác; thiệp đã xóa hẳn không còn tên: [{ id, title }]. */
+  async titles(user, ids) {
+    const valid = [...new Set(ids)].filter(id => typeof id === 'string' && /^[0-9a-f-]{36}$/i.test(id)).slice(0, 50);
+    return valid.length ? this.repository.titles(user.sub, valid) : [];
+  }
   async studioPage(user, query) {
     if (!this.repository.studioPage) {
       const drafts = await this.list(user, 0, Number.MAX_SAFE_INTEGER);

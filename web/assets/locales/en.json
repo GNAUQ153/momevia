@@ -5034,12 +5034,34 @@
   "studio.plans.title": "Card plan orders",
   "studio.plans.empty": "You have no card plan orders yet.",
   "studio.plans.view": "View order",
+  "studio.plans.viewNamed": "View order {code}",
   "studio.plans.createdAt": "Created {date}",
   "studio.plans.status.pending": "Awaiting payment",
   "studio.plans.status.paid": "Paid",
   "studio.plans.status.review": "Verifying",
   "studio.plans.status.closed_unpaid": "Cancelled",
   "studio.plans.status.refunded": "Refunded",
+  "studio.plans.filter.label": "Filter orders by status",
+  "studio.plans.filter.all": "All",
+  "studio.plans.sort.label": "Sort",
+  "studio.plans.sort.newest": "Newest first",
+  "studio.plans.sort.oldest": "Oldest first",
+  "studio.plans.product.base": {
+    "one": "Plan for {count} recipient",
+    "other": "Plan for {count} recipients"
+  },
+  "studio.plans.product.addon": {
+    "one": "{count} more recipient",
+    "other": "{count} more recipients"
+  },
+  "studio.plans.product.grant": {
+    "one": "{count} recipient granted",
+    "other": "{count} recipients granted"
+  },
+  "studio.plans.code": "Order {code}",
+  "studio.plans.card": "Card: {title}",
+  "studio.plans.filteredEmpty": "No orders with this status.",
+  "studio.plans.clearFilter": "Show all orders",
   "admin.planOrders.inquiries": "Inquiry history",
   "admin.planOrders.noInquiries": "No recorded inquiries yet.",
   "cardPlan.inquiry.deferred": "Waiting for a payOS inquiry slot",

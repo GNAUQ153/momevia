@@ -34,6 +34,25 @@ function sectionHeading(id, key) {
   </div>`;
 }
 
+// Nhóm trạng thái người mua lọc được ở danh sách đơn; khớp STUDIO_ORDER_STATUSES phía máy chủ.
+export const STUDIO_PLAN_FILTERS = Object.freeze(['pending', 'paid', 'review', 'closed_unpaid', 'refunded']);
+
+// Thanh lọc đơn: chỉ hiện khi xem riêng nhóm Đơn Gói thiệp (CSS ẩn ở chế độ Tất cả); studio-space.js giữ trạng thái chọn.
+function planTools() {
+  const chips = ['', ...STUDIO_PLAN_FILTERS].map(status => `<button type="button" class="studio-chip" data-plan-status="${status}" aria-pressed="${!status}">
+      ${text(status ? 'studio.plans.status.' + status : 'studio.plans.filter.all')}</button>`).join('');
+  return `<div class="studio-plan-tools" data-plan-tools>
+    <div class="studio-plan-tools__chips" role="group" ${attr('aria-label', 'studio.plans.filter.label')}>${chips}</div>
+    <label class="studio-plan-tools__sort">
+      <span class="visually-hidden">${text('studio.plans.sort.label')}</span>
+      <select data-plan-sort>
+        <option value="newest">${text('studio.plans.sort.newest')}</option>
+        <option value="oldest">${text('studio.plans.sort.oldest')}</option>
+      </select>
+    </label>
+  </div>`;
+}
+
 export function createStudioViews({ state, ownerGiftActions = () => '', ownerEventDetails = () => '' }) {
   function dashboard(creatorEnabled = false, simulation = false, { join = false, library = false, sale = false } = {}) {
     // Dải sale nằm trong khung nội dung, cùng bề rộng và khoảng cách với Trang chủ và Khám phá.
@@ -76,6 +95,7 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
         </section>
         <section class="studio-space__section" id="sender-plans" aria-labelledby="sender-plans-heading">
           ${sectionHeading('plans', 'studio.plans.title')}
+          ${planTools()}
           <div id="studio-plans-section"></div>
         </section>
         <section class="studio-space__section" id="sender-trash" aria-labelledby="sender-trash-heading" hidden>
@@ -220,22 +240,28 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
     </details>` : '');
   }
 
-  function studioPlans({ items }) {
+  function studioPlans({ items }, { filtered = false } = {}) {
+    if (!items.length && filtered) return emptyState('credit-card', 'studio.plans.filteredEmpty', '',
+      `<button type="button" class="btn btn--outline" data-plan-status="">${text('studio.plans.clearFilter')}</button>`);
     if (!items.length) return emptyState('credit-card', 'studio.plans.empty');
     return `<div class="my-gifts">${items.map(order => {
       // Hoàn toàn bộ thì nhãn là "Đã hoàn tiền"; trạng thái lạ (dữ liệu cũ) không hiện nhãn.
       const fullRefund = order.refundVnd > 0 && order.refundVnd === order.amountVnd;
       const status = fullRefund ? 'refunded' : orderStatuses.includes(order.status) ? order.status : '';
       const created = order.createdAt ? ' · ' + text('studio.plans.createdAt', { date: { format: 'date', value: order.createdAt, options: draftTime } }) : '';
+      // Tên gói (vd. "Gói 20 người nhận") làm tiêu đề; đơn cũ thiếu số người nhận thì dùng mã đơn như trước.
+      const product = order.product?.recipients > 0 ? text('studio.plans.product.' + order.product.kind, { count: order.product.recipients }) : '';
+      const code = text('studio.plans.code', { code: String(order.code) });
       return `<article class="my-gift studio-row studio-row--order">
       ${art('credit-card')}<div class="my-gift-detail">
         <div class="studio-row__title">
-          <h3 data-studio-item-title>${text('cardPlan.result.code')} ${e(order.code)}</h3>
+          <h3 data-studio-item-title>${product || code}</h3>
           ${status ? `<span class="studio-row__status" data-order-status="${status}">${text('studio.plans.status.' + status)}</span>` : ''}
         </div>
-        <p>${text('common.price.value', { amount: { format: 'currency', value: order.amountVnd } })}${created}</p>
+        ${order.designTitle ? `<p class="studio-row__card-title">${text('studio.plans.card', { title: order.designTitle })}</p>` : ''}
+        <p>${product ? code + ' · ' : ''}${text('common.price.value', { amount: { format: 'currency', value: order.amountVnd } })}${created}</p>
         ${order.refundVnd > 0 && !fullRefund ? `<p>${text('cardPlan.case.partialRefund', { amount: { format: 'currency', value: order.refundVnd } })}</p>` : ''}
-      </div><a class="btn btn--outline" href="/studio/card-plan/${encodeURIComponent(order.id)}" data-link>${text('studio.plans.view')}</a>
+      </div><a class="btn btn--outline studio-row__view" href="/studio/card-plan/${encodeURIComponent(order.id)}" data-link ${attr('aria-label', 'studio.plans.viewNamed', { code: String(order.code) })}><span>${text('studio.plans.view')}</span> ${icon('arrow', 16)}</a>
     </article>`;
     }).join('')}</div>`;
   }

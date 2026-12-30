@@ -5004,12 +5004,31 @@
   "studio.plans.title": "Đơn Gói thiệp",
   "studio.plans.empty": "Bạn chưa có đơn Gói thiệp.",
   "studio.plans.view": "Xem đơn",
+  "studio.plans.viewNamed": "Xem đơn {code}",
   "studio.plans.createdAt": "Tạo lúc {date}",
   "studio.plans.status.pending": "Chờ thanh toán",
   "studio.plans.status.paid": "Đã thanh toán",
   "studio.plans.status.review": "Đang xác minh",
   "studio.plans.status.closed_unpaid": "Đã hủy",
   "studio.plans.status.refunded": "Đã hoàn tiền",
+  "studio.plans.filter.label": "Lọc đơn theo trạng thái",
+  "studio.plans.filter.all": "Tất cả",
+  "studio.plans.sort.label": "Sắp xếp",
+  "studio.plans.sort.newest": "Mới nhất trước",
+  "studio.plans.sort.oldest": "Cũ nhất trước",
+  "studio.plans.product.base": {
+    "other": "Gói {count} người nhận"
+  },
+  "studio.plans.product.addon": {
+    "other": "Thêm {count} người nhận"
+  },
+  "studio.plans.product.grant": {
+    "other": "Được tặng {count} người nhận"
+  },
+  "studio.plans.code": "Mã đơn {code}",
+  "studio.plans.card": "Thiệp: {title}",
+  "studio.plans.filteredEmpty": "Không có đơn nào ở trạng thái này.",
+  "studio.plans.clearFilter": "Xem tất cả đơn",
   "admin.planOrders.inquiries": "Lịch sử đối soát",
   "admin.planOrders.noInquiries": "Chưa ghi nhận lần kiểm tra nào.",
   "cardPlan.inquiry.deferred": "Chờ đến lượt hỏi payOS",

@@ -40,19 +40,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `private-con
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Trang trên momevia.io.vn giờ chặn thật script, style, font, ảnh, khung nhúng và kết nối không nằm trong danh sách cho phép (`Content-Security-Policy`). Riêng thuộc tính `style` tạm được phép: Safari iOS vẫn báo vi phạm `style-src-attr` mà chưa tái hiện được ở máy, chặn có thể làm lệch định dạng trên iPhone. Thuộc tính style không chạy được script.
-- Header chỉ báo cáo giữ chính sách đầy đủ, không có ngoại lệ: mọi thứ bị chặn thật vẫn được báo về log Railway như trước, kèm các thuộc tính style để theo dõi trước khi bỏ ngoại lệ. Header chặn thật không gửi báo cáo, để không báo trùng.
-- Log 28–30/12 (253 báo cáo) không có nhóm mới từ code của Momevia: phần còn lại là Facebook/Instagram, tiện ích Safari, Kaspersky và `style-src-attr` trên Safari iOS. Đã thử Chromium và WebKit giả lập iPhone với đúng cặp header mới (trang chủ, Khám phá, Về chúng tôi, Studio và sửa chữ trên thiệp): 0 vi phạm, 0 lỗi; script chèn vào bị chặn, thuộc tính style vẫn áp dụng và được báo cáo.
-- Triển khai: chỉ đổi `.htaccess`, chỉ cần upload Hostinger. Máy chủ Node vẫn chặn thật đầy đủ như trước.
+- Thiết kế lại cành mai ở hero: trước đây hai cành bám góc trang nên quá to trên desktop, bị cắt mép trên điện thoại và tách rời cụm hình ở tablet. Giờ chỉ còn một cành gắn vào cụm hình: gốc cành giấu sau phong thư và đầu linh vật, hoa vươn lên khoảng trống góc trên bên phải, nằm sau phong thư nên không che thiệp. Kích thước theo khung cụm hình nên cùng một bố cục ở desktop và tablet; điện thoại (đến 600px) không hiện cành mai để hero gọn.
+- Phong thư chứa thiệp mẫu (sản phẩm thật) to hơn; linh vật dê nhỏ lại, đứng sát cạnh phong thư làm điểm nhấn.
+- Nội dung chữ nói thẳng giá trị sản phẩm: tiêu đề "Gửi lời chúc Tết bằng một tấm thiệp online.", lời dẫn "Chọn mẫu có sẵn, thêm lời chúc, ảnh hoặc nhạc rồi gửi bằng một liên kết. Người nhận mở thiệp ngay trên điện thoại." (có bản tiếng Anh). Tiêu đề desktop nhỏ lại một chút để luôn nằm trên hai dòng.
+- Thứ bậc nút: "Tạo thiệp ngay" là nút chính duy nhất; "Khám phá mẫu" viền nhạt hơn. Trên điện thoại hai nút chia đều một hàng.
 
 **Các commit gần nhất trên `main`:**
 
+- `62fefd3` - feat(home): refine the Tet hero and header for a minimal festive look (2026-12-30)
+- `2654b13` - feat(shell): give the site header and announcement bar Tet colors until the season ends (2026-12-30)
 - `3d85f44` - feat(security): enforce the CSP on Hostinger while allowing style attributes for now (2026-12-30)
 - `105064e` - feat(admin): import card templates from a JSON file in the studio catalog (2026-12-30)
 - `f58737c` - test(session): drop design writes at the test server while discarding offline edits (2026-12-29)
 - `9f39006` - Merge pull request #110 from GNAUQ153/redesign-ui-tet-2027 (2026-12-29)
-- `c877807` - Revert "Update Tet 2027 hero section" (2026-12-29)
-- `924b344` - Update Tet 2027 hero section (2026-12-29)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

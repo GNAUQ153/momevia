@@ -1,4 +1,7 @@
 import {stmt,first,once,reply,denied} from './store.mjs';
+import {trendSchema} from './trend-store.mjs';
+import {mastodonSchema} from './sources/mastodon.mjs';
+import {socialStatsSchema} from './sources/social.mjs';
 
 const day=86400000;
 // Danh sách cố định. Không chấp nhận tên bảng, thời hạn hay điều kiện SQL từ chat.
@@ -52,6 +55,14 @@ export async function maintenance(c,arg){
   const policies=[...basePolicies];
   if(tables?.prompts)policies.push(['topic_prompts','lời nhắc chủ đề hết hạn','expires<?',0,'user,topic,expires,action',true]);
   if(tables?.terms)policies.push(['idea_filters','bộ lọc tìm hết hạn','expires<?',0,'user,token,expires,term',true]);
+  if(await trendSchema(db))policies.push(
+    ['trend_runs','lượt RSS và mẫu đi kèm trên 30 ngày','collected<?',30,'id,job,collected,scope'],
+    ['trend_segments','đoạn lịch RSS đã kết thúc trên 30 ngày','ends<?',30,'id,starts,ends,scope']);
+  if(await mastodonSchema(db))policies.push(
+    ['mastodon_scans','lượt Mastodon hết hạn','expires<=?',0,'scope,job,slot,checked,expires'],
+    ['mastodon_days','ngày hashtag hết hạn','expires<=?',0,'scope,tag,day,slot,checked,expires',true]);
+  if(await socialStatsSchema(db))policies.push(
+    ['social_stats','mẫu xã hội hết hạn','expires<=?',0,'source,scope,job,checked,expires']);
   const match=arg.match(/^confirm ([0-9a-f]{32})$/);
   if(!match){
     const nonce=crypto.randomUUID().replaceAll('-','');

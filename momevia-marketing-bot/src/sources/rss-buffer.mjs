@@ -1,4 +1,5 @@
 import {all,first,stmt} from '../store.mjs';
+import {config} from '../config.mjs';
 import {fold} from './io.mjs';
 import {rssBytes,rssItem} from './rss.mjs';
 import {guard} from './social.mjs';
@@ -7,7 +8,7 @@ import {guard} from './social.mjs';
 // JSON có thể phải thoát ký tự, thêm mốc thu, số liệu và các dấu phân cách.
 const maxPayload=2_000_000-4096;
 const bytes=s=>new TextEncoder().encode(s).byteLength;
-export const modeOf=c=>c.env.DELIVERY==='mock'?'mock':c.env.DELIVERY==='authorized'?'authorized':'preview';
+export const modeOf=c=>config(c.env).mode;
 const key=c=>[c.g,c.s.region,modeOf(c)];
 
 export function snapshot(c,row){
@@ -41,10 +42,13 @@ async function matchLegacy(c,items){
   const rows=await all(c.db,`SELECT ref,title FROM evidence WHERE g=? AND source='rss'
     AND ref IN (SELECT value FROM json_each(?) UNION ALL SELECT ?||value FROM json_each(?))
     AND (scope LIKE '%MÔ PHỎNG%')=?`,c.g,JSON.stringify(keys),prefix,JSON.stringify(keys),Number(mock));
-  const labels=new Map(rows.map(r=>[r.ref.startsWith(prefix)?r.ref.slice(prefix.length):r.ref,r.title]));
+  const labels=new Map(rows.map(r=>[r.ref.startsWith(prefix)?r.ref.slice(prefix.length):r.ref,r]));
   for(const item of items){
-    const title=labels.get(item.legacyRef);
-    if(title?.normalize('NFC').toLowerCase()===item.title.toLowerCase())item.legacyTitle=title;
+    const row=labels.get(item.legacyRef);
+    if(row?.title.normalize('NFC').toLowerCase()===item.title.toLowerCase()){
+      item.legacyTitle=row.title;
+      item.resolvedRef=row.ref;
+    }
   }
 }
 
@@ -58,7 +62,7 @@ export async function rssBatch(c,items,size,buffer){
   });
   const distinct=queued.slice(0,size),waiting=queued.slice(size);
   const slots=size-distinct.length;
-  await matchLegacy(c,distinct.concat([...fresh.values()]));
+  await matchLegacy(c,distinct.concat(items));
   if(fresh.size<=slots)return {distinct:distinct.concat([...fresh.values()]),waiting};
   const excluded=(c.s.exclude??[]).map(fold).filter(Boolean);
   const since=c.now-(c.s.lookbackHours??72)*3600000;
@@ -98,7 +102,7 @@ export function checkpoint(c,buffer,waiting){
   const payload=JSON.stringify(waiting.map(i=>[i.title,i.published,i.collected,i.lastSeen,
     i.firstMetric,i.metric,i.metricAt,i.update]));
   if(bytes(payload)>maxPayload)throw Error('Lô RSS vượt dung lượng. Giữ lô trước để xử lý tiếp.');
-  const version=crypto.randomUUID(),permit=guard(c,'rss');
+  const version=crypto.randomUUID(),permit=rssGuard(c);
   const operation=stmt(c.db,`INSERT INTO rss_buffer(g,region,mode,version,payload)
     SELECT ?,?,?,?,? WHERE ${permit.sql}
     ON CONFLICT(g,region,mode) DO UPDATE SET version=excluded.version,payload=excluded.payload
@@ -107,6 +111,7 @@ export function checkpoint(c,buffer,waiting){
 }
 
 export function rssGuard(c){
+  if(c.rssPermit)return c.rssPermit;
   if(!c.rssVersion)return guard(c,'rss');
   // Trong batch này chỉ checkpoint có quyền tạo phiên bản mới. Tất cả câu sau cùng theo
   // quyết định đó để một thay đổi thời hạn không thể tách dữ liệu khỏi tiến độ.

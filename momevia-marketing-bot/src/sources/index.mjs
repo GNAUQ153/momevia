@@ -1,10 +1,13 @@
 import { all, button, run, stmt } from '../store.mjs';
 import { config } from '../config.mjs';
+import {socialNetwork} from '../connection-guard.mjs';
 import { available } from '../exposure.mjs';
 import { compact, fold, reference, retryTime, sourceNow, SourceError, waiting } from './io.mjs';
 import { rss } from './rss.mjs';
 import {checkpoint,modeOf,reload,rssBatch,rssGuard,snapshot} from './rss-buffer.mjs';
+import {trendJob,previousRun,pendingJob,newsKeys,trendBatch} from '../trend-store.mjs';
 import {findEvidence} from './search.mjs';
+import {mastodonScan} from './mastodon.mjs';
 import { automaticPageTTL, compactSocial, inspectSocial, socialChoice, isSocial, socialResult, guard, requireSource, runSocialBatch } from './social.mjs';
 
 const labels={rss:'Google Trends',calendar:'Lịch dịp',manual:'Đội gửi',threads:'Threads',
@@ -128,17 +131,10 @@ function evidenceFilters(c,enabled){
   const regional=rssEnabled?{sql:"(e.source!='rss' OR e.region=?)",params:[c.s.region??null]}:null;
   const calendar=enabled.includes('calendar')?{
     sql:"(e.source!='calendar' OR e.ref IN (SELECT value FROM json_each(?)))",params:[JSON.stringify(dates)]}:null;
-  let mode=null;
-  if(rssEnabled){
-    if(c.env.DELIVERY==='authorized')mode="(e.source!='rss' OR e.scope NOT LIKE '%MÔ PHỎNG%')";
-    else if(c.env.DELIVERY==='mock')mode="(e.source!='rss' OR e.scope LIKE '%MÔ PHỎNG%')";
-    else mode=`(e.source!='rss' OR e.scope NOT LIKE '%MÔ PHỎNG%' OR NOT EXISTS(
-      SELECT 1 FROM evidence origin WHERE origin.g=e.g AND origin.source='rss'
-        AND origin.topic=e.topic AND origin.scope NOT LIKE '%MÔ PHỎNG%'))`;
-  }
+  const mode=rssEnabled?"(e.source!='rss' OR (e.scope LIKE '%MÔ PHỎNG%')=?)":null;
   return {dates,excluded,steps:[
     {sql:'e.source IN (SELECT value FROM json_each(?))',params:[JSON.stringify(enabled)]},
-    regional,calendar,mode?{sql:mode,params:[]}:null,
+    regional,calendar,mode?{sql:mode,params:[Number(modeOf(c)==='mock')]}:null,
     c.s.allowStale===false?{sql:"(e.kind='season' OR coalesce(e.published,e.collected)>=?)",
       params:[c.now-(c.s.lookbackHours??72)*hour]}:null,
     excluded.length?{sql:'NOT EXISTS (SELECT 1 FROM json_each(?) WHERE instr(e.search,value)>0)',
@@ -147,6 +143,7 @@ function evidenceFilters(c,enabled){
 }
 
 export async function list(c,{source,query,limit=20,auto=false}={}) {
+  if(source==='rss'&&!c.s.sources.includes('rss'))return [];
   const enabled=(source?[source]:c.s.sources).filter(s=>Object.hasOwn(labels,s)&&!isSocial(s));
   if (!enabled.length || limit<=0)return [];
   const {dates,excluded,steps}=evidenceFilters(c,enabled);
@@ -177,6 +174,7 @@ async function related(c,id,page,pageSize){
       ON e.g=a.g AND e.topic=a.topic AND e.detached=a.detached AND e.source=a.source
     WHERE a.g=? AND a.id=? AND a.source IN ('manual','calendar','rss')
       AND (a.source!='rss' OR e.id=a.id)
+      AND (a.source!='rss' OR (?=1 AND a.region=? AND (a.scope LIKE '%MÔ PHỎNG%')=?))
       AND (a.detached=0 OR e.id=a.id OR (a.source='manual' AND e.url=a.url))
   ), matches AS (
     SELECT e.* FROM candidates e JOIN candidates a ON a.id=?
@@ -187,7 +185,8 @@ async function related(c,id,page,pageSize){
       sum(source='manual' AND url IS NULL) notes FROM matches
   )
   SELECT * FROM matches CROSS JOIN totals ORDER BY id=? DESC,id ASC LIMIT ? OFFSET ?`,
-    c.g,id,id,bareLink,id,pageSize,(page-1)*pageSize);
+    c.g,id,Number(c.s.sources?.includes('rss')??false),c.s.region??null,
+    Number(modeOf(c)==='mock'),id,bareLink,id,pageSize,(page-1)*pageSize);
   if(!rows.length)return null;
   const {total,links,notes}=rows[0],provenance=rows.map(row=>view(c,row));
   return {provenance,...counts(provenance[0],total,links,notes,true),
@@ -255,7 +254,8 @@ async function checkSocial(c,name,index,mode) {
   const {state,detail}=result;
   if(!['saved','missing','expired','end'].includes(state)){
     const retry=retryTime(c,result);
-    await record(c,name,state,detail,retry,{received:result.count,index:result.index,method:mode}).run();
+    await record(c,name,state,detail,retry,{index:result.index,method:mode,
+      received:result.count,expires:result.guard?.until}).run();
   }
   return result;
 }
@@ -273,78 +273,105 @@ export async function socialPreview(c,arg) {
   if(parts.length>1||!['first','next','saved'].includes(mode)||index<1||index>100)
     return 'Dùng /trend '+name+' hoặc /trend '+name+' 2 next.';
   const result=await checkSocial(c,name,index,mode);
+  if(result.guard)c.trendGuard=result.guard;
   return result.text??(labels[name]+' · '+states[result.state]+' · '+result.detail+' Có thể dùng /analyze với ghi chú của đội.');
 }
 
-const rssConnection=c=>JSON.stringify([c.g,c.s.region,c.env.DELIVERY,c.env.SOURCE_NETWORK,c.env.RSS_ENDPOINT]);
+const rssConnection=c=>JSON.stringify([c.g,c.s.region,c.env.DELIVERY,modeOf(c),c.env.SOURCE_NETWORK,c.env.RSS_ENDPOINT]);
 const itemsPerScan=20;
 const pendingRSS=n=>n?' · còn '+n+' bài đã giữ để xử lý tiếp. Dùng /trends refresh hoặc đợi lịch.':'';
+function repeatedRSS(c,run){
+  const ok=run.state==='ok';
+  return {state:ok?(modeOf(c)==='mock'?'mock':'active'):run.state,usable:ok,
+    detail:'Đã ghi nhận lượt này'+(ok?' · '+run.received+' mục.':'.')};
+}
 async function scanRSS(c,previous,connection){
   const unchanged=()=>rssConnection(c)===connection;
   const changed={state:'waiting',detail:'Kết nối RSS đã thay đổi. Chưa lưu lô này, hãy quét lại.'};
   if(!unchanged())return changed;
+  const job=await trendJob(c);
+  if(!unchanged())return changed;
+  if(job?.existing)return repeatedRSS(c,job.existing);
   let buffer=snapshot(c,previous);
   const cooling=previous?.retry>sourceNow(c);
   const deferred=buffer.full||cooling;
-  let error;
+  let error,collected,links;
+  const rawLinks=job?new Map():null;
   const unique=new Map();
   if(!deferred){
     try{
       await requireSource(c,'rss');
       if(!unchanged())return changed;
-      const items=await rss(c,()=>requireSource(c,'rss'));
+      const items=await rss(c,()=>requireSource(c,'rss'),rawLinks);
+      collected=sourceNow(c);
       await requireSource(c,'rss');
       for(const item of items){
         const old=unique.get(item.ref);
         if(!old||(old.metric==null&&item.metric!=null))unique.set(item.ref,item);
       }
     }catch(e){
+      collected=sourceNow(c);
       error=e instanceof SourceError?e:new SourceError('error','Kiểm tra mạng hoặc định dạng rồi quét lại.');
     }
+    if(job)links=await newsKeys(rawLinks);
   }
   if(!unchanged())return changed;
   const retry=error?retryTime(c,error):null;
   const state=cooling?previous.state:error?.state??(modeOf(c)==='mock'?'mock':'active');
   const note=cooling?readAttempt(previous).detail:error?.message??(deferred?'Đang xử lý lô đã nhận trước khi quét tiếp.':'');
-  if((modeOf(c)!=='mock'&&c.env.SOURCE_NETWORK!=='authorized')||error?.state==='waiting'){
-    if(error)await record(c,'rss',state,note,retry).run();
-    return {state,detail:note||'Chưa cấp quyền đọc RSS. Kho cũ vẫn dùng được.'};
-  }
+  const blocked=(modeOf(c)!=='mock'&&c.env.SOURCE_NETWORK!=='authorized')||error?.state==='waiting';
+  if(blocked&&!error)return {state,detail:note||'Chưa cấp quyền đọc RSS. Kho cũ vẫn dùng được.'};
   // Nếu một lượt khác đã chốt trước, tính lại trên dữ liệu đã nhận mà không gọi thêm HTTP.
   for(let attempt=0;attempt<3;attempt++){
     if(!unchanged())return changed;
-    const {distinct,waiting}=await rssBatch(c,[...unique.values()],itemsPerScan,buffer);
+    const {distinct,waiting}=blocked?{distinct:[],waiting:buffer.entries}:
+      await rssBatch(c,[...unique.values()],itemsPerScan,buffer);
     if(!unchanged())return changed;
     if(deferred&&!distinct.length)return {state,detail:note};
     const saved=buffer.entries.length>0;
     const total=!saved&&unique.size>distinct.length?' trong '+unique.size+' mục của nguồn':'';
     const count=distinct.length+' tham chiếu'+total;
-    const fromBuffer=Math.min(itemsPerScan,buffer.entries.length);
+    const fromBuffer=Math.min(distinct.length,buffer.entries.length);
     const stored=saved?' · gồm '+fromBuffer+' bài từ lô đã giữ':'';
     const received=!error&&!deferred?' · vừa đọc '+unique.size+' mục từ '+(modeOf(c)==='mock'?'nguồn mô phỏng':'nguồn HTTP'):'';
     const updates=waiting.filter(i=>i.update).length;
     const detail=[note,distinct.length||!error?count+stored:''].filter(Boolean).join(' ')+received+
       pendingRSS(waiting.length-updates)+(updates?' · Đã giữ '+updates+' cập nhật cho bài cũ.':'');
-    const lock=saved||waiting.length?checkpoint(c,buffer,waiting):null;
-    const ctx=lock?{...c,rssVersion:lock.version}:c;
-    const statements=distinct.map(item=>save(ctx,item));
-    if(lock)statements.unshift(lock.operation);
-    if(!deferred)statements.push(record(ctx,'rss',state,error?note:count,retry,
-      {received:error?undefined:unique.size,written:distinct.length,fromBuffer}));
-    if(lock){
+    const mustLock=!blocked&&(saved||waiting.length);
+    if(mustLock){
       try{await requireSource(c,'rss')}catch(e){
         if(e instanceof SourceError)return {state:e.state,detail:e.message};
         throw e;
       }
     }
     if(!unchanged())return changed;
+    const permit=pendingJob(c,job,rssGuard(c));
+    const lock=mustLock?checkpoint({...c,rssPermit:permit},buffer,waiting):null;
+    const locked=lock?rssGuard({...c,rssVersion:lock.version}):permit;
+    // Lô cũ chỉ cập nhật kho. Mẫu chỉ lấy từ lần đọc mới, trước khi trộn với hàng chờ.
+    const batch=job&&!deferred?trendBatch(c,job,locked,{
+      collected,state:error?state:'ok',items:unique,links,pending:waiting.length
+    }):null;
+    const ctx={...c,rssPermit:batch?.inserted??locked};
+    const statements=[];
+    if(lock)statements.push(lock.operation);
+    if(batch)statements.push(batch.run);
+    statements.push(...distinct.map(item=>save(ctx,item)));
+    if(!deferred)statements.push(record(ctx,'rss',state,error?note:count,retry,
+      {received:error?undefined:unique.size,written:distinct.length,fromBuffer}));
+    const checkedIndex=statements.length-1;
+    if(batch)statements.push(...batch.samples);
     const written=await c.db.batch(statements);
+    if(job&&!written[checkedIndex].meta.changes){
+      const prior=await previousRun(c,job);
+      if(prior)return repeatedRSS(c,prior);
+    }
     if(lock&&!written[0].meta.changes){
       buffer=await reload(c);
       continue;
     }
-    if(!written.at(-1).meta.changes)return {state:'waiting',detail:'Không lưu. Kiểm tra quyền và cấu hình mới.'};
-    return {state,detail,usable:distinct.length>0||(!error&&!deferred)};
+    if(!written[checkedIndex].meta.changes)return {state:'waiting',detail:'Không lưu. Kiểm tra quyền và cấu hình mới.'};
+    return {state,detail:detail+(job?'':' · Cần migration 0002 để lưu thống kê.'),usable:distinct.length>0||(!error&&!deferred)};
   }
   return {state:'error',detail:'Lô RSS đã đổi hoặc mất quyền. Chưa xác nhận lưu, xem /status rồi quét lại.'};
 }
@@ -353,8 +380,11 @@ export async function scan(c,{only}={}) {
   if(only&&!['rss','calendar'].includes(only))return 'Chọn RSS hoặc lịch dịp. Với nguồn xã hội, dùng /trend tên_nguồn.';
   if(only&&!c.s.sources.includes(only))return labels[only]+' · tắt. Chọn nguồn trước khi kiểm.';
   const names=only?[only]:[...new Set(c.s.sources)].filter(name=>name!=='manual'&&Object.hasOwn(labels,name));
-  if (!names.length)return 'Chưa chọn nguồn quét tự động. Có thể nhập mô tả bằng /analyze.';
   const reports=[];
+  if(!only&&c.s.sources.includes('mastodon')){
+    reports.push(c.scheduleClaim?await mastodonScan(c):'Mastodon · chỉ đọc tự động theo lịch đã cấp quyền.');
+  }
+  if(!names.length)return reports.join('\n')||'Chưa chọn nguồn quét tự động. Có thể nhập mô tả bằng /analyze.';
   if(names.some(isSocial))await compactSocial(c);
   const connection=names.includes('rss')?rssConnection(c):null;
   const current=names.includes('rss')
@@ -394,7 +424,7 @@ export async function scan(c,{only}={}) {
     reports.push(labels[name]+' · '+states[state]+' · '+detail);
     successful++;
   }
-  if(!successful)reports.unshift('Không quét được nguồn đã chọn. Vẫn dùng được kho cũ và nhập tay.');
+  if(!successful)reports.unshift('Không quét được nguồn bản tin đã chọn. Vẫn dùng được kho cũ và nhập tay.');
   return reports.join('\n');
 }
 
@@ -407,7 +437,8 @@ function history(c,row){
   if(attempt.mode&&(attempt.mode!==modeOf(c)||attempt.region!==(c.s.region??null)))
     return 'Có lần quét trước ở vùng hoặc chế độ khác'+lastGood(row);
   const checked='lần kiểm '+timeLabel(row.checked);
-  const detail=attempt.received===0?'quét được 0 mục. '+attempt.detail:
+  const detail=isSocial(row.source)?'Xem quyền hiện tại tại /setup social và mẫu còn hạn tại /stats social.':
+    attempt.received===0?'quét được 0 mục. '+attempt.detail:
     attempt.received>0?'nhận '+attempt.received+' mục. '+attempt.detail:attempt.detail;
   const buffer=attempt.fromBuffer?' · '+attempt.fromBuffer+' mục đã ghi từ lô giữ trước':'';
   const resume=row.retry>c.now?' · thử lại từ '+timeLabel(row.retry):'';
@@ -418,7 +449,7 @@ function history(c,row){
 export async function socialSetup(c){
   const rows=await all(c.db,'SELECT * FROM sources WHERE g=?',c.g);
   const lines=['Nguồn mạng xã hội',c.env.DELIVERY==='mock'?'Chế độ mô phỏng.':
-    c.env.SOURCE_NETWORK==='authorized'?'Có thể gọi HTTP thật. Chế độ giao nhận '+config(c.env).mode+'.':'Mạng nguồn đang tắt.',
+    c.s.sources.some(name=>isSocial(name)&&socialNetwork(c.env,name))?'Có nguồn được phép gọi HTTP thật. Chế độ giao nhận '+config(c.env).mode+'.':'Chưa có quyền mạng cho các nguồn xã hội đã chọn.',
   'Kiểm riêng bằng /trend tên_nguồn. Lệnh này có thể gọi API và tính vào hạn mức, giữ nguyên cài đặt quét định kỳ.'];
   const buttons=[];
   for(const [name,label] of Object.entries(labels).filter(([name])=>isSocial(name))){
@@ -484,6 +515,7 @@ export async function status(c,{diagnostic=false}={}) {
     else before.push('chưa quét');
     return before.join(' · ')+usable+pendingRSS(row?.remaining);
   });
+  if(c.s.sources.includes('mastodon'))lines.push('Mastodon · xem số liệu máy chủ riêng tại /stats mastodon.');
   if(diagnostic){
     const sum=key=>counts.reduce((total,row)=>total+(row[key]??0),0);
     lines.push('Lọc các dòng bằng chứng trước khi gộp và giới hạn kết quả. Trong nhóm '+sum('total')+

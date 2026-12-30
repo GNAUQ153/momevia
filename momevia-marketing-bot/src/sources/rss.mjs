@@ -1,5 +1,7 @@
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
-import { compact, fold, invalid, parseDate, read, sourceNow, waiting } from './io.mjs';
+import { compact, fold, invalid, parseDate, read, reference, sourceNow, waiting } from './io.mjs';
+import { secret } from '../settings.mjs';
+import { config } from '../config.mjs';
 
 const endpoint='https://trends.google.com/trending/rss';
 const parser=new XMLParser({
@@ -23,7 +25,18 @@ export function rssItem(title,published,metric,region,mock){
     metric,unit:metric?'lượt tìm kiếm gần đúng':null};
 }
 
-export function parseRSS(xml,region='VN',mock=false) {
+// Chỉ chuẩn hóa trong bộ nhớ của lần đọc. Không theo liên kết, không giữ đường dẫn gốc.
+function newsURL(raw){
+  if(typeof raw!=='string'||raw.length>1500||!/^https:\/\/[^\s\\]+$/i.test(raw))return null;
+  try{
+    const decoded=decodeURIComponent(raw);
+    if(secret(decoded)||/(?:[/?&#;])(?:[\w-]*[-_])?(?:token|key|secret|signature|sig|session(?:id)?|credential|auth|authorization|password|code|jwt)(?:[=/:]|$)/i.test(decoded))
+      return null;
+    return reference(raw);
+  }catch{return null}
+}
+
+export function parseRSS(xml,region='VN',mock=false,links) {
   const error=invalid('RSS sai XML hoặc thiếu cấu trúc. Kiểm tra nguồn rồi quét lại.');
   if (typeof xml!=='string'||xml.length>rssBytes||new TextEncoder().encode(xml).byteLength>rssBytes||/<!\s*(DOCTYPE|ENTITY)/i.test(xml)) throw error;
   let channel;
@@ -36,11 +49,18 @@ export function parseRSS(xml,region='VN',mock=false) {
   // XML đã bị giới hạn kích thước. Chọn lô sau khi biết mã bài, không bỏ hẳn phần cuối.
   for (const raw of [].concat(channel.item??[])) {
     const title=compact(raw?.title);
-    if (!title) continue;
+    if (!title||secret(title)) continue;
     const published=parseDate(raw.pubDate??raw.date??raw.published??raw.updated);
     const traffic=compact(raw.approx_traffic);
     const metric=/^\d[\d,. ]*[KMGT]?\+?$/i.test(traffic)?traffic:null;
-    items.push(rssItem(title,published,metric,region,mock));
+    const item=rssItem(title,published,metric,region,mock);
+    items.push(item);
+    if(links)for(const news of [].concat(raw.news_item??[])){
+      const url=newsURL(news?.news_item_url);
+      if(!url)continue;
+      if(!links.has(item.ref))links.set(item.ref,new Set());
+      links.get(item.ref).add(url);
+    }
   }
   if (!items.length && channel.item!==undefined) throw error;
   return items;
@@ -84,17 +104,18 @@ function requestFeed(request,beforeRedirect){
   };
 }
 
-export async function rss(c,checkPermission=()=>{}) {
+export async function rss(c,checkPermission=()=>{},links) {
   const {env,s}=c,{region}=s;
   const {DELIVERY, SOURCE_NETWORK, RSS_ENDPOINT}=env;
+  const mode=config(env).mode;
   const checkConnection=()=>{
-    if(c.env!==env||c.s.region!==region||env.DELIVERY!==DELIVERY||
+    if(c.env!==env||c.s.region!==region||env.DELIVERY!==DELIVERY||config(env).mode!==mode||
       env.SOURCE_NETWORK!==SOURCE_NETWORK||env.RSS_ENDPOINT!==RSS_ENDPOINT)
       throw waiting('Kết nối RSS đã thay đổi trong lúc chuyển hướng. Hãy quét lại.');
   };
   if(!/^[A-Z]{2}$/.test(region))throw waiting('Chọn mã vùng hai chữ in hoa, ví dụ VN.');
   if(env.DELIVERY==='mock') {
-    if(typeof env.RSS_FIXTURE==='string')return parseRSS(env.RSS_FIXTURE,region,true);
+    if(typeof env.RSS_FIXTURE==='string')return parseRSS(env.RSS_FIXTURE,region,true,links);
     if(typeof env.SOURCE_FIXTURE!=='function')throw waiting('Thiếu RSS mô phỏng. Gắn RSS_FIXTURE hoặc nhập mô tả.');
   } else if(env.SOURCE_NETWORK!=='authorized') {
     throw waiting('Chưa cấp quyền đọc RSS. Có thể dùng /analyze với mô tả.');
@@ -106,5 +127,6 @@ export async function rss(c,checkPermission=()=>{}) {
   const beforeRedirect=async()=>{checkConnection();await checkPermission();checkConnection();};
   const xml=await read(url,['trends.google.com'],{xml:true,clock:()=>sourceNow(c),
     request:requestFeed(request,beforeRedirect)});
-  return parseRSS(xml,region,DELIVERY==='mock');
+  checkConnection();
+  return parseRSS(xml,region,DELIVERY==='mock',links);
 }

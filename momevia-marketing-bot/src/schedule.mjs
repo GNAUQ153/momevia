@@ -1,6 +1,8 @@
 import {first,stmt,once,reply,denied,button,json} from './store.mjs';
 import {getSettings} from './settings.mjs';
 import {config,privateRole} from './config.mjs';
+import {clipText} from './text.mjs';
+import {trendSchedule} from './trend-store.mjs';
 
 const day=86400000, minute=60000, infinity=8640000000000000;
 const initial={
@@ -85,23 +87,27 @@ export const loadSchedule=(db,g)=>first(db,'SELECT * FROM schedules WHERE g=?',g
 export const getTarget=(db,g)=>first(db,'SELECT * FROM groups WHERE g=?',g);
 export const policy=s=>json([s.quiet,s.approval,s.catchupMinutes,s.mergeWeekly]);
 export const nextDue=(a,b)=>a===null?b:b===null?a:Math.min(a,b);
-const blank=(c,target)=>({owner:c.user,spec:json(initial),target:target.target_version,rev:0,
+export const blank=(c,target)=>({owner:c.user,spec:json(initial),target:target.target_version,rev:0,
   active:0,scan:0,paused_until:0,stop_scan:0,action:null});
 const changes=(r,t,s)=>r.timezone!==s.timezone||r.scan_minutes!==s.scanMinutes||
   r.target!==t.target_version||r.policy!==policy(s);
-const sendChanges=(previous,r,t,s)=>previous.target!==t.target_version||previous.timezone!==s.timezone||
+export const sendChanges=(previous,r,t,s)=>previous.target!==t.target_version||previous.timezone!==s.timezone||
   previous.policy!==policy(s)||previous.spec!==r.spec||previous.active!==r.active||
   (previous.active||r.active)&&(previous.owner!==r.owner||previous.paused_until!==r.paused_until);
 
-async function persist(c,r,t,s,manual=true,previous=r){
+export async function scheduleStatements(c,r,t,s,manual,previous){
   const {g,db,now,key}=c;
   const changeSend=sendChanges(previous,r,t,s);
   const start=Math.max(now,r.paused_until-1);
   const next=previous.action&&!changeSend?r.next_at:
     r.active&&start<infinity-1?nextRuns(JSON.parse(r.spec),s,start,1)[0]?.at??null:null;
-  const scan=r.scan&&s.scanMinutes&&!(r.stop_scan&&r.paused_until===infinity)
-    ? Math.max(r.scan_minutes===s.scanMinutes&&r.next_scan!=null?r.next_scan:now+s.scanMinutes*minute,
-      r.stop_scan?r.paused_until:0):null;
+  const scanPause=r.stop_scan?r.paused_until:0;
+  const previousScanPause=previous.stop_scan?previous.paused_until:0;
+  // Bỏ mốc quét do hạn tạm dừng đẩy lùi khi quản trị rút ngắn hoặc kết thúc kỳ dừng.
+  const resetScan=previousScanPause>now&&scanPause<previousScanPause&&previous.next_scan===previousScanPause;
+  const keepScanTime=!resetScan&&r.scan_minutes===s.scanMinutes&&r.next_scan!=null;
+  const scan=r.scan&&s.scanMinutes&&scanPause!==infinity
+    ? Math.max(keepScanTime?r.next_scan:now+s.scanMinutes*minute,scanPause):null;
   const statements=[stmt(db,`INSERT INTO schedules
     (g,bot,owner,rev,target,spec,timezone,scan_minutes,policy,active,scan,paused_until,stop_scan,next_at,next_scan,due,changed,action)
     SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS
@@ -123,6 +129,12 @@ async function persist(c,r,t,s,manual=true,previous=r){
   if(field)statements.push(stmt(db,`DELETE FROM schedule_drafts WHERE g=? AND user=?
     AND spec LIKE ? AND EXISTS(SELECT 1 FROM schedules WHERE g=? AND action=?)`,
     g,c.user,'/calendar '+field[1]+'%',g,key));
+  statements.push(...await trendSchedule(c,s));
+  return statements;
+}
+async function persist(c,r,t,s,manual=true,previous=r){
+  const {db,g,key}=c;
+  const statements=await scheduleStatements(c,r,t,s,manual,previous);
   if(manual)await once(c,statements,'schedule.change');
   else await db.batch(statements);
   return (await loadSchedule(db,g))?.action===key;
@@ -170,7 +182,7 @@ export async function calendarText(c){
     ...(list.length?list:['Không có mốc sắp tới.'])].filter(Boolean).join('\n');
 }
 const syntax='Ví dụ /calendar daily 08:17,16:00 1,3,5 hoặc /calendar weekly 08:30 1 (1 là thứ Hai). Một lần dùng /calendar once 2027-01-01 08:17. Tắt riêng bằng /calendar daily off.';
-function parseRule(type,parts,s,now){
+export function parseRule(type,parts,s,now){
   const [a,b]=parts;
   if(a==='off'&&parts.length===1)return null;
   if(parts.length>2)return;
@@ -198,6 +210,7 @@ export async function calendarCommand(c){
   if(c.role!=='admin')return denied();
   if(c.callback)return reply('Để thay đổi lịch hãy gửi lệnh mới từ /calendar.');
   if(target.target_version!==row.target)row.active=0;
+  let notice='';
   if(cmd==='/calendar'&&op==='preview'){
     const [type,...rule]=args;
     const value=['daily','weekly','once'].includes(type)?parseRule(type,rule,s,now):undefined;
@@ -216,11 +229,12 @@ export async function calendarCommand(c){
   }else if(cmd==='/resume'){
     if(op)return reply('Dùng /resume để tiếp tục lịch đã bật.');
     if(row.paused_until<=now)return reply('Lịch không tạm dừng.\n'+await calendarText(c));
-    if(row.active){
-      const blocked=deliveryBlock(c.env,target.chat);
-      if(blocked)return reply(blocked+' Lịch vẫn tạm dừng.');
-    }
-    row.paused_until=0;row.stop_scan=0;
+    const blocked=row.active&&deliveryBlock(c.env,target.chat);
+    if(blocked){
+      notice=blocked+' Lịch phát vẫn tạm dừng.';
+      if(!row.stop_scan||!row.scan||!s.scanMinutes)return reply(notice);
+    }else row.paused_until=0;
+    row.stop_scan=0;
   }else if(op==='owner'&&args.length===1&&args[0]==='here'){
     if(!previous.action)return reply('Chưa có lịch để nhận phụ trách. Dùng /calendar scan hoặc /calendar send on khi sẵn sàng.');
     if(row.owner!==user&&!await canOwnSchedule(db,g,target,c.env,row.owner)){
@@ -250,7 +264,7 @@ export async function calendarCommand(c){
     const value=parseRule(op,args,s,now);
     if(value===undefined){
       await once(c,[stmt(db,`INSERT INTO schedule_drafts VALUES(?,?,?,?)
-        ON CONFLICT(g,user) DO UPDATE SET spec=excluded.spec,base=excluded.base`,g,user,c.text.slice(0,256),json(spec[op]))],'schedule.draft');
+        ON CONFLICT(g,user) DO UPDATE SET spec=excluded.spec,base=excluded.base`,g,user,clipText(c.text,256),json(spec[op]))],'schedule.draft');
       return reply('Đã lưu nháp giờ chưa hợp lệ. Lịch đang chạy giữ nguyên. '+syntax);
     }
     if(draft?.spec.split(/\s+/)[1]===op&&draft.base!==json(spec[op]))
@@ -266,5 +280,5 @@ export async function calendarCommand(c){
   }
   const impact=previous.action&&sendChanges(previous,row,target,s)?await scheduleImpact(db,g):null;
   if(!await persist(c,row,target,s,true,previous))return reply('Lịch đã thay đổi hoặc quyền không còn. Mở lại /calendar trước khi chọn.');
-  return reply([impact?'Đã đổi lịch. Phần tin đang chờ trước khi đổi · '+impact:'',await calendarText(c)].filter(Boolean).join('\n'));
+  return reply([notice,impact?'Đã đổi lịch. Phần tin đang chờ trước khi đổi · '+impact:'',await calendarText(c)].filter(Boolean).join('\n'));
 }

@@ -1,4 +1,5 @@
 import { publicURL } from '../config.mjs';
+import { clipText } from '../text.mjs';
 
 export class SourceError extends Error {
   constructor(state,message,waitSeconds=0,retryAt=null) {
@@ -13,10 +14,12 @@ export function retryTime(c,error){
   return error.retryAt??(error.waitSeconds?sourceNow(c)+Math.ceil(error.waitSeconds*1000):null);
 }
 export const waiting=message=>new SourceError('waiting',message);
+const denied=status=>Object.assign(waiting('Kiểm tra quyền và cấp lại kết nối.'),
+  {issue:status===401?'unauthorized':'forbidden'});
 export const invalid=message=>new SourceError('error',message);
 
 export const compact=value=>typeof value==='string'
-  ? value.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/gu,' ').trim().slice(0,512) : '';
+  ? clipText(value.replace(/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/gu,' ').trim(),512) : '';
 export const fold=value=>compact(value).toLowerCase().normalize('NFD')
   .replace(/\p{M}/gu,'').replaceAll('đ','d').replace(/[^\p{N}\p{L}]+/gu,' ').trim();
 
@@ -75,7 +78,7 @@ export async function read(url,hosts,{xml=false,request=globalThis.fetch,headers
       throw new SourceError('busy','Dịch vụ đang bận. Dùng kho cũ hoặc thử lại sau.',60);
     const type=response.headers.get('content-type')?.split(';')[0].trim().toLowerCase()??'';
     const apiError=!xml && type==='application/json' && [400,401,403].includes(response.status);
-    if (!apiError && [401,403].includes(response.status)) throw waiting('Kiểm tra quyền và cấp lại kết nối.');
+    if (!apiError && [401,403].includes(response.status)) throw denied(response.status);
     if (!response.ok&&!apiError) throw invalid('Nguồn tạm lỗi. Thử quét lại sau.');
     if (!(xml?/^(application|text)\/(rss\+)?xml$/:/^application\/([\w.-]+\+)?json$/).test(type))
       throw invalid('Sai loại dữ liệu. Kiểm tra nguồn.');
@@ -100,7 +103,7 @@ export async function read(url,hosts,{xml=false,request=globalThis.fetch,headers
           [4,17,32,613].includes(error?.code))
         throw new SourceError('quota','Kiểm tra hạn mức API rồi thử lại.',900);
       if([401,403].includes(response.status)||[10,190,200].includes(error?.code))
-        throw waiting('Kiểm tra quyền và cấp lại kết nối.');
+        throw denied(error?.code===190?401:response.status);
       throw invalid('Kiểm tra tham số và phiên bản API.');
     }
     return xml?data:JSON.parse(data);

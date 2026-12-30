@@ -1,5 +1,6 @@
 import {all,first,stmt,once,reply,button as b,json,denied,roleOf} from './store.mjs';
 import {defaults,resolveSettings,validField,settingsCommand} from './settings.mjs';
+import {clipText} from './text.mjs';
 
 const adminAt="EXISTS (SELECT 1 FROM members WHERE g=? AND user=? AND role='admin')";
 const campaignRev="coalesce((SELECT max(rev) FROM settings_versions WHERE g=? AND field='campaign'),0)";
@@ -108,7 +109,7 @@ export async function tasks(c,arg){
     ORDER BY at DESC LIMIT 15`,g,user,role);
   return reply(['Việc nội bộ · /tasks done mã_việc phiên_bản kết_quả',
     ...rows.map(r=>r.id+' '+r.rev+' · '+r.task+' · '+(r.result??'đang làm'))].join('\n'),
-    rows.map(r=>[b('Mở '+r.task.slice(0,32),'/ideas open '+r.id+' '+r.rev)]));
+    rows.map(r=>[b('Mở '+clipText(r.task,32),'/ideas open '+r.id+' '+r.rev)]));
 }
 export async function teamAction(c,row,op,base,parts,api){
   const {db,g,user,role,now}=c;
@@ -134,7 +135,7 @@ export async function teamAction(c,row,op,base,parts,api){
     if(role!=='admin')return denied();
     if(await first(db,"SELECT 1 FROM settings_drafts WHERE g=? AND user=? AND field='exclude'",g,user))
       return reply('Đã có nháp bộ lọc. Kiểm tra /settings diff exclude trước.');
-    return settingsCommand(c,'set exclude '+json([...new Set([...c.s.exclude,row.d.subject.slice(0,160)])]));
+    return settingsCommand(c,'set exclude '+json([...new Set([...c.s.exclude,clipText(row.d.subject,160)])]));
   }
   if(!['admin','editor'].includes(role))return denied();
   if(op==='approve'||op==='saveapprove'){

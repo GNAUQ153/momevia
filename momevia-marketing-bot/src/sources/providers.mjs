@@ -1,9 +1,11 @@
 import { compact, invalid, parseDate, read, reference, SourceError, waiting } from './io.mjs';
+import { clipText } from '../text.mjs';
 
 const hosts={
   threads:'graph.threads.net',facebook:'graph.facebook.com',instagram:'graph.facebook.com',
   youtube:'www.googleapis.com',tiktok:'business-api.tiktok.com'
 };
+export const providerHost=name=>hosts[name];
 const sites={threads:['threads.com','threads.net'],instagram:['instagram.com'],facebook:['facebook.com']};
 const required={
   threads:['threads_basic','threads_keyword_search'],
@@ -21,7 +23,7 @@ export function socialDefaults(){
 }
 
 const malformed=()=>invalid('Dữ liệu API không đúng hợp đồng. Kiểm tra phiên bản và quyền đọc.');
-const clean=value=>compact(value).replace(/(?:https?:\/\/|www\.)\S+/giu,'').replace(/@[\p{L}\p{N}_.]+/gu,'…').trim().slice(0,180);
+const clean=value=>clipText(compact(value).replace(/(?:https?:\/\/|www\.)\S+/giu,'').replace(/@[\p{L}\p{N}_.]+/gu,'…').trim(),180);
 const digits=value=>typeof value==='string' && /^\d{1,30}$/.test(value);
 const cursor=value=>typeof value==='string' && /^[a-zA-Z0-9_+=/.-]{1,1024}$/.test(value)?value:null;
 const array=data=>{if(!Array.isArray(data))throw malformed();return data};
@@ -33,23 +35,36 @@ function link(name,raw) {
   return sites[name].some(h=>host===h||host==='www.'+h)?url:null;
 }
 
-export function validate({name,grant,query,region,mock}) {
-  if(name==='threads'&&grant.purpose!=='manage_business_presence')
-    throw waiting('Chỉ xem Threads khi được duyệt để quản lý hiện diện doanh nghiệp (purpose).');
-  if (!required[name].every(s=>Array.isArray(grant.scopes)&&grant.scopes.includes(s)))
-    throw waiting('Thiếu phạm vi đọc đã duyệt (scopes). Kiểm tra quyền ứng dụng.');
-  if(['instagram','facebook'].includes(name)&&!/^v\d{1,2}\.\d$/.test(grant.graphVersion??''))
-    throw waiting('Đặt phiên bản Graph API đã kiểm tra (graphVersion).');
-  if(['instagram','facebook','tiktok'].includes(name)&&!digits(grant.account))
-    throw waiting('Xác nhận mã tài khoản đúng nền tảng (account).');
+export function providerIssue(name,grant){
+  if(name==='threads'&&grant.purpose!=='manage_business_presence')return 'purpose';
+  if(!required[name].every(s=>Array.isArray(grant.scopes)&&grant.scopes.includes(s)))return 'scopes';
+  if(['instagram','facebook'].includes(name)&&
+    (typeof grant.graphVersion!=='string'||!/^v\d{1,2}\.\d$/.test(grant.graphVersion)))return 'version';
+  if(['instagram','facebook','tiktok'].includes(name)&&!digits(grant.account))return 'account';
+}
+
+const issueText={
+  purpose:'Chỉ xem Threads khi được duyệt để quản lý hiện diện doanh nghiệp (purpose).',
+  scopes:'Thiếu phạm vi đọc đã duyệt (scopes). Kiểm tra quyền ứng dụng.',
+  version:'Đặt phiên bản Graph API đã kiểm tra (graphVersion).',
+  account:'Xác nhận mã tài khoản đúng nền tảng (account).',
+};
+export function validateProvider(name,grant) {
+  const issue=providerIssue(name,grant);
+  if(issue)throw waiting(issueText[issue]);
+}
+
+export function validate({name,grant,query,region}) {
+  validateProvider(name,grant);
   if(['threads','youtube','instagram'].includes(name)&&
       (!query||!Array.isArray(grant.queries)||!grant.queries.some(value=>normalizeQuery(value)===query)))
     throw waiting('Từ khóa hoặc hashtag đã chọn chưa khớp danh sách queries được duyệt. Kiểm tra /settings.');
   if(['tiktok','youtube'].includes(name)&&!/^[A-Z]{2}$/.test(region))
     throw waiting('Kiểm tra mã vùng hai chữ in hoa (region).');
-  if(name==='tiktok'&&!(Array.isArray(grant.regions)&&grant.regions.includes(region)))
-    throw waiting('Chưa xác minh vùng Discovery (regions). Hãy nhập mô tả thủ công.');
-  if(name==='youtube'&&!mock&&grant.archiveGrant!==true)
+  if((name==='tiktok'||name==='youtube'&&Object.hasOwn(grant,'regions'))&&
+      !(Array.isArray(grant.regions)&&grant.regions.includes(region)))
+    throw waiting('Chưa xác minh vùng truy vấn (regions). Hãy nhập mô tả thủ công.');
+  if(name==='youtube'&&grant.archiveGrant!==true)
     throw waiting('Thiếu quyền lưu và chuyển tiếp dài hạn (archiveGrant). Tự tìm trên YouTube bằng từ khóa của nhóm.');
 }
 
@@ -73,28 +88,31 @@ export async function page(o) {
       const code=value.error?.code??value.code;
       if([4,17,32,613,429,40100].includes(code))
         throw new SourceError('quota','Hạn mức API. Kiểm tra tài khoản sau thời gian nghỉ.',900);
-      if([10,190,200,401,403].includes(code))throw waiting('Cấp lại quyền đúng tài khoản.');
+      if([10,190,200,401,403].includes(code))throw Object.assign(waiting('Cấp lại quyền đúng tài khoản.'),
+        {issue:code===401||code===190?'unauthorized':'forbidden'});
       throw malformed();
     }
     return value;
   };
-  let payload,rows,scope,next=null;
+  let payload,rows,scope,next=null,received;
   if(name==='tiktok') {
     payload=await get('/open_api/v1.3/discovery/trending_list/',{
       advertiser_id:grant.account,discovery_type:'HASHTAG',country_code:region,date_range:'7DAY'
     });
     if(payload.code!==0)throw malformed();
-    rows=array(payload.data?.list).filter(x=>digits(x?.hashtag_id)&&clean(x.hashtag_name)).map(x=>({
+    const list=array(payload.data?.list);
+    received=list.length;
+    rows=list.filter(x=>digits(x?.hashtag_id)&&clean(x.hashtag_name)).map(x=>({
       id:x.hashtag_id,title:'#'+clean(x.hashtag_name),url:null,published:null
     }));
     scope='Discovery · vùng truy vấn '+region+' · 7 ngày, không phải số lượt xem tại địa phương';
   } else if(name==='youtube') {
     payload=await get('/youtube/v3/search',{part:'snippet',type:'video',q:query,order:'date',
       regionCode:region,publishedAfter:new Date(start).toISOString(),maxResults:5,pageToken:after});
-    rows=array(payload.items).filter(v=>/^[\w-]{11}$/.test(v?.id?.videoId??'')&&clean(v.snippet?.title))
+    received=array(payload.items).length;
+    rows=payload.items.filter(v=>/^[\w-]{11}$/.test(v?.id?.videoId??'')&&clean(v.snippet?.title))
       .map(v=>({id:v.id.videoId,title:clean(v.snippet.title),
-        url:'https://www.youtube.com/watch?v='+v.id.videoId,published:parseDate(v.snippet.publishedAt)}))
-      .filter(v=>v.published==null||v.published>=start);
+        url:'https://www.youtube.com/watch?v='+v.id.videoId,published:parseDate(v.snippet.publishedAt)}));
     scope='Kết quả YouTube · góc nhìn người xem '+region+', chưa xác định vùng người đăng hoặc lượt xem';
     next=cursor(payload.nextPageToken);
   } else {
@@ -118,17 +136,23 @@ export async function page(o) {
     }
     // Không bao giờ dùng URL hoặc token do liên kết paging.next cung cấp.
     next=payload.paging?.next?cursor(payload.paging.cursors?.after):null;
-    rows=array(payload.data).filter(x=>x && (name!=='facebook'||x.from?.id===grant.account))
+    // Bài của Page khác không thuộc phạm vi yêu cầu và không tính là dữ liệu lỗi.
+    const matching=array(payload.data).filter(x=>name!=='facebook'||x?.from?.id===grant.account);
+    const identifiable=matching.filter(x=>typeof x?.id==='string'&&/^[\w-]{1,80}$/.test(x.id));
+    if(matching.length&&!identifiable.length)throw malformed();
+    // Có mã hợp lệ nhưng không có liên kết công khai thì bỏ qua như khi xem tay.
+    rows=identifiable
       .map(x=>({id:x.id,title:clean(x.text??x.caption??x.message),
         url:link(name,x.permalink??x.permalink_url),published:parseDate(x.timestamp??x.created_time)}))
-      .filter(x=>typeof x.id==='string' && /^[\w-]{1,80}$/.test(x.id) && x.url &&
-        (x.published==null||x.published>=start));
+      .filter(x=>x.url);
   }
+  if(received&&!rows.length)throw malformed();
   if(next?.includes(grant.token))next=null;
   const unique=new Map();
   for(const item of rows) {
+    if(item.published!=null&&item.published<start)continue;
     if(JSON.stringify(item).includes(grant.token))throw malformed();
     unique.set(item.url??item.id,item);
   }
-  return {rows:[...unique.values()].slice(0,5),scope,next};
+  return {rows:[...unique.values()].slice(0,5),scope,next,stale:rows.length>0&&!unique.size};
 }

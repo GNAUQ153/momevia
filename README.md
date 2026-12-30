@@ -40,19 +40,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `private-con
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Tablet 761–1023px (iPad 768/820, Galaxy Z Fold 6 mở): tiêu đề không còn rớt chữ "online." xuống dòng thứ ba. Cột chữ rộng hơn cột hình (tỷ lệ 1,1 : 0,9), tiêu đề luôn nằm trên hai dòng ở mọi cỡ từ 344px đến 1920px, cả VI và EN.
-- Cụm phong thư và linh vật canh giữa theo chiều dọc với khối chữ thay vì bám đáy, hết khoảng trống lớn phía trên hình ở tablet; desktop cũng cân hơn.
-- Thay cành mai bằng chậu quất: dù đã gắn vào cụm hình, cành mai vẫn như mọc ra từ sau phong thư và phong cách vẽ khác linh vật. Chậu quất (ảnh `tet-hero-kumquat.webp`, lấy từ sticker `tet-2027-kumquat-pot` của bộ Tết 2027) đứng cùng mặt đất với linh vật ở góc trái phía trước, cụm hình thành một cảnh bày Tết cân hai bên phong thư; cạnh chân chậu xếp ba thỏi vàng (ảnh `tet-hero-ingots.webp`, ghép từ sticker `sheet-88-golden-tet-ingot`, giảm độ chói cho hợp nét màu nước). Đáy chậu, thỏi vàng và chân linh vật cùng nằm trên một đường (đã trừ phần trong suốt dưới đáy từng ảnh, lệch dưới 1px ở mọi khổ). Hiện ở mọi khổ màn hình, cả khi chưa có thiệp mẫu. Gỡ ảnh `tet-hero-branch.webp` và CSS của cành mai.
-- Khi trang chưa có thiệp mẫu của hero (danh mục chưa xuất bản mẫu hoặc tải lỗi, ví dụ máy local), linh vật đứng giữa và to hơn trong cụm hình thay vì lệch phải.
+- Khi mở riêng nhóm Đơn Gói thiệp có hàng chip lọc trạng thái (Tất cả, Chờ thanh toán, Đã thanh toán, Đang xác minh, Đã hủy, Đã hoàn tiền) và ô chọn thứ tự Mới nhất trước / Cũ nhất trước. Lọc và sắp xếp chạy ở máy chủ nên đúng trên mọi trang, kể cả khi đang tìm theo mã đơn. Ở chế độ Tất cả thanh lọc ẩn đi; quay về Tất cả hoặc xóa tìm kiếm thì bộ lọc trở về mặc định. Lọc không còn đơn nào thì hiện khung trống riêng có nút "Xem tất cả đơn". Số đơn ở cột bên trái luôn là tổng chưa lọc.
+- API `GET /api/studio/card-plan-orders` nhận thêm `status` (pending, paid, review, closed_unpaid, refunded) và `sort` (newest, oldest); giá trị khác trả 400. Đơn hoàn đủ tiền chỉ thuộc nhóm Đã hoàn tiền (không nằm trong Đã thanh toán), Đang xác minh gồm cả đơn `cancelled` như nhãn hiện có.
+- Mỗi đơn lấy tên gói làm tiêu đề ("Gói 20 người nhận", "Thêm 10 người nhận", "Được tặng 5 người nhận" cho lượt admin cấp) kèm tên thiệp của đơn; mã đơn chuyển xuống dòng thông tin cùng số tiền và ngày tạo. Tên thiệp lấy theo chủ thiệp, có cả thiệp trong thùng rác; thiệp đã xóa hẳn không còn tên thì bỏ dòng này. Đơn cũ thiếu số người nhận vẫn hiện mã đơn làm tiêu đề.
+- Trên điện thoại nút Xem đơn chỉ còn mũi tên (tên đầy đủ kèm mã đơn nằm ở aria-label) để dòng đơn bớt cao.
 
 **Các commit gần nhất trên `main`:**
 
+- `e3d57aa` - feat(studio): filter and sort card plan orders with plan and card names (2026-12-31)
+- `0d91469` - feat(studio): compact the dashboard header and flatten lists with an overview for All (2026-12-31)
 - `4c8b594` - feat(home): replace the Tet hero branch with a kumquat pot and gold ingots (2026-12-30)
 - `62fefd3` - feat(home): refine the Tet hero and header for a minimal festive look (2026-12-30)
 - `2654b13` - feat(shell): give the site header and announcement bar Tet colors until the season ends (2026-12-30)
 - `3d85f44` - feat(security): enforce the CSP on Hostinger while allowing style attributes for now (2026-12-30)
-- `105064e` - feat(admin): import card templates from a JSON file in the studio catalog (2026-12-30)
-- `f58737c` - test(session): drop design writes at the test server while discarding offline edits (2026-12-29)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

@@ -10,10 +10,5 @@
   "d1_databases": [
     { "binding": "BOT_DB", "database_name": "marketing-isolated", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
   ],
-  "vars": {
-    "DELIVERY": "preview",
-    "SOURCE_NETWORK": "off",
-    "AI_ACCESS": "off",
-    "AI_RSS_ACCESS": "off"
-  }
+  "vars": {}
 }

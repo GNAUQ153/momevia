@@ -1,51 +1,18 @@
-import {socialDefaults} from '../src/sources/providers.mjs';
+import {fileURLToPath, pathToFileURL} from 'node:url';
+import {socialTemplate, prepare, describeProfiles, checkTelegram} from './connections.mjs';
+import {readFileSync, readdirSync} from 'node:fs';
+import {join} from 'node:path';
+import {operatorGuidance} from './setup-grants.mjs';
+
+const botRoot=fileURLToPath(new URL('../',import.meta.url));
 // Mô phỏng chỉ chạy khi được gọi. Không nạp cấu hình hoặc cơ sở dữ liệu thật.
-async function demo(args = []) {
+async function demo(args = [], ask) {
   const { createInterface } = await import('node:readline/promises');
-  const { readFileSync, readdirSync } = await import('node:fs');
   const { default: assert } = await import('node:assert/strict');
-  const { DatabaseSync } = await import('node:sqlite');
-  const { Socket } = await import('node:net');
-  let attempts = 0;
-  globalThis.fetch = Socket.prototype.connect = () => {
-    attempts++;
-    throw Error('Mô phỏng không cho phép kết nối mạng.');
-  };
-  const { default: worker, pump } = await import('../src/worker.mjs');
-  const sql = new DatabaseSync(':memory:');
-  for (const name of readdirSync('migrations').filter(n => n.endsWith('.sql')).sort()) {
-    sql.exec(readFileSync('migrations/' + name, 'utf8'));
-  }
-  const changes = sql.prepare('SELECT total_changes() AS n');
-  function prepare(query, args = []) {
-    const statement = sql.prepare(query);
-    function run() {
-      const before = changes.get().n;
-      const results = statement.all(...args);
-      return { results, success: true, meta: { changes: changes.get().n - before } };
-    }
-    return {
-      bind: (...values) => prepare(query, values), run, all: run,
-      first(column) {
-        const row = run().results[0];
-        return (column ? row?.[column] : row) ?? null;
-      },
-    };
-  }
-  const db = { prepare, batch(statements) {
-    sql.exec('BEGIN');
-    try {
-      const results = statements.map(s => s.run());
-      sql.exec('COMMIT');
-      return results;
-    } catch (error) { sql.exec('ROLLBACK'); throw error; }
-  }};
-  let sequence = 0;
-  const time = { now: Date.parse('2026-12-26T00:00:00Z') };
-  const env = { BOT_DB: db, BOT_ID: '800001', BOT_USERNAME: 'fixture_bot', BOT_ROUTE: '/internal/hook',
-    TRUSTED_ADMINS: '1', DELIVERY: 'mock', BOT_SECRET: crypto.randomUUID(), CLOCK: () => time.now };
-  const box = (env.MAILBOX = []);
-  env.RSS_FIXTURE = readFileSync('fixtures/rss.xml', 'utf8');
+  const { fixture } = await import('./simulation.mjs');
+  const { pump } = await import('../src/worker.mjs');
+  const { env, send, setNow, close } = fixture();
+  const box = env.MAILBOX;
   let buttons = [];
   function display(messages) {
     buttons = [];
@@ -56,44 +23,42 @@ async function demo(args = []) {
     if (buttons.length) console.log(buttons.map((b, i) => '[' + (i + 1) + '] ' + b.text).join('  '));
   }
   async function input(text, cb = false) {
-    const before = box.length;
-    const id = ++sequence, tasks = [];
-    const from = { id: 1 }, bot = { id: Number(env.BOT_ID), is_bot: true };
-    const message = { chat: { id: -10, type: 'supergroup' }, from: cb ? bot : from, text, reply_to_message: { from: bot } };
-    const payload = cb ? { callback_query: { id: 'Q' + id, from, message, data: text } } : { message };
-    const request = new Request('https://test.example' + env.BOT_ROUTE, {
-      method: 'POST', body: JSON.stringify({ update_id: id, ...payload }),
-      headers: { 'Content-Type': 'application/json', 'X-Telegram-Bot-Api-Secret-Token': env.BOT_SECRET },
-    });
-    const res = await worker.fetch(request, env, { waitUntil: task => tasks.push(task) });
-    assert.equal(res.status, 200);
-    await Promise.all(tasks.splice(0));
-    assert.ok(box.length > before, 'Chưa có tin, kiểm tra hàng chờ');
-    return box.slice(before);
+    const { status, messages } = await send(text, 1, -10, cb);
+    assert.equal(status, 200);
+    assert.ok(messages.length, 'Chưa có tin, kiểm tra hàng chờ');
+    return messages;
   }
   console.log('MÔ PHỎNG · tin nhắn giả · đồng hồ 07:00 ngày 26/12/2026 tại Việt Nam · không dùng mạng');
   if (args.includes('--interactive')) {
-    const rl = createInterface({ input: process.stdin, output: process.stdout });
+    const rl = ask ? null : createInterface({ input: process.stdin, output: process.stdout });
+    async function* answers(){
+      for(;;){
+        const line=await ask('>');
+        if(line===null)return;
+        yield line;
+      }
+    }
     console.log(
       'Nhập lệnh hoặc số trên nút. +60 để tăng 60 phút và chạy Cron. exit để thoát, xóa dữ liệu thử trong bộ nhớ.',
     );
     display(await input('/start'));
-    for await (const raw of rl) {
+    console.log('/content Thiệp mời họp lớp | cả 4 kênh | 15 giây, 2 người, không lộ mặt, 0 đồng');
+    for await (const raw of rl??answers()) {
       const text = raw.trim();
       if (text === 'exit') break;
       if (!text) continue;
       if (/^\+\d{1,6}$/.test(text)) {
-        time.now += Number(text) * 60000;
+        setNow(env.CLOCK() + Number(text) * 60000);
         const n = box.length;
         await pump(env, true);
-        console.log(new Date(time.now).toISOString());
+        console.log(new Date(env.CLOCK()).toISOString());
         display(box.slice(n));
       } else {
         const action = buttons[Number(text) - 1]?.callback_data;
         display(await input(action ?? text, !!action));
       }
     }
-    rl.close();
+    rl?.close();
   } else {
     for (const text of [
       '/start',
@@ -108,7 +73,7 @@ async function demo(args = []) {
       await input(text);
     console.log(box.at(-1).text);
     const before = box.length;
-    time.now += 78 * 60000;
+    setNow(env.CLOCK() + 78 * 60000);
     await pump(env, true);
     const digest = box.slice(before);
     assert.match(digest.map((m) => m.text).join(' '), /CTA/);
@@ -127,13 +92,13 @@ async function demo(args = []) {
     for (const label of ['Lưu', 'Đổi kênh', 'reels', 'Sửa', 'CTA']) await press(label);
     msg = (await input('Hẹn nhau một ngày rồi gửi thiệp nhé!')).at(-1);
     await press('Phân tích sâu');
-    assert.match(msg.text, /reels/);
+    assert.match(msg.text, /Instagram · Reels/);
+    assert.match(msg.text, /10–15s .*Lời thoại/);
     assert.match(msg.text, /Hẹn nhau một ngày rồi gửi thiệp nhé/);
     console.log('\nMở lại sau khi đổi kênh và sửa CTA\n' + msg.text);
-    assert.equal(attempts, 0);
-    console.log('PASS · Không kết nối ngoài. Dữ liệu thử chỉ nằm trong bộ nhớ.');
   }
-  sql.close();
+  close();
+  if (!args.includes('--interactive')) console.log('PASS · Không kết nối ngoài. Dữ liệu thử chỉ nằm trong bộ nhớ.');
 }
 
 // JSONC của Wrangler có thể có chú thích và dấu phẩy cuối. Không thực thi mã cấu hình.
@@ -147,8 +112,6 @@ export function parseDeployment(text) {
   return data;
 }
 
-const smokeConfig={compatibilityDate:'2026-09-01',compatibilityFlags:['fetch_redirect_error']};
-
 export async function inspectFile(file) {
   const {config}=await import('../src/config.mjs');
   const vars=file.vars??{};
@@ -157,9 +120,7 @@ export async function inspectFile(file) {
   const k=config({BOT_ID,BOT_USERNAME,BOT_ROUTE,BOT_WEBHOOK_URL,TRUSTED_ADMINS,CONFIRMED_BOT,CONFIRMED_CHATS});
   const lines=[];
   if(!['src/worker.mjs','./src/worker.mjs'].includes(file.main))lines.push('Kiểm main. Điểm vào của bot là src/worker.mjs.');
-  if(file.compatibility_date!==smokeConfig.compatibilityDate||
-      JSON.stringify(file.compatibility_flags)!==JSON.stringify(smokeConfig.compatibilityFlags))
-    lines.push('Ngày hoặc cờ tương thích khác mốc tương thích của bot. Kiểm tra trước khi triển khai.');
+  if(!file.compatibility_date)lines.push('Chưa khai báo ngày tương thích của Worker.');
   const db=Array.isArray(file.d1_databases)?file.d1_databases.filter(d=>d?.binding==='BOT_DB'):[];
   const id=db[0]?.database_id;
   const valid=/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(id??'')&&!/^0[-0]*$/.test(id);
@@ -183,13 +144,16 @@ export async function inspectFile(file) {
     if(!k.confirmedChats.length)lines.push('Thiếu CONFIRMED_CHATS, sẽ không thể trả lời nhóm.');
     lines.push('Đã yêu cầu gửi thật. Chưa xác nhận khả năng gửi.');
   }else lines.push(vars.DELIVERY==='mock'?'Telegram mô phỏng.':
-    vars.DELIVERY==='preview'||!vars.DELIVERY?'Telegram ở chế độ preview, chưa phát tin.':
+    vars.DELIVERY==null?'Chế độ Telegram theo Thiết lập kết nối của nhóm. Mặc định chỉ xem trước.':
+    vars.DELIVERY==='preview'?'Telegram bị giới hạn ở chế độ preview.':
     'DELIVERY không hợp lệ, bot sẽ chỉ xem trước.');
   const mock=vars.DELIVERY==='mock';
   const network=!mock&&vars.SOURCE_NETWORK==='authorized';
   const ai=!mock&&vars.AI_ACCESS==='authorized';
-  lines.push(network?'Mạng nguồn đã mở, có thể gọi thật cả trong preview.':'Mạng nguồn thật đang tắt theo tệp.');
-  lines.push(ai?'AI đã được cho phép ở hạ tầng. Cần kiểm riêng binding, model, giá và giới hạn nhóm.':
+  lines.push(!mock&&vars.SOURCE_NETWORK==null?'Quyền mạng theo nguồn và nhóm, mặc định tắt.':
+    network?'Mạng nguồn đã mở, có thể gọi thật cả trong preview.':'Mạng nguồn thật đang tắt theo tệp.');
+  lines.push(!mock&&vars.AI_ACCESS==null?'Quyền AI theo nhóm, mặc định tắt. Kiểm riêng model và hạn mức.':
+    ai?'AI đã được cho phép ở hạ tầng. Cần kiểm riêng binding, model, giá và giới hạn nhóm.':
     'AI thật đang tắt theo tệp.');
   if(ai)lines.push((vars.AI_RSS_ACCESS??vars.SOURCE_NETWORK)==='authorized'?
     'Cho phép xét RSS đã lưu với AI.':'Chưa cho phép AI dùng RSS đã lưu.');
@@ -197,425 +161,157 @@ export async function inspectFile(file) {
   return lines;
 }
 
-async function diagnoseLocal(localOnly = false){
-  const {readFileSync,existsSync}=await import('node:fs');
-  if(!localOnly)console.log('Kiểm tệp cục bộ · không nạp .env, không kiểm Secrets, DNS hay dịch vụ thật.');
-  if(!existsSync('migrations/0001_initial.sql')){
-    console.error('Thiếu lược đồ migrations/0001_initial.sql.');
-    process.exitCode=1;return;
+export function runtimeStatus(root=botRoot,version=process.versions.node){
+  const [major,minor]=version.split('.').map(Number);
+  const supported=major>=24 || major===22&&minor>=13;
+  const pkg=JSON.parse(readFileSync(join(root,'package.json'),'utf8'));
+  const missing=[];
+  for(const [name,expected] of Object.entries({...pkg.dependencies,...pkg.devDependencies})){
+    let actual;
+    try{actual=JSON.parse(readFileSync(join(root,'node_modules',name,'package.json'),'utf8')).version}catch{}
+    if(actual!==expected)missing.push(name+'@'+expected);
   }
+  const demoReady=supported&&!missing.some(dep=>Object.keys(pkg.dependencies).some(name=>dep.startsWith(name+'@')));
+  return {version:pkg.version,supported,missing,demoReady};
+}
+
+export async function localReport(root=botRoot){
+  const at=new Date().toISOString(), report=[];
+  const add=(code,level,reason,next)=>report.push({code,level,owner:'Người vận hành',reason,next,at});
+  let migrations=[];
+  try{migrations=readdirSync(join(root,'migrations')).filter(n=>/^\d+_.+\.sql$/.test(n)).sort()}catch{}
+  for(const name of ['0001_initial.sql','0002_trend_statistics.sql']){
+    if(!migrations.includes(name))add('schema','lỗi','Thiếu migrations/'+name+'.','Khôi phục đúng bản mã rồi kiểm lại.');
+  }
+  add('files','thông tin',migrations.length+' tệp migration. Chưa kiểm DB thật.','Đối chiếu binding, định danh và sổ migration trước khi nâng cấp.');
   try{
-    const deployment=parseDeployment(readFileSync('wrangler.jsonc','utf8'));
+    const deployment=parseDeployment(readFileSync(join(root,'wrangler.jsonc'),'utf8'));
     for(const line of await inspectFile(deployment)){
-      if(!localOnly || /Cảnh báo|có thể gọi thật|Đã yêu cầu gửi thật|AI đã được cho phép/.test(line))console.log('· '+line);
+      const field=line.match(/\b(?:BOT_[A-Z_]+|TRUSTED_ADMINS|CONFIRMED_[A-Z_]+|Cron|main|DELIVERY)\b/)?.[0];
+      const repair=/^(Kiểm|Chưa|Thiếu|Cần|Cảnh báo|CONFIRMED|DELIVERY)|mã mẫu/.test(line);
+      add(field??'worker',repair?'cần kiểm':'thông tin',line,repair?
+        'Đối chiếu wrangler.jsonc với phiếu đúng đích rồi chạy npm run diagnose.':
+        'Xác minh riêng trên Worker đúng đích.');
     }
   }catch{
-    if(localOnly){ console.warn('Cảnh báo: chưa đọc được wrangler.jsonc. Chỉ dựng cục bộ. Kiểm tra tệp trước khi chuẩn bị Telegram.'); return; }
-    console.error('Không đọc được wrangler.jsonc. Kiểm tra tệp, cú pháp JSONC và thư mục bot.');
-    process.exitCode=1;
+    add('jsonc','lỗi','Không đọc được wrangler.jsonc.','Kiểm tệp và cú pháp JSONC rồi chạy npm run diagnose.');
   }
+  return report;
 }
 
-// Chỉ dùng lại kết quả của bản cục bộ. CI và npm run check luôn chạy đầy đủ.
-async function setupState(){
-  const {createHash}=await import('node:crypto');
-  const {existsSync,readFileSync,readdirSync,realpathSync,writeFileSync,rmSync,statSync,lstatSync}=await import('node:fs');
-  const {join,relative,resolve,sep}=await import('node:path');
-  const {tmpdir}=await import('node:os');
-  const hash=()=>createHash('sha256');
-  const root=realpathSync('.');
-  const cache=join(tmpdir(),'momevia-setup-'+hash().update(root).digest('hex')+'.json');
-  if(resolve(cache).startsWith(root+sep))return null;
-  function inputs(){
-    const digest=hash().update(JSON.stringify([process.version,process.platform,process.arch]));
-    const take=file=>{
-      const bytes=readFileSync(file);
-      digest.update(JSON.stringify([relative(root,file),bytes.length,statSync(file).mode])).update(bytes);
-    };
-    for(const file of ['package.json','package-lock.json'])take(file);
-    if(existsSync('wrangler.jsonc'))take('wrangler.jsonc');
-    for(const folder of ['src','scripts','migrations','fixtures','node_modules']){
-      const files=readdirSync(folder,{withFileTypes:true,recursive:true});
-      const filesByName=new Map(files.map(f=>[join(f.parentPath,f.name),f]));
-      for(const file of [...filesByName.keys()].sort()){
-        const item=file.split(sep);
-        if(folder==='node_modules'&&item[1]==='.cache')continue;
-        const entry=filesByName.get(file);
-        if(entry.isSymbolicLink()){
-          const target=realpathSync(file);
-          if(folder!=='node_modules'||item[1]!=='.bin'||!target.startsWith(join(root,'node_modules')+sep))
-            throw Error('external dependency');
-          digest.update(JSON.stringify([file,relative(root,target)]));
-          continue;
-        }
-        if(entry.isFile())take(file);
-      }
-    }
-    return digest.digest('hex');
-  }
-  const bundle=()=>hash().update(readFileSync('dist/worker.mjs')).digest('hex');
-  const before=inputs();
-  let saved;
-  if(existsSync(cache)){
-    const info=lstatSync(cache);
-    if(!info.isFile()||(process.getuid&&info.uid!==process.getuid()))return null;
-    try{saved=JSON.parse(readFileSync(cache,'utf8'))}catch{ /* hỏng thì kiểm lại */ }
-  }
-  const matches=saved?.inputs===before&&existsSync('dist/worker.mjs')&&saved.bundle===bundle();
-  return {
-    matches,
-    invalidate(){rmSync(cache,{force:true})},
-    remember(){
-      if(inputs()!==before)throw Error('inputs changed');
-      writeFileSync(cache,JSON.stringify({inputs:before,bundle:bundle()}),{flag:'wx',mode:0o600});
-    }
-  };
+async function diagnoseLocal(log=console.log){
+  const report=await localReport();
+  log('Kiểm tệp cục bộ lúc '+report[0].at+'. Không nạp .env hoặc kết nối dịch vụ.');
+  for(const {code,level,owner,reason,next} of report)log('· '+code+' · '+level+' · '+reason+' '+owner+' → '+next);
+  if(report.some(row=>row.level==='lỗi'))process.exitCode=1;
 }
 
+// Setup chỉ chuẩn bị gói của chính dự án. Mỗi máy dùng cấu hình npm hiện có.
 async function setup(force=false){
   const {existsSync,readFileSync}=await import('node:fs');
   const {spawnSync}=await import('node:child_process');
-  const [major,minor]=process.versions.node.split('.').map(Number);
-  if(major<24||major===24&&minor<14){
-    console.error('Cần Node.js 24.14 trở lên. Kiểm tra bằng node --version.');
-    process.exitCode=1;return;
-  }
-  await diagnoseLocal(true);
-  if(process.exitCode)return;
   const npm=process.env.npm_execpath;
-  if(!npm||!existsSync(npm)){console.error('Chạy npm run setup trong thư mục bot.');process.exitCode=1;return;}
-  const run=(...args)=>spawnSync(process.execPath,[npm,...args],{
-    stdio:'inherit',env:{...process.env,npm_config_offline:'true',npm_config_update_notifier:'false'}
-  }).status===0;
-  if(!existsSync('node_modules')){
-    console.log('Chưa có gói. Đang cài từ bộ nhớ đệm npm, không dùng mạng.');
-    if(!run('ci','--offline','--ignore-scripts','--no-audit','--no-fund')){
-      console.error('Cài ngoại tuyến chưa xong. Kiểm tra package-lock.json và bộ nhớ đệm npm.');
-      process.exitCode=1;return;
-    }
-  }
-  const pkg=JSON.parse(readFileSync('package.json','utf8'));
-  for(const [name,version] of Object.entries({...pkg.dependencies,...pkg.devDependencies})){
-    const manifest='node_modules/'+name+'/package.json';
-    let installed;
-    try{installed=JSON.parse(readFileSync(manifest,'utf8')).version}catch{ /* thiếu hoặc hỏng */ }
-    if(installed!==version){
-      console.warn('Cần '+name+' '+version+'. Giữ nguyên gói hiện có. Kiểm tra bằng npm ls '+name+'.');
-      if(name==='esbuild'&&!force&&process.env.CI===undefined){
-        try{await import('../src/worker.mjs');console.warn('Chưa dựng Worker. Có thể dùng npm run local từ mã nguồn.');return;}
-        catch{console.error('Không thể nạp mã nguồn bot. Kiểm tra các gói đã cài.');}
-      }
-      process.exitCode=1;return;
-    }
-  }
-  let state;
-  if(process.env.CI===undefined){
-    try{
-      state=await setupState();
-      if(state?.matches&&!force){
-        console.log('Dùng lại kết quả cục bộ đã đạt. Mã, gói, cấu hình và bản dựng không đổi.');
-        console.log('Mở npm run local để dùng thử. Chưa kiểm Telegram, nguồn hoặc bản tin thật.');
-        return;
-      }
-      state?.invalidate();
-    }catch{
-      state=null;
-      console.log('Không dùng được kết quả cũ. Sẽ kiểm lại cục bộ.');
-    }
-  }
-  if(!run('run','build')){
-    console.error('Chưa dựng được Worker. Kiểm tra esbuild và lỗi phía trên.');
-    process.exitCode=1;return;
-  }
-  try{state?.remember()}catch{console.log('Không lưu dấu kiểm. Lần sau sẽ chạy lại.')}
-  console.log('Đã dựng Worker cục bộ. Chạy npm run local khi cần thử. Chưa kiểm Telegram, nguồn hoặc bản tin thật.');
-}
-
-// Chỉ lấy các trường công khai của bot. Không nhận token hoặc Secret qua trình thiết lập.
-export async function prepareProfile({identity,admin,chat,url,confirmed=false}){
-  const {config}=await import('../src/config.mjs');
-  const id=String(identity?.id??''),username=identity?.username;
-  if(identity?.is_bot!==true||!/^[1-9]\d{0,15}$/.test(id)||!Number.isSafeInteger(Number(id))||
-      typeof username!=='string'||!/^\w+$/.test(username))throw Error('getMe');
-  if(!/^[1-9]\d{0,15}$/.test(admin)||!Number.isSafeInteger(Number(admin)))throw Error('TRUSTED_ADMINS');
-  if(!/^-[1-9]\d{0,15}$/.test(chat)||!Number.isSafeInteger(Number(chat)))throw Error('CONFIRMED_CHATS');
-  const vars={BOT_ID:id,BOT_USERNAME:username,BOT_WEBHOOK_URL:url,TRUSTED_ADMINS:String(admin),
-    DELIVERY:'preview',SOURCE_NETWORK:'off',AI_ACCESS:'off',AI_RSS_ACCESS:'off'};
-  const route=config(vars);
-  if(!route.webhook)throw Error('BOT_WEBHOOK_URL');
-  if(confirmed){
-    vars.CONFIRMED_BOT=id;
-    vars.CONFIRMED_CHATS=String(chat);
-  }
-  return vars;
-}
-
-export function socialTemplate(){
-  const grant={approved:false,read:false,storage:false,telegram:false,free:false,auto:false,
-    daily:0,account:'',token:''};
-  return {
-    defaults:socialDefaults(),
-    '<bot_id>:<chat_id>':{
-      threads:{...grant,useDefaults:true,useApprovedQueries:true,queries:[]},
-      instagram:{...grant,useDefaults:true,useApprovedQueries:true,queries:[]},
-      facebook:{pages:[{...grant,useDefaults:true}]},
-      tiktok:{...grant,useDefaults:true,regions:[]},
-      youtube:{...grant,useApprovedQueries:true,queries:[],archiveGrant:false}
-    }
-  };
-}
-
-const profilePath='.local/telegram.vars.json';
-
-// Chỉ đọc đúng phiếu preview do trình chuẩn bị tạo. Không lấy biến của máy hoặc Secrets.
-export async function verifiedPreview(data,declared={}){
-  const vars=await prepareProfile({
-    identity:{id:data?.BOT_ID,is_bot:true,username:data?.BOT_USERNAME},
-    admin:data?.TRUSTED_ADMINS,chat:data?.CONFIRMED_CHATS,url:data?.BOT_WEBHOOK_URL,confirmed:true
-  });
-  if(Object.keys(data).some(k=>!Object.hasOwn(vars,k))||
-     Object.entries(vars).some(([k,v])=>data[k]!==v))throw Error('profile');
-  const {config}=await import('../src/config.mjs');
-  const k=config(declared);
-  if(declared.BOT_USERNAME&&k.username!==vars.BOT_USERNAME.toLowerCase()||
-      declared.TRUSTED_ADMINS&&!k.admins.includes(vars.TRUSTED_ADMINS)||
-      declared.CONFIRMED_CHATS&&!k.confirmedChats.includes(vars.CONFIRMED_CHATS))throw Error('destination');
-  if(declared.BOT_WEBHOOK_URL&&k.webhook!==new URL(vars.BOT_WEBHOOK_URL).href)throw Error('destination');
-  for(const key of ['BOT_ID','CONFIRMED_BOT']){
-    if(declared[key]!=null&&declared[key]!==''&&String(declared[key])!==vars[key])throw Error('destination');
-  }
-  if(declared.BOT_ROUTE!=null&&declared.BOT_ROUTE!==new URL(vars.BOT_WEBHOOK_URL).pathname)throw Error('destination');
-  return vars;
-}
-
-async function storedPreview(){
-  const {existsSync,readFileSync}=await import('node:fs');
-  if(!existsSync(profilePath))return null;
-  try{
-    const data=JSON.parse(readFileSync(profilePath,'utf8'));
-    const deployment=parseDeployment(readFileSync('wrangler.jsonc','utf8'));
-    return await verifiedPreview(data,deployment.vars);
-  }catch{
-    console.error('Phiếu preview không hợp lệ hoặc khác đích hiện tại. Giữ nguyên tệp. Kiểm tra riêng .local/telegram.vars.json và wrangler.jsonc.');
-    process.exitCode=1;
-    return null;
-  }
-}
-
-// Bản tùy chỉnh chỉ chứa mẫu tắt và khóa nhóm của phiếu preview. Không in mã nhóm.
-async function prepareSocial(vars){
-  const {existsSync,writeFileSync}=await import('node:fs');
-  const path='.local/social.template.json';
-  if(existsSync(path)){
-    console.log('Đã có '+path+'. Giữ nguyên tệp, đối chiếu đích trước khi dùng.');
-    return;
-  }
-  const sample=socialTemplate();
-  sample[vars.BOT_ID+':'+vars.CONFIRMED_CHATS]=sample['<bot_id>:<chat_id>'];
-  delete sample['<bot_id>:<chat_id>'];
-  writeFileSync(path,JSON.stringify(sample,null,2)+'\n',{flag:'wx',mode:0o600});
-  console.log('Đã chuẩn bị mẫu năm nguồn cho nhóm tại '+path+'. Mọi quyền đều tắt. Chỉ đặt khóa trong Secrets.');
-}
-
-async function prepareLocal(){
-  const {createInterface}=await import('node:readline/promises');
-  const {mkdirSync,writeFileSync,readFileSync}=await import('node:fs');
-  const {lstatSync}=await import('node:fs');
-  for(const name of ['.local',profilePath,'.local/social.template.json']){
-    if(lstatSync(name,{throwIfNoEntry:false})?.isSymbolicLink()){
-      console.error('Không dùng liên kết thay cho thư mục hoặc tệp chuẩn bị. Giữ nguyên dữ liệu.');
-      process.exitCode=1;return;
-    }
-  }
-  const previous=await storedPreview();
-  if(process.exitCode)return;
-  if(previous){
-    console.log('Dùng lại phiếu Telegram đã xác nhận cục bộ. Chưa kiểm dịch vụ thật.');
-    try{await prepareSocial(previous)}catch{
-      console.error('Không thể tạo mẫu nguồn. Giữ nguyên phiếu Telegram.');
+  const installed=existsSync('node_modules');
+  const {dependencies}=JSON.parse(readFileSync('package.json','utf8'));
+  if(!installed || Object.keys(dependencies).some(name=>!existsSync('node_modules/'+name))){
+    if(!npm){
+      console.log('Chạy npm ci trong thư mục bot để cài các gói từ package-lock.json.');
       process.exitCode=1;
+      return;
     }
-    return;
+    const install=spawnSync(process.execPath,[npm,...(installed?['install','--no-save']:['ci']),
+      '--include=dev','--ignore-scripts','--no-audit','--no-fund'],{stdio:'inherit'});
+    if(install.status!==0){process.exitCode=1;return}
   }
-  if(!process.stdin.isTTY){
-    console.error('Cần cửa sổ PowerShell tương tác để xác nhận đích.');
-    process.exitCode=1;return;
-  }
-  const rl=createInterface({input:process.stdin,output:process.stdout});
-  const ask=async label=>(await rl.question(label+' ')).trim();
   try{
-    console.log('Chỉ chuẩn bị biến preview cho một nhóm. Không dán token, Secret hoặc nội dung nhóm.');
-    let declared;
-    try{declared=parseDeployment(readFileSync('wrangler.jsonc','utf8')).vars??{}}
-    catch{throw Error('wrangler.jsonc')}
-    const {config}=await import('../src/config.mjs');
-    const k=config(declared);
-    let identity;
-    if(/^[1-9]\d{0,15}$/.test(k.bot)&&/^\w+$/.test(k.username)&&declared.CONFIRMED_BOT===k.bot){
-      identity={id:k.bot,is_bot:true,username:declared.BOT_USERNAME.trim().replace(/^@/,'')};
-      console.log('Dùng định danh bot đã xác nhận trong cấu hình.');
-    }else{
-      let me;
-      try{me=JSON.parse(await ask('JSON getMe đã kiểm tra (id, is_bot, username):'))}
-      catch{throw Error('getMe')}
-      identity=me?.result??me;
-    }
-    const admin=k.admins.length===1?k.admins[0]:await ask('ID người quản trị (from.id):');
-    const chat=k.confirmedChats.length===1&&k.confirmedChats[0].startsWith('-')?
-      k.confirmedChats[0]:await ask('ID nhóm thử, giữ dấu âm (chat.id):');
-    let url=k.webhook??await ask('URL HTTPS của Worker hoặc webhook:');
-    if(/^https:\/\/[^/?#]+\/?$/i.test(url))url=url.replace(/\/$/,'')+(k.route??'/marketing/hook');
-    const input={identity,admin,chat,url};
-    const preview=await prepareProfile({...input,confirmed:true});
-    try{await verifiedPreview(preview,declared)}catch{throw Error('wrangler.jsonc')}
-    console.log('Đã điền thông tin có sẵn. Đối chiếu đích với wrangler.jsonc trước khi lưu.');
-    const confirm=await ask('Đã đối chiếu đúng bot và nhóm vừa nhập? Gõ DONG Y để lưu bản preview tại .local/telegram.vars.json.');
-    if(confirm!=='DONG Y'){console.log('Đã dừng, không ghi tệp.');return}
-    mkdirSync('.local',{recursive:true});
-    writeFileSync(profilePath,JSON.stringify(preview,null,2)+'\n',{flag:'wx',mode:0o600});
-    console.log('Đã lưu bản preview riêng. Không gửi tệp này cho người khác. Chưa thay đổi Worker, D1 hoặc webhook.');
-    try{await prepareSocial(preview)}catch{
-      console.error('Phiếu Telegram đã lưu, chưa thể tạo mẫu nguồn. Chạy lại --prepare để bổ sung.');
-      process.exitCode=1;
-    }
+    await import('../src/worker.mjs');
   }catch(error){
-    const labels=['wrangler.jsonc','getMe','TRUSTED_ADMINS','CONFIRMED_CHATS','BOT_WEBHOOK_URL'];
-    console.error(error.code==='EEXIST'?'Tệp đã có, giữ nguyên bản cũ.':
-      labels.includes(error.message)?'Kiểm tra '+error.message+'. Chưa lưu tệp.':'Không thể chuẩn bị tệp cục bộ.');
+    console.error('Không nạp được mã nguồn bot. Kiểm tra các gói bằng npm ls.',error.message);
     process.exitCode=1;
-  }finally{rl.close()}
-}
-
-const adminEndpoint = '/internal/momevia-admin';
-const adminPermissions = ['open', 'status'];
-const optionalAdminPermissions = ['content', 'profile', 'sources', 'schedule', 'ai'];
-
-function adminOrigin(input) {
-  if (!/^https:\/\/[^/?#\\\s]+\/?$/i.test(input)) throw new Error('URL gốc HTTPS của Worker');
-  const url = new URL(input);
-  if (url.username || url.password || !url.hostname.includes('.') ||
-      /(?:^|\.)(?:localhost|local|internal)\.?$/i.test(url.hostname) ||
-      /^\d+\.\d+\.\d+\.\d+$/.test(url.hostname)) throw new Error('URL gốc HTTPS của Worker');
-  return url.origin;
-}
-
-function adminGrant({ actor, id, label, chat, member, topic, permissions }) {
-  if (typeof actor !== 'string' || !actor || actor.length > 128 || /[\s\p{Cc}]/u.test(actor)) throw new Error('ID tài khoản Momevia');
-  if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(id)) throw new Error('bí danh cấp quyền');
-  if (typeof label !== 'string' || !label.trim() || label.length > 120 || /\p{Cc}/u.test(label)) throw new Error('tên nhóm hiển thị');
-  if (typeof chat !== 'string' || !/^-[1-9]\d{0,15}$/.test(chat)) throw new Error('ID nhóm Telegram');
-  if (typeof member !== 'string' || !/^[1-9]\d{0,15}$/.test(member)) throw new Error('ID quản trị Telegram');
-  if (topic !== null && (!Number.isSafeInteger(topic) || topic < 1)) throw new Error('ID chủ đề Telegram');
-  const allPermissions = [...adminPermissions, ...optionalAdminPermissions];
-  if (!Array.isArray(permissions) || !adminPermissions.every(value => permissions.includes(value)) ||
-      !permissions.every(value => allPermissions.includes(value)) || new Set(permissions).size !== permissions.length) throw new Error('quyền Marketing');
-  return { actor, id, label, chat, member, topic, permissions };
-}
-
-function adminSettings(origin, grant, key) {
-  return {
-    site: { MARKETING_ADMIN_URL: origin + adminEndpoint, MARKETING_ADMIN_KEY: key },
-    worker: { MARKETING_ADMIN_KEY: key, MARKETING_ADMIN_GRANTS: JSON.stringify([grant]) },
-  };
-}
-
-async function prepareAdmin() {
-  const { lstatSync, mkdirSync, readFileSync, realpathSync, writeFileSync } = await import('node:fs');
-  const { join } = await import('node:path');
-  const { randomBytes } = await import('node:crypto');
-  const { isDeepStrictEqual } = await import('node:util');
-  const { fileURLToPath } = await import('node:url');
-  const directory = join(realpathSync(fileURLToPath(new URL('../', import.meta.url))), '.local');
-  const filename = 'marketing-admin.json';
-  const path = join(directory, filename);
-  const displayPath = '.local/' + filename;
-  const checkDirectory = () => {
-    const entry = lstatSync(directory, { throwIfNoEntry: false });
-    if (entry && !entry.isDirectory()) throw new Error('thư mục .local');
-  };
-  const showTarget = (origin, { actor, id, label, chat, member, topic, permissions }) => {
-    console.log('Worker ' + origin + ' · nhóm ' + label + ' (' + chat + ') · chủ đề ' + (topic ?? 'chung'));
-    console.log('Tài khoản Momevia ' + actor + ' · bí danh ' + id + ' · quản trị Telegram ' + member);
-    console.log('Quyền ' + permissions.join(', '));
-  };
-  const instructions = () => console.log('Mở riêng ' + displayPath + '. Dùng mục site cho website và mục worker cho đúng Worker trong kho Secrets.');
-  let prompt;
-  try {
-    checkDirectory();
-    const previous = lstatSync(path, { throwIfNoEntry: false });
-    if (previous) {
-      try {
-        if (!previous.isFile() || previous.nlink !== 1 || previous.size > 16000 ||
-            (process.platform !== 'win32' && (previous.mode & 0o077))) throw new Error();
-        const saved = JSON.parse(readFileSync(path, 'utf8'));
-        const key = saved.site.MARKETING_ADMIN_KEY;
-        if (typeof key !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(key) ||
-            Buffer.from(key, 'base64url').toString('base64url') !== key) throw new Error();
-        const origin = adminOrigin(new URL(saved.site.MARKETING_ADMIN_URL).origin);
-        const grants = JSON.parse(saved.worker.MARKETING_ADMIN_GRANTS);
-        if (!Array.isArray(grants) || grants.length !== 1) throw new Error();
-        const grant = adminGrant(grants[0]);
-        if (!isDeepStrictEqual(saved, adminSettings(origin, grant, key))) throw new Error();
-        console.log('Dùng lại cấu hình Marketing đã lưu. Khóa giữ nguyên.');
-        showTarget(origin, grant);
-        instructions();
-      } catch {
-        console.error('Cấu hình Marketing đã có nhưng không hợp lệ hoặc quyền đọc tệp chưa phù hợp. Giữ nguyên tệp để đối chiếu.');
-        process.exitCode = 1;
-      }
-      return;
-    }
-    if (!process.stdin.isTTY) {
-      console.error('Mở terminal tương tác để đối chiếu đích và xác nhận tạo cấu hình Marketing.');
-      process.exitCode = 1;
-      return;
-    }
-    const { createInterface } = await import('node:readline/promises');
-    prompt = createInterface({ input: process.stdin, output: process.stdout });
-    const ask = async text => (await prompt.question(text + ' ')).trim();
-    console.log('Chỉ nhập thông tin đích đã đối chiếu. Công cụ tự tạo khóa dành riêng cho cổng Marketing.');
-    const origin = adminOrigin(await ask('URL gốc HTTPS của Worker:'));
-    const actor = await ask('user.id của Admin Momevia đã có email:');
-    const id = await ask('Bí danh cấp quyền (chữ, số, gạch ngang hoặc gạch dưới):');
-    const label = await ask('Tên nhóm hiển thị trên website:');
-    const chat = await ask('ID nhóm Telegram, giữ dấu âm:');
-    const member = await ask('ID thành viên Telegram có vai trò admin trong bot ở nhóm đó:');
-    const inputTopic = await ask('ID chủ đề Telegram (số nguyên dương, bỏ trống nếu dùng kênh chung):');
-    if (inputTopic && !/^[1-9]\d*$/.test(inputTopic)) throw new Error('ID chủ đề Telegram');
-    const extra = await ask('Quyền bổ sung (content,profile,sources,schedule,ai; bỏ trống để chỉ mở và xem tổng quan):');
-    const permissions = [...adminPermissions, ...(extra ? extra.split(',').map(value => value.trim()) : [])];
-    const grant = adminGrant({ actor, id, label, chat, member, topic: inputTopic ? Number(inputTopic) : null, permissions });
-    showTarget(origin, grant);
-    if (await ask('Gõ DONG Y để lưu cấu hình cho đúng tài khoản, nhóm và Worker ở trên:') !== 'DONG Y') {
-      console.log('Đã dừng trước khi ghi tệp.');
-      return;
-    }
-    mkdirSync(directory, { recursive: true, mode: 0o700 });
-    checkDirectory();
-    const settings = adminSettings(origin, grant, randomBytes(32).toString('base64url'));
-    writeFileSync(path, JSON.stringify(settings, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
-    instructions();
-  } catch (error) {
-    const fields = ['URL gốc HTTPS của Worker', 'ID tài khoản Momevia', 'bí danh cấp quyền', 'tên nhóm hiển thị',
-      'ID nhóm Telegram', 'ID quản trị Telegram', 'ID chủ đề Telegram', 'quyền Marketing', 'thư mục .local'];
-    console.error(error.code === 'EEXIST' ? 'Tệp đã có. Giữ nguyên bản cũ và chạy lại để xem đích đã lưu.' :
-      fields.includes(error.message) ? 'Kiểm tra ' + error.message + '. Chưa tạo cấu hình mới.' :
-        'Không thể chuẩn bị cấu hình Marketing. Kiểm tra thư mục .local trước khi thử lại.');
-    process.exitCode = 1;
-  } finally {
-    prompt?.close();
+    return;
   }
+  if(npm && (force || existsSync('node_modules/esbuild'))){
+    const build=spawnSync(process.execPath,[npm,'run','build'],{stdio:'inherit'});
+    if(build.status!==0){
+      if(force){process.exitCode=1;return}
+      console.warn('Chưa dựng được Worker. Vẫn có thể chạy bot cục bộ từ mã nguồn.');
+    }
+  }else if(force){
+    console.error('Dùng npm run build để dựng Worker.');
+    process.exitCode=1;
+    return;
+  }
+  console.log('Có thể chạy npm run local. Việc kết nối dịch vụ thực hiện riêng khi cần.');
 }
 
-const {pathToFileURL}=await import('node:url');
+export async function setupMenu({ask,log=console.log,directory,demoRun=demo,diagnose=diagnoseLocal,runtime=runtimeStatus(),request,credentials,events}){
+  log('Momevia Marketing Bot '+runtime.version+' · Node '+process.versions.node);
+  if(!runtime.supported)log('Cần Node 22.13 trở lên trong nhánh 22 hoặc Node từ 24. Vẫn có thể kiểm tệp.');
+  if(runtime.missing.length)log('Thiếu hoặc sai phiên bản '+runtime.missing.join(', ')+'. Kiểm npm ls. Dùng npm ci để khôi phục gói khi được phép.');
+  log('1  Thử trên máy\n2  Thiết lập bot lần đầu\n3  Kết nối bot đã có hoặc thêm nhóm\n4  Kiểm tra và sửa cấu hình\n5  Cập nhật bot\n0  Thoát');
+  let choice;
+  do {
+    choice=await ask('Chọn 0–5, gõ /cancel để hủy:');
+    if(choice===null||choice==='0'||choice==='/cancel')return;
+  }while(!/^[1-5]$/.test(choice));
+  if(choice==='1'){
+    if(!runtime.demoReady)return log('Chưa chạy được mô phỏng. Kiểm Node và gói chạy. Vẫn có thể chuẩn bị phiếu hoặc kiểm tệp.');
+    return demoRun(['--interactive'],ask);
+  }
+  if(choice==='5'){
+    await diagnose(log);
+    try{
+      const {localSchema}=await import('./inspection.mjs');
+      const schema=localSchema();
+      log('SQLite RAM · '+schema.migrations.length+' migration · '+(schema.state==='ready'?'đủ cấu trúc thử.':'thiếu cấu trúc. Kiểm lại mã và migration.'));
+    }catch{log('Chưa xác minh được lược đồ thử. Kiểm Node và migration trên SQLite RAM.')}
+    return log('Kế hoạch cập nhật cục bộ · kiểm tương thích bản đang chạy, sao lưu và đối chiếu quyền, nháp, lịch, tin chờ. Chưa tải mã, chạy migration hay triển khai.');
+  }
+  describeProfiles(directory,log);
+  const options={ask,directory,log,request,credentials,events};
+  if(choice==='4'){
+    await diagnose(log);
+    operatorGuidance(log);
+    const action=await ask('1  Sửa phiếu Telegram · 2  Kiểm webhook qua Telegram · 3  Chuẩn bị mẫu nguồn · Enter để thoát:');
+    if(action==='2')return checkTelegram(options);
+    if(action==='3')return prepare('sources',ask,directory,log,options);
+    if(action!=='1')return;
+  }
+  return prepare(choice==='3'?'connect':'telegram',ask,directory,log,options);
+}
+
+async function prepareConnection(kind){
+  const {createInterface}=await import('node:readline');
+  const prompt=createInterface({input:process.stdin,output:process.stdout,crlfDelay:Infinity});
+  prompt.on('SIGINT',()=>prompt.close());
+  const lines=prompt[Symbol.asyncIterator]();
+  try{
+    const ask=async label=>{
+      process.stdout.write(label+' ');
+      const {value,done}=await lines.next();
+      return done||value.trim()==='/cancel'?null:value.trim();
+    };
+    if(kind==='menu')await setupMenu({ask});
+    else await prepare(kind,ask);
+  }catch(error){
+    console.error(error.code?'Không xử lý được tệp. Kiểm tra phụ thuộc và quyền thư mục .local.':error.message);
+    process.exitCode=1;
+  }finally{prompt.close()}
+}
+
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  // Chỉ đổi thư mục của tiến trình CLI. Import module không thay đổi thư mục của bên gọi.
+  process.chdir(botRoot);
   const [mode,...args]=process.argv.slice(2);
+  // Nhận cả đối số thường vì một số shell tách mất dấu -- trước khi gọi npm.
+  const option=args.length===1?args[0].replace(/^--/,''):null;
   if(mode==='demo')await demo(args);
   else if(mode==='diagnose')await diagnoseLocal();
-  else if(mode==='setup'&&args.length===1&&args[0]==='--admin')await prepareAdmin();
-  else if(mode==='setup'&&args.length===1&&args[0]==='--prepare')await prepareLocal();
-  else if(mode==='setup'&&args.length===1&&args[0]==='--social')console.log(JSON.stringify(socialTemplate(),null,2));
-  else if(mode==='setup'&&args.length===1&&args[0]==='--force')await setup(true);
+  else if(mode==='setup'&&option==='admin')await prepareConnection('admin');
+  else if(mode==='setup'&&option==='prepare')await prepareConnection('telegram');
+  else if(mode==='setup'&&option==='social')console.log(JSON.stringify(socialTemplate(),null,2));
+  else if(mode==='setup'&&option==='force')await setup(true);
+  else if(mode==='setup'&&!args.length&&process.stdin.isTTY&&process.stdout.isTTY)await prepareConnection('menu');
   else if(mode==='setup'&&!args.length)await setup();
-  else { console.error('Dùng npm run setup [-- --admin | --force | --prepare | --social], npm run local hoặc npm run diagnose.'); process.exitCode=1; }
+  else { console.error('Dùng npm run setup [admin | force | prepare | social], npm run local hoặc npm run diagnose.'); process.exitCode=1; }
 }

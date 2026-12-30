@@ -124,14 +124,17 @@ Xem [xử lý sự cố, đối soát và hoàn tiền](ADMIN_WORKSPACE.md#gói-
 
 ### Cộng đồng và thống kê
 
-- **Cộng đồng Creator** — Kiểm tra `CREATOR_PROFILES`, `CREATOR_ASSETS`, `COMMUNITY_PUBLISH` và [thiết lập quản trị](ADMIN_WORKSPACE.md#danh-mục-và-cộng-đồng). `GET /api/designs/creator/features` cho biết chức năng đang bật.
+- **Cộng đồng Creator** — [Thiết lập sáu chức năng và kênh thu, chi](ADMIN_WORKSPACE.md#phí-và-thanh-toán-creator) tại `/admin/community`. `GET /api/designs/creator/features` cho biết trạng thái tính năng. `paymentReady` và `payoutReady` cho biết có thông tin kết nối. Trước khi thu phí, Admin cần đặt mức phí tương ứng. Creator dùng chung khóa thu của website hoặc một kênh thu riêng. Kênh chi luôn có khóa riêng.
+- **Dữ liệu Creator** — Cấu hình kênh riêng và tài khoản thụ hưởng được mã hóa bằng khóa dẫn xuất từ `INTERNAL_SERVICE_KEY`. Lưu khóa máy chủ an toàn cùng kế hoạch phục hồi. Đổi khóa máy chủ cần lập kế hoạch nhập lại khóa payOS và xử lý các lệnh chi đang giữ trước khi đổi. Dữ liệu giao dịch thí điểm cũ được giữ trong `archivedPilotCommerce` khi ghi dữ liệu lần đầu, tách khỏi số dư thật.
 - **Hành trình sử dụng** — Dùng `MVP_JOURNEY_STORAGE=mysql` và `MVP_JOURNEY_ENABLED=true` với tài khoản, bản nháp và thiệp đã gửi cùng dùng MySQL.
 
 ### Kết nối Marketing Bot
 
+Trước khi mở cổng, người được duyệt gửi `/start` ở đúng nhóm Telegram. Nếu dùng chủ đề riêng, kiểm tra tác động rồi xác nhận bằng `/settings target here`. Mã chính chủ có thể sao chép trong Quản trị ngay khi chưa thấy menu bot. Chọn `npm run setup` → **3** trong thư mục bot để [tái sử dụng hồ sơ đã duyệt](../momevia-marketing-bot/docs/VAN-HANH.md#them-nhom). Đường nhập tay và các bước vận hành tiếp theo vẫn áp dụng.
+
 1. Dùng tài khoản Admin có email đã xác minh. [Cấu hình email tài khoản](ACCOUNT.md#vận-hành-gửi-mã) để nhận mã khi mở trang.
-2. Trong thư mục `momevia-marketing-bot`, chạy `npm run setup -- --admin`. Nhập tên miền Worker, ID Admin Momevia, nhóm, quản trị viên Telegram, chủ đề và quyền. Hướng dẫn chi tiết nằm trong `momevia-marketing-bot/docs/VAN-HANH.md`.
-3. Từ tệp riêng `.local/marketing-admin.json`, đặt các giá trị `site` vào cấu hình website và `worker` vào Secrets của Worker. Lần chạy lại dùng khóa đã lưu.
+2. Trong thư mục `momevia-marketing-bot`, chạy `npm run setup admin`. Nhập tên miền Worker, ID Admin Momevia, nhóm, quản trị viên Telegram, chủ đề và quyền. Hướng dẫn chi tiết nằm trong `momevia-marketing-bot/docs/VAN-HANH.md`.
+3. Từ tệp riêng `.local/marketing-admin.json`, đặt các giá trị `site` vào cấu hình website và `worker` vào Secrets của Worker. Với cùng Worker, chạy lại để thêm tài khoản hoặc sửa quyền của từng nhóm. Khi dùng máy khác để chuẩn bị quyền, giữ khóa đang hoạt động và hợp nhất danh sách cấp quyền trước khi cập nhật Secrets.
 4. Website cần truy cập được `/internal/momevia-admin` trên Worker qua HTTPS. Nếu dùng Hostinger, cập nhật đồng thời `.htaccess` và `api-relay.php` cùng bản backend tương ứng.
 5. Khởi động lại website rồi [mở Marketing Bot](ADMIN_WORKSPACE.md#marketing-bot). Phiên xác minh ngắn hạn được giữ trong bộ nhớ, nên khi dùng nhiều tiến trình cần định tuyến cùng một phiên về cùng tiến trình.
 

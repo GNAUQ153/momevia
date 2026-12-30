@@ -16,9 +16,12 @@ Máy chủ tính số liệu trên toàn bộ thiệp đã gửi và lưu kết 
 
 ## Marketing Bot
 
+Nếu chưa liên kết, dùng **Sao chép mã tài khoản của tôi** trong Quản trị để người vận hành đối chiếu tài khoản. Bot cần nhận `/start` từ quản trị Telegram được duyệt trước khi menu xuất hiện. [Trình hướng dẫn](../momevia-marketing-bot/docs/THIET-LAP.md) có đường ngắn Telegram, xem thiết lập hiện tại và cách tiếp tục nháp đã lưu. Giữ riêng mã email và lệnh xác nhận trên Telegram.
+
 1. Đăng nhập bằng tài khoản Admin có email đã xác minh. Mở **Quản trị → Marketing Bot** hoặc vào `/admin/marketing`.
 2. Chọn **Gửi mã qua email**. Nhập 8 chữ số trong vòng 2 phút rồi chọn **Mở Marketing Bot**.
 3. Nếu có nhiều nhóm, chọn nhóm cần quản lý. Với một nhóm, trang tự mở **Tổng quan**.
+   Trong **Mục → Thiết lập kết nối**, chọn chế độ Telegram, Google Trends, AI, kỳ thống kê và mức truy cập từng nguồn theo quyền đã cấp. Bấm **Xem thay đổi**, xác nhận quyền rồi **Áp dụng mục đã chọn**. [Xem hướng dẫn và ảnh minh họa](../momevia-marketing-bot/docs/VAN-HANH.md#thiet-lap-ket-noi).
 4. Khi được cấp quyền sửa, chọn mục cần đổi. Dùng **Lưu nháp** để làm tiếp sau hoặc **Xem thay đổi** rồi **Áp dụng mục đã chọn**. Các thay đổi cần duyệt riêng vẫn là bản nháp.
 
 | Tình huống | Cách xử lý |
@@ -109,6 +112,16 @@ Trong **Thiệp đã gửi**, máy chủ lọc, sắp xếp và phân trang theo
 | Cập nhật sticker hoặc tài nguyên | Rà ảnh, nguồn và quyền sử dụng trước khi xuất bản. Ở **Tài nguyên Card Studio** (`/admin/studio-resources`), xem **Nơi đang dùng** và lịch sử phiên bản trước khi thay hoặc ẩn. |
 | Lên lịch trên Trang chủ hoặc Khám phá | Mở **Nội dung nổi bật** (`/admin/featured`), chọn bộ đã xuất bản, trang, vị trí và thời gian. Dùng **Xem trước lịch** để rà thứ tự hiển thị. |
 | Duyệt hồ sơ hoặc tác phẩm | Mở **Cộng đồng Creator** (`/admin/community`) để quản lý thiết lập cộng đồng và vào hàng đợi duyệt khi tính năng tương ứng được bật. |
+
+### Phí và thanh toán Creator
+
+Mở **Quản trị → Cộng đồng Creator**. Sáu công tắc mặc định bật riêng cho hồ sơ, kho cá nhân, công bố, đăng ký năm, bán mẫu và rút tiền. Tạm dừng nhận mới vẫn giữ lịch sử và cho phép đối soát. Trang này quản lý hoạt động Creator độc lập với Gói thiệp.
+
+1. Trong **Phí và thanh toán**, nhập phí năm bằng đồng và tỷ lệ phụ phí từ 0 đến 5% trên lợi nhuận sau chi phí được duyệt. Để trống nghĩa là chưa đặt mức phí. Muốn miễn phụ phí giao dịch, nhập 0%. Không có giá năm tự đặt.
+2. Chọn dùng chung khóa payOS của website hoặc nhập đủ Client ID, API Key và Checksum Key của kênh thu riêng. Với **payOS Payouts**, nhập bộ khóa chi riêng. Bỏ trống cả ba ô của một kênh để giữ khóa cũ. Sau khi lưu, các ô khóa luôn trống.
+3. Sao chép URL webhook được hiển thị sau khi lưu sang kênh thu tương ứng trên payOS. Dùng địa chỉ HTTPS công khai của website khi vận hành. Trạng thái đủ khóa chỉ cho biết đã có cấu hình. Máy chủ xác minh kết quả thanh toán từ payOS trước khi cấp quyền.
+4. Duyệt hồ sơ và tác phẩm, sau đó duyệt quyền bán. Creator thanh toán phí năm trước khi đặt giá. Với đơn chờ, chọn kiểm tra thanh toán để truy vấn payOS. Khi hoàn khoản đã chuyển ngoài hệ thống, nhập đúng mã ngân hàng để ghi sổ.
+5. Trong **Đối soát**, kiểm tra số tiền, ngân hàng, chủ tài khoản và số tài khoản trước khi duyệt. Xác nhận duyệt chi sẽ gửi lệnh thật tới payOS Payouts. Nếu chưa có kết quả, dùng nút kiểm tra trạng thái. Khoản tiền vẫn được giữ đến khi có kết quả xác thực.
 
 ## Tra số liệu và nhật ký
 

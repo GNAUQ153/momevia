@@ -1,3 +1,9 @@
+## Unreleased - Kết nối thu và chi cho Creator (2026-12-29)
+
+- Sáu chức năng Creator mặc định bật. Admin có thể đổi từng chức năng, phí đăng ký năm và tỷ lệ phụ phí trên lợi nhuận tại Cộng đồng Creator.
+- Thu phí bằng payOS dùng chung hoặc riêng. Máy chủ kiểm tra giao dịch trước khi cấp quyền. Admin duyệt từng lệnh chi qua tài khoản payOS Payouts riêng.
+- Tách số liệu thí điểm khỏi sổ tiền thật. Giữ dữ liệu cũ để đối chiếu, không dùng cho số dư có thể rút.
+
 ## Unreleased - Quản trị Marketing và kiểm tra trước khi phát hành (2026-12-29)
 
 - Admin có email đã xác minh và được cấp quyền nhóm có thể mở Marketing Bot từ Quản trị. Website dùng mã xác minh gửi qua email và kiểm tra lại quyền của nhóm khi thao tác.

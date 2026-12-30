@@ -257,11 +257,15 @@ function mountHome() {
   const { signal } = lifetime;
   main.innerHTML = home();
   const disposeMarketingMotion = mountMarketingMotion(main, { signal });
-  const disposeChoices = mountHomeChoices(main);
+  const disposeChoices = mountHomeChoices(main, { isAdmin: () => state.user?.role === 'admin' });
   mountHomeGuide(main, signal);
   mountOccasions(main, signal);
   void mountHomeSale(main, api, signal);
   const catalog = api.get('/designs/studio-catalog?kind=set', { signal }).catch(() => null);
+  const tetCollection = main.querySelector('[data-tet-collection]');
+  void import('../features/marketing/tet-collection.js')
+    .then(({ mountTetCollection }) => mountTetCollection(tetCollection, catalog, signal))
+    .catch(() => {});
   const heroProduct = main.querySelector('[data-tet-hero-product]');
   void catalog.then(async result => {
     if (signal.aborted || !heroProduct) return;

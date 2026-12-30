@@ -6,6 +6,9 @@
 - Admin: mẫu mới (không dựng từ bộ có sẵn) bắt đầu từ trang trắng nền trắng; thiệp mời mới không có sẵn khối thông tin và tắt RSVP.
 - Test: cập nhật test trang chủ, popup tạo thiệp và Studio theo hero mới; sửa lỗi lint `document` trong test trình duyệt trang chủ.
 - Triển khai: có sửa máy chủ (`src/`), cần deploy Railway trước Hostinger. Không có migration.
+- Trang chủ: carousel bộ sưu tập thiệp Tết có tám vị trí, bản xem trước tương tác và nút dùng đúng mẫu đã chọn. Nền có hoa văn mây cuộn và chữ Thọ.
+- Hero dùng mẫu Chúc mừng năm mới khi có trong danh mục công khai, hỗ trợ giảm chuyển động. Quản trị viên mở mẫu trắng từ CTA Tết, còn người gửi vẫn thấy mẫu Tết chọn sẵn.
+- Studio: độ trong suốt được giữ khi lưu và xuất bản. Tạo mẫu từ bộ có sẵn giữ nội dung của bộ đó.
 
 ## Unreleased - Dọn nốt biến CSS, class chỉ được tìm mà không được gán và test audit chập chờn (2026-12-29)
 

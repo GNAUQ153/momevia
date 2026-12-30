@@ -4,6 +4,7 @@ import { renderOccasions } from '../features/marketing/occasions.js';
 import { renderHorizonYear } from '../features/marketing/horizon.js';
 import { icon } from "../ui/icons.js";
 
+import { renderTetCollection } from '../features/marketing/tet-collection.js';
 const greetingDemoPhoto = '/assets/occasion-showcase/anniversary-couple.webp';
 
 function fireworkBloom(colors, index) {
@@ -144,6 +145,7 @@ export function createHomeViews({ buttonLink }) {
 
   function home() {
     return `${hero()}
+      ${renderTetCollection()}
       ${renderOccasions()}
       ${renderPurposeShowcase()}
       ${renderHorizonYear()}

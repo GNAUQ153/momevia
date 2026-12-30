@@ -132,7 +132,7 @@ function price(work) {
 }
 
 function workAction(work, action, label, symbol, { dark = false, busy = false } = {}) {
-  return `<button type="button" class="btn btn--${dark ? 'dark' : 'outline'}" data-community="${action}" data-id="${e(work.id)}"${busy ? ' disabled' : ''}>${icon(symbol, 17)} ${action === 'purchase' ? t('creator.simBuy') : c(label)}</button>`;
+  return `<button type="button" class="btn btn--${dark ? 'dark' : 'outline'}" data-community="${action}" data-id="${e(work.id)}"${busy ? ' disabled' : ''}>${icon(symbol, 17)} ${action === 'purchase' ? t('creator.buy') : c(label)}</button>`;
 }
 
 function workCard(work, from, actions, busy) {

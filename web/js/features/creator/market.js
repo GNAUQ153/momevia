@@ -5,24 +5,23 @@ import { escapeHtml as e } from '../../shared/locale.js';
 import { icon } from '../../ui/icons.js';
 import { creatorCopy as c } from './copy.js';
 import { bundleItemType } from './bundles.js';
+import { canCheckPayment, checkoutLink, checkPayment } from './checkout.js';
 
 const community = '/designs/community';
 const creator = '/designs/creator';
 const admin = '/designs/admin/community';
 const maxAmount = 999999999;
 const copy = {
-  simulatedPurchase: ['Mua mẫu mô phỏng', 'Simulate template purchase'],
-  trial: ['Chế độ thử nghiệm. Không thu hoặc chuyển tiền thật.', 'Test mode. No real funds are collected or transferred.'],
+  purchase: ['Mua mẫu', 'Buy template'],
   separatePlan: ['Giá mẫu được tính riêng với Gói thiệp.', 'The template price is separate from the Card Plan.'],
-  templateAmount: ['Giá mẫu mô phỏng', 'Simulated template price'],
-  quote: ['Báo giá', 'Quote'],
+  templateAmount: ['Giá mẫu', 'Template price'],
   quoteUntil: ['Báo giá có hiệu lực đến', 'Quote valid until'],
   quoteExpired: ['Báo giá đã hết hạn. Hãy lấy báo giá mới.', 'This quote has expired. Request a new quote.'],
   quoteRefresh: ['Lấy báo giá mới', 'Request a new quote'],
-  checkout: ['Tạo đơn mua mô phỏng', 'Create simulated purchase order'],
+  checkout: ['Tạo đơn mua', 'Create purchase order'],
   order: ['Đơn mua mẫu', 'Template order'],
-  orderWait: ['Admin sẽ ghi nhận kết quả mô phỏng. Bạn có thể tải lại trạng thái hoặc mở lại đơn từ Sao kê và đơn mua.',
-    'An admin will record the simulated result. Refresh the status or reopen the order from Statements and purchases.'],
+  orderWait: ['Sau khi chuyển khoản, bạn có thể kiểm tra thanh toán tại đây hoặc mở lại đơn từ Sao kê và đơn mua.',
+    'After paying, you can check payment here or reopen the order from Statements and purchases.'],
   refresh: ['Tải lại trạng thái', 'Refresh status'],
   openOrder: ['Xem đơn', 'View order'],
   openDraft: ['Mở bản nháp', 'Open draft'],
@@ -31,9 +30,10 @@ const copy = {
   quoteForbidden: ['Không thể mua mẫu này bằng tài khoản hiện tại.', 'This account cannot purchase this template.'],
   error: ['Chưa lưu được thao tác. Hãy kiểm tra lại trạng thái.', 'The change could not be saved. Check the current status.'],
   conflict: ['Dữ liệu đã thay đổi. Tải lại để đối chiếu trước khi tiếp tục.', 'The data has changed. Refresh it before continuing.'],
-  saved: ['Đã ghi nhận thao tác mô phỏng.', 'Simulated action recorded.'],
+  saved: ['Đã ghi nhận thao tác.', 'Change recorded.'],
+  paymentChecked: ['Đã cập nhật trạng thái thanh toán.', 'Payment status updated.'],
   statement: ['Sao kê và đơn mua', 'Statements and purchases'],
-  finance: ['Đối soát Creator mô phỏng', 'Simulated Creator reconciliation'],
+  finance: ['Đối soát Creator', 'Creator reconciliation'],
   purchases: ['Mẫu đã đặt mua', 'Template purchases'],
   balances: ['Số dư Creator', 'Creator balances'],
   revenueVnd: ['Doanh thu sau hoàn', 'Revenue after refunds'],
@@ -49,23 +49,33 @@ const copy = {
   balanced: ['Sao kê cân bằng', 'Ledger balanced'],
   imbalanced: ['Sao kê cần đối soát', 'Ledger needs reconciliation'],
   entries: ['Phát sinh sao kê', 'Statement activity'],
-  payouts: ['Yêu cầu rút mô phỏng', 'Simulated payout requests'],
-  payout: ['Gửi yêu cầu rút mô phỏng', 'Request a simulated payout'],
+  payouts: ['Yêu cầu rút tiền', 'Payout requests'],
+  payout: ['Gửi yêu cầu rút tiền', 'Request payout'],
+  bankBin: ['Mã ngân hàng (6 chữ số)', 'Bank code (6 digits)'],
+  accountNumber: ['Số tài khoản nhận (4–30 chữ số)', 'Payout account number (4–30 digits)'],
+  accountName: ['Tên chủ tài khoản nhận', 'Payout account holder'],
+  destinationInvalid: ['Nhập tên chủ tài khoản từ 2 đến 100 ký tự theo thông tin ngân hàng.', 'Enter the account holder name as shown by the bank, from 2 to 100 characters.'],
+  bankReference: ['Mã tham chiếu giao dịch ngân hàng', 'Bank transaction reference'],
+  bankReferenceRequired: ['Nhập mã giao dịch ngân hàng từ 3 đến 100 ký tự.', 'Enter the bank transaction reference in 3 to 100 characters.'],
+  refundHelp: ['Thực hiện hoàn tiền qua ngân hàng, sau đó lưu mã giao dịch để đối soát.', 'Send the refund through the bank, then record its reference for reconciliation.'],
+  payoutReady: ['Yêu cầu rút tiền tạm thời chưa khả dụng.', 'Payout requests are temporarily unavailable.'],
   costs: ['Chi phí sáng tạo', 'Creative costs'],
   saveCost: ['Duyệt chi phí', 'Approve cost'],
   costVnd: ['Chi phí (đồng)', 'Cost (VND)'],
   sourceId: ['Mã chứng từ', 'Evidence reference'],
-  orders: ['Đơn bán mô phỏng', 'Simulated sales orders'],
+  orders: ['Đơn bán', 'Sales orders'],
   owners: ['Số dư chờ đối soát', 'Pending Creator balances'],
   rate: ['Mức phụ phí cấu hình', 'Configured fee rate'],
-  settle: ['Ghi nhận thanh toán mô phỏng', 'Record simulated payment'],
-  refund: ['Hoàn tiền mô phỏng', 'Simulate refund'],
+  refund: ['Xác nhận đã hoàn tiền', 'Confirm refund'],
+  refundUncredited: ['Xác nhận đã hoàn toàn bộ khoản chưa ghi sổ', 'Confirm full refund of uncredited payment'],
   release: ['Chuyển số dư sang khả dụng', 'Release to available balance'],
-  paidPayout: ['Xác nhận đã chi mô phỏng', 'Confirm simulated payout'],
-  failedPayout: ['Ghi nhận chi lỗi', 'Record payout failure'],
-  unknownPayout: ['Ghi nhận chưa rõ kết quả', 'Record uncertain payout'],
+  approvePayout: ['Duyệt và chi qua payOS', 'Approve and send via payOS'],
+  checkPayout: ['Kiểm tra trạng thái chi', 'Check payout status'],
+  rejectPayout: ['Từ chối yêu cầu', 'Decline request'],
+  confirmPayout: ['Duyệt và gửi lệnh chi qua payOS?', 'Approve and send this payout via payOS?'],
+  paidPayoutStatus: ['Đã chi', 'Disbursed'],
   pending: ['Chờ xác nhận', 'Awaiting confirmation'],
-  paid: ['Đã thanh toán mô phỏng', 'Simulated payment confirmed'],
+  paid: ['Đã thanh toán', 'Paid'],
   failed: ['Thất bại', 'Failed'],
   expired: ['Hết hạn', 'Expired'],
   refunded: ['Đã hoàn', 'Refunded'],
@@ -81,7 +91,7 @@ const copy = {
 
 const t = key => copy[key][currentLocale() === 'en' ? 1 : 0];
 const money = value => Number.isSafeInteger(value) ? e(formatCurrency(value)) : '—';
-const label = value => value === 'signIn' ? c(value) : Object.hasOwn(copy, value) ? t(value) : e(value);
+const label = value => ['signIn', 'paymentUnavailable'].includes(value) ? c(value) : Object.hasOwn(copy, value) ? t(value) : e(value);
 const dates = value => {
   const date = new Date(value);
   return value && !Number.isNaN(date.getTime()) ? new Intl.DateTimeFormat(currentLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(date) : '';
@@ -105,7 +115,7 @@ export function openPurchase(trigger, { api, signal, work, navigate }) {
   return purchaseDialog(trigger, { api, signal, work, navigate });
 }
 
-function purchaseDialog(trigger, { api, signal, work, existing, navigate }) {
+function purchaseDialog(trigger, { api, signal, work, existing, navigate, refreshOnOpen = false, onUpdate }) {
   if (signal?.aborted) return;
   const dialog = document.createElement('dialog');
   dialog.className = 'creator-page creator-price confirm-dialog';
@@ -119,20 +129,22 @@ function purchaseDialog(trigger, { api, signal, work, existing, navigate }) {
   let busy = false;
   let loading = false;
   let message = '';
+  let updated = false;
 
   function render(focus = false) {
     if (!current()) return;
     const active = dialog.contains(document.activeElement) ? document.activeElement?.dataset.market : null;
     const unavailable = loading || busy;
+    const checkout = checkoutLink(order);
     const bundle = (order ?? quote ?? work)?.kind === 'bundle';
     const items = (order ?? quote ?? work)?.items;
     const expires = dates(quote?.expiresAt);
     const expired = quote && Date.parse(quote.expiresAt) <= Date.now();
     dialog.innerHTML = `<div class="confirm-dialog__body">
       <span class="confirm-dialog__icon" aria-hidden="true">${icon('receipt', 22)}</span>
-      <h2 id="creator-purchase-title">${existing ? t('order') : bundle ? c('bundleSimBuy') : t('simulatedPurchase')}</h2>
+      <h2 id="creator-purchase-title">${order ? t('order') : bundle ? c('bundleBuy') : t('purchase')}</h2>
       <p><strong>${e(work?.title ?? existing?.title)}</strong></p>
-      <p>${t('trial')} ${t('separatePlan')}</p>
+      <p>${t('separatePlan')}</p>
       ${quote || order ? `<dl class="confirm-dialog__rows">
         <div><dt>${bundle ? c('bundlesTitle') : t('templateAmount')}</dt><dd>${money(order?.amountVnd ?? quote?.amountVnd)}</dd></div>
         ${order ? `<div><dt>${t('order')}</dt><dd>${label(order.status)}<br><small>${e(order.id)}</small></dd></div>`
@@ -149,13 +161,15 @@ function purchaseDialog(trigger, { api, signal, work, existing, navigate }) {
         <p data-estimated-total>${currentLocale() === 'vi' ? 'Tổng dự kiến' : 'Estimated total'} · <strong>${money(quote.amountVnd + (includePlan ? estimate.amountVnd : 0))}</strong></p>
         <small>${currentLocale() === 'vi' ? 'Giá Gói thiệp được kiểm tra lại khi gửi.' : 'Card Plan pricing is confirmed when sending.'}</small>` : ''}
       ${paused && !order ? `<p>${currentLocale() === 'vi' ? 'Đang tạm dừng mua Gói thiệp.' : 'Card Plan purchases are paused.'}</p>` : ''}
-      ${feedback(message)}
+      ${feedback(message, message === 'paymentChecked')}
       ${loading ? `<p role="status">${t('loading')}</p>` : ''}
-      ${order?.status === 'pending' ? `<p>${t('orderWait')}</p>` : ''}
+      ${order?.status === 'pending' ? `<p>${checkout ? t('orderWait') : c('paymentLinkPending')}</p>` : ''}
       ${expired && !order ? `<p role="status">${t('quoteExpired')}</p>` : ''}
       <div class="confirm-dialog__actions">
         <button type="button" class="btn btn--outline" data-market="close"${busy ? ' disabled' : ''}>${c('dialogClose')}</button>
-        ${order ? action('refresh', 'refresh', unavailable) : action('quote', 'quoteRefresh', unavailable || Boolean(quote && !expired && mutationId))}
+        ${unavailable ? '' : checkout}
+        ${canCheckPayment(order) ? `<button type="button" class="btn btn--outline" data-market="check"${unavailable ? ' disabled' : ''}>${c('paymentCheck')}</button>`
+          : order ? action('refresh', 'refresh', unavailable) : action('quote', 'quoteRefresh', unavailable || Boolean(quote && !expired && mutationId))}
         ${!order && quote && !expired ? action('checkout', 'checkout', unavailable) : ''}
         ${order?.status === 'paid' && !bundle ? action('use', 'openDraft', unavailable) : ''}
       </div>
@@ -173,7 +187,8 @@ function purchaseDialog(trigger, { api, signal, work, existing, navigate }) {
     try { await task(); }
     catch (error) {
       if (current()) message = error.status === 401 ? 'signIn' : error.status === 409 ? 'conflict'
-        : quoting && error.status === 403 ? 'quoteForbidden' : write ? 'error' : 'loadError';
+        : quoting && error.status === 403 ? 'quoteForbidden' : error.status === 503 ? 'paymentUnavailable'
+          : write ? 'error' : 'loadError';
     } finally {
       busy = false;
       loading = false;
@@ -201,8 +216,23 @@ function purchaseDialog(trigger, { api, signal, work, existing, navigate }) {
     if (!order) return;
     void request(async () => {
       const result = await api.get(`${community}/orders/${encodeURIComponent(order.id)}`, { signal: life.signal });
-      if (current()) order = result.order;
+      if (current()) {
+        updated ||= order.status !== result.order.status;
+        order = result.order;
+      }
     }, { focus: initial });
+  }
+
+  function refreshPayment(initial = false) {
+    if (!canCheckPayment(order)) return;
+    void request(async () => {
+      const result = await checkPayment(api, order.id, life.signal);
+      if (current()) {
+        updated ||= order.status !== result.order.status;
+        order = result.order;
+        message = 'paymentChecked';
+      }
+    }, { write: true, focus: initial });
   }
 
   function close() { if (dialog.open) dialog.close(); }
@@ -220,6 +250,7 @@ function purchaseDialog(trigger, { api, signal, work, existing, navigate }) {
     if (name === 'close' || event.target === dialog) close();
     if (name === 'quote') getQuote();
     if (name === 'refresh') getOrder();
+    if (name === 'check') refreshPayment();
     if (name === 'checkout' && quote && !order) void request(async () => {
       mutationId ??= crypto.randomUUID();
       const result = await api.post(`${community}/orders`, { quoteId: quote.id, mutationId }, { signal: life.signal });
@@ -238,11 +269,13 @@ function purchaseDialog(trigger, { api, signal, work, existing, navigate }) {
     unlocalize();
     signal?.removeEventListener('abort', close);
     dialog.remove();
+    if (updated && !signal?.aborted) onUpdate?.();
     if (!signal?.aborted && trigger.isConnected) trigger.focus({ preventScroll: true });
   }, { once: true });
   document.body.append(dialog);
   dialog.showModal();
-  if (order) getOrder(true);
+  if (refreshOnOpen && canCheckPayment(order)) refreshPayment(true);
+  else if (order) getOrder(true);
   else getQuote(true);
   return close;
 }
@@ -263,6 +296,25 @@ function amountField(name, value, { max = maxAmount, min = 1 } = {}) {
 function reasonField(value) {
   return `<label class="creator-field">${c('reason')}<textarea name="reason" rows="2" maxlength="300" required>
 ${e(value ?? '')}</textarea></label>`;
+}
+
+function bankReferenceField(value) {
+  return `<label class="creator-field">${t('bankReference')}<input name="bankReference" minlength="3" maxlength="100" required value="${e(value)}"></label>`;
+}
+
+function payoutFields(draft) {
+  return `<label class="creator-field">${t('bankBin')}
+    <input name="bankBin" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" value="${e(draft.bankBin)}" required>
+  </label><label class="creator-field">${t('accountNumber')}
+    <input name="accountNumber" type="text" inputmode="numeric" pattern="[0-9]{4,30}" maxlength="30" value="${e(draft.accountNumber)}" required>
+  </label><label class="creator-field">${t('accountName')}
+    <input name="accountName" type="text" minlength="2" maxlength="100" value="${e(draft.accountName)}" required>
+  </label>`;
+}
+
+function payoutDestination(destination) {
+  return destination ? `<dl class="creator-community-metrics">${['bankBin', 'accountNumber', 'accountName']
+    .map(name => `<div><dt>${t(name)}</dt><dd>${e(destination[name])}</dd></div>`).join('')}</dl>` : '';
 }
 
 function submitButton(text, value = '') {
@@ -290,8 +342,8 @@ function ledgerUI(host, { api, signal, title, path, body }) {
 
   function render(focus = false) {
     if (!current()) return;
-    root.innerHTML = `<header class="creator-review-heading"><div><h2>${t(title)}</h2><p>${t('trial')}</p></div>
-      ${title === 'statement' ? action('reload', 'refresh', busy || loading) : ''}</header>
+    root.innerHTML = `<header class="creator-review-heading"><h2>${t(title)}</h2>
+      ${action('reload', 'refresh', busy || loading)}</header>
       ${feedback(message, success)}${loading ? `<p role="status">${t('loading')}</p>` : ''}
       ${data ? body(data, { disabled: loading || busy || stale, drafts }) : ''}`;
     if (focus) (root.querySelector('[data-market-feedback]') || root.querySelector('[data-market="reload"]'))?.focus();
@@ -313,7 +365,7 @@ function ledgerUI(host, { api, signal, title, path, body }) {
     }
   }
 
-  async function post(url, input, form, identity) {
+  async function post(url, input, form, identity, successKey = 'saved') {
     if (busy || loading || stale || !current()) return;
     const key = form.dataset.marketKey;
     const fingerprint = JSON.stringify([url, input]);
@@ -329,11 +381,11 @@ function ledgerUI(host, { api, signal, title, path, body }) {
       attempts.delete(fingerprint);
       drafts.delete(key);
       success = true;
-      message = 'saved';
+      message = successKey;
     } catch (error) {
       if (!current()) return;
       stale = error.status === 404 || error.status === 409;
-      message = stale ? 'conflict' : error.status === 401 ? 'signIn' : 'error';
+      message = stale ? 'conflict' : error.status === 401 ? 'signIn' : error.status === 503 ? 'paymentUnavailable' : 'error';
     } finally {
       busy = false;
       if (success && current()) await load({ keep: true, focus: true });
@@ -362,7 +414,7 @@ function statementBody(data, { disabled, drafts }) {
     <div class="creator-actions"><button type="button" class="btn btn--outline" data-market-order="${e(order.id)}">${t('openOrder')}</button></div>
   </article>`).join('');
   const payouts = (data.payouts || []).map(payout => `<article class="creator-panel creator-review-card">
-    <h4>${money(payout.amountVnd)}</h4><p>${label(payout.status)} · ${e(payout.id)}</p>
+    <h4>${money(payout.amountVnd)}</h4><p>${label(payout.status === 'paid' ? 'paidPayoutStatus' : payout.status)} · ${e(payout.id)}</p>
   </article>`).join('');
   const entries = (data.entries || []).map(entry => `<article class="creator-panel creator-review-card">
     <h4>${label(entry.type)} · ${e(dates(entry.at))}</h4>${numbers(entry, ['amountVnd', 'feeVnd', 'creditedVnd'])}
@@ -371,12 +423,14 @@ function statementBody(data, { disabled, drafts }) {
     <h3>${t('balances')}</h3>
     ${typeof data.balanced === 'boolean' ? `<p ${data.balanced ? '' : 'role="alert"'}>${t(data.balanced ? 'balanced' : 'imbalanced')}</p>` : ''}
     ${numbers(data, ['revenueVnd', 'refundedVnd', 'feeVnd', 'creditedVnd', 'pendingVnd', 'availableVnd', 'heldVnd', 'withdrawnVnd', 'deficitVnd'])}
-    ${data.payoutEnabled && data.availableVnd > 0 ? `<form data-market-payout data-market-key="request-payout">
+    ${data.payoutEnabled && data.payoutReady && data.availableVnd > 0 ? `<form data-market-payout data-market-key="request-payout">
       <fieldset class="creator-fields"${disabled ? ' disabled' : ''}>
         ${amountField('amountVnd', drafts.get('request-payout')?.amountVnd, { max: Math.min(data.availableVnd, maxAmount) })}
+        ${payoutFields(drafts.get('request-payout') ?? {})}
         <div class="creator-actions">${submitButton('payout')}</div>
       </fieldset>
-    </form>` : !data.payoutEnabled ? `<p class="creator-help">${t('payoutDisabled')}</p>` : ''}
+    </form>` : !data.payoutEnabled ? `<p class="creator-help">${t('payoutDisabled')}</p>`
+      : !data.payoutReady ? `<p class="creator-help">${t('payoutReady')}</p>` : ''}
   </section>
   <div class="creator-grid">
     <section class="creator-review-list">${heading('purchases', purchases)}</section>
@@ -385,24 +439,37 @@ function statementBody(data, { disabled, drafts }) {
   <section class="creator-review-list">${heading('entries', entries)}</section>`;
 }
 
-export async function mountStatement(host, { api, signal, navigate }) {
+export async function mountStatement(host, { api, signal, navigate, returnOrderId }) {
   if (signal?.aborted) return;
   const ui = ledgerUI(host, { api, signal, title: 'statement', path: `${creator}/statement`, body: statementBody });
   ui.root.addEventListener('click', event => {
     const trigger = event.target.closest('[data-market-order]');
     if (!trigger) return;
     const existing = ui.data?.purchases?.find(order => order.id === trigger.dataset.marketOrder);
-    if (existing) purchaseDialog(trigger, { api, signal, existing, navigate });
+    if (existing) purchaseDialog(trigger, { api, signal, existing, navigate, onUpdate: ui.load });
   }, { signal });
   ui.root.addEventListener('submit', event => {
     if (!event.target.matches('[data-market-payout]')) return;
     event.preventDefault();
     const form = event.target;
-    const amountVnd = form.elements.amountVnd.valueAsNumber;
-    if (Number.isSafeInteger(amountVnd) && amountVnd > 0 && amountVnd <= Math.min(ui.data.availableVnd, maxAmount))
-      void ui.post(`${creator}/payouts`, { amountVnd }, form, 'mutationId');
+    const { amountVnd, bankBin, accountNumber, accountName } = form.elements;
+    const name = accountName.value.trim();
+    if (!/^[\p{L}\p{M} .'-]{2,100}$/u.test(name)) {
+      accountName.setCustomValidity(t('destinationInvalid'));
+      accountName.reportValidity();
+      return;
+    }
+    const amount = amountVnd.valueAsNumber;
+    if (Number.isSafeInteger(amount) && amount > 0 && amount <= Math.min(ui.data.availableVnd, maxAmount)) {
+      const destination = { bankBin: bankBin.value, accountNumber: accountNumber.value, accountName: name };
+      void ui.post(`${creator}/payouts`, { amountVnd: amount, destination }, form, 'mutationId');
+    }
   }, { signal });
   await ui.load();
+  if (signal?.aborted || !returnOrderId) return;
+  const order = ui.data?.purchases?.find(item => item.id === returnOrderId);
+  const trigger = [...ui.root.querySelectorAll('[data-market-order]')].find(button => button.dataset.marketOrder === order?.id);
+  if (trigger) purchaseDialog(trigger, { api, signal, existing: order, navigate, refreshOnOpen: true, onUpdate: ui.load });
 }
 
 function financeBody(data, { disabled, drafts }) {
@@ -417,13 +484,12 @@ function financeBody(data, { disabled, drafts }) {
     </article>`;
   }).join('');
   const reviews = (data.reviews || []).map(order => {
-    const decision = order.received ? 'refund_uncredited' : 'confirmed_unpaid';
-    const text = order.received
-      ? (currentLocale() === 'vi' ? 'Mô phỏng hoàn toàn bộ khoản chưa ghi sổ' : 'Simulate full refund of uncredited payment')
-      : (currentLocale() === 'vi' ? 'Xác nhận chưa nhận tiền mô phỏng' : 'Confirm no simulated payment received');
+    const draft = from('reconcile', order.id);
     return `<article class="creator-panel"><p>${e(order.id)} · ${money(order.amountVnd)}</p>
-      ${adminForm('reconcile', order.id, reasonField(from('reconcile', order.id).reason) +
-        `<button type="submit" class="btn btn--outline" value="${decision}">${text}</button>`, disabled)}
+      ${adminForm('check', order.id, `<button type="submit" class="btn btn--outline">${c('paymentCheck')}</button>`, disabled)}
+      ${order.received ? adminForm('reconcile', order.id, `${reasonField(draft.reason)}
+        <p class="creator-help">${t('refundHelp')}</p>${bankReferenceField(draft.bankReference)}
+        <div class="creator-actions">${submitButton('refundUncredited', 'refund_uncredited')}</div>`, disabled) : ''}
     </article>`;
   }).join('');
   const orders = data.orders.map(order => {
@@ -431,10 +497,11 @@ function financeBody(data, { disabled, drafts }) {
     const left = order.amountVnd - (order.refundedVnd || 0);
     return `<article class="creator-panel creator-review-card"><h4>${e(order.title)}</h4>
       <p>${label(order.status)} · ${money(order.amountVnd)}</p>${numbers(order, ['refundedVnd'])}<p class="creator-help">${e(order.id)}</p>
-      ${order.status === 'pending' && order.reference ? adminForm('sale-event', order.id,
-        `<div class="creator-actions">${submitButton('settle')}</div>`, disabled) : ''}
+      ${order.status === 'pending' ? adminForm('check', order.id,
+        `<div class="creator-actions"><button type="submit" class="btn btn--outline">${c('paymentCheck')}</button></div>`, disabled) : ''}
       ${order.status === 'paid' && left > 0 ? adminForm('refunds', order.id,
-        `${amountField('amountVnd', draft.amountVnd, { max: Math.min(left, maxAmount) })}${reasonField(draft.reason)}
+        `<p class="creator-help">${t('refundHelp')}</p>${amountField('amountVnd', draft.amountVnd, { max: Math.min(left, maxAmount) })}
+        ${bankReferenceField(draft.bankReference)}${reasonField(draft.reason)}
         <div class="creator-actions">${submitButton('refund')}</div>`, disabled) : ''}
     </article>`;
   }).join('');
@@ -444,10 +511,13 @@ function financeBody(data, { disabled, drafts }) {
       `${reasonField(from('release', owner.ownerId).reason)}<div class="creator-actions">${submitButton('release')}</div>`, disabled) : ''}
   </article>`).join('');
   const payouts = data.payouts.map(payout => `<article class="creator-panel creator-review-card"><h4>${money(payout.amountVnd)}</h4>
-    <p>${label(payout.status)} · ${e(payout.id)}</p>
+    <p>${label(payout.status === 'paid' ? 'paidPayoutStatus' : payout.status)} · ${e(payout.id)}</p>
+    ${payoutDestination(payout.destination)}
     ${['held', 'unknown'].includes(payout.status) ? adminForm('payouts', payout.id,
       `${reasonField(from('payouts', payout.id).reason)}<div class="creator-actions">
-        ${submitButton('paidPayout', 'paid')}${submitButton('failedPayout', 'failed')}${payout.status === 'held' ? submitButton('unknownPayout', 'unknown') : ''}
+        ${payout.status === 'held'
+          ? `${payout.destination ? submitButton('approvePayout', 'approve') : ''}${submitButton('rejectPayout', 'failed')}`
+          : submitButton('checkPayout', 'check')}
       </div>`, disabled) : ''}
   </article>`).join('');
   return `<p class="creator-help">${t('rate')} ${Number.isSafeInteger(data.feeBps)
@@ -481,22 +551,35 @@ export async function mountFinance(host, { api, signal }) {
       if (work && Number.isSafeInteger(costVnd) && costVnd >= 0 && costVnd <= maxAmount)
         void ui.post(path, { workId: id, costVnd, sourceId, expectedRevision: work.costRevision ?? 0, reason }, form);
     }
-    if (type === 'sale-event') {
-      const order = ui.data.orders.find(item => item.id === id);
-      if (order?.status === 'pending' && order.reference) void ui.post(path, {
-        orderId: id, reference: order.reference, amountVnd: order.amountVnd, status: 'paid', currency: 'VND', environment: 'simulation',
-      }, form, 'eventId');
+    if (type === 'check') {
+      void ui.post(`${creator}/payments/${encodeURIComponent(id)}/check`, {}, form, undefined, 'paymentChecked');
+    }
+    const decision = event.submitter?.value;
+    const bankReference = elements.bankReference?.value.trim();
+    if (elements.bankReference && !(bankReference.length >= 3 && bankReference.length <= 100)) {
+      elements.bankReference.setCustomValidity(t('bankReferenceRequired'));
+      elements.bankReference.reportValidity();
+      return;
     }
     if (type === 'refunds') {
       const amountVnd = elements.amountVnd.valueAsNumber;
       if (Number.isSafeInteger(amountVnd) && amountVnd > 0 && amountVnd <= maxAmount)
-        void ui.post(path, { orderId: id, amountVnd, reason }, form, 'eventId');
+        void ui.post(path, { orderId: id, amountVnd, reason, bankReference }, form, 'eventId');
     }
     if (type === 'release') void ui.post(path, { ownerId: id, reason }, form, 'eventId');
-    const decision = event.submitter?.value;
-    if (type === 'reconcile') void ui.post(path, { id, decision, reason }, form, 'eventId');
-    if (type === 'payouts' && ['paid', 'unknown', 'failed'].includes(decision))
+    if (type === 'reconcile' && decision === 'refund_uncredited')
+      void ui.post(path, { id, decision, reason, bankReference }, form, 'eventId');
+    if (type === 'payouts' && ['approve', 'check', 'failed'].includes(decision)) {
+      const payout = ui.data.payouts.find(item => item.id === id);
+      if (!payout || (decision === 'check' ? payout.status !== 'unknown' : payout.status !== 'held')) return;
+      if (decision === 'approve') {
+        const destination = payout.destination;
+        if (!destination) return;
+        const details = ['bankBin', 'accountNumber', 'accountName'].map(key => `${t(key)} — ${destination[key]}`);
+        if (!window.confirm([t('confirmPayout'), formatCurrency(payout.amountVnd), ...details].join('\n'))) return;
+      }
       void ui.post(path, { id, decision, reason }, form, 'eventId');
+    }
   }, { signal });
   await ui.load();
   return ui.load;

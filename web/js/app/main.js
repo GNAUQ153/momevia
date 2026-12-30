@@ -529,21 +529,21 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       routeController = mountInboxLanding(main, { api, code: id, user: () => state.user, requireLogin, navigate });
       await routeController.ready;
     } else if (route === 'studio' && id === 'creator' && segments[2] === 'statement' && segments.length === 3) {
-      if (!requireLogin(location.pathname)) return;
-      const flags = await creatorFlags();
-      if (generation !== renderGeneration) return;
-      if (!flags.simulation || state.user.role !== 'sender') return navigate('/studio', { replace: true });
+      if (!requireLogin(location.pathname + location.search)) return;
+      if (state.user.role !== 'sender') return navigate('/studio', { replace: true });
+      const returnOrderId = new URLSearchParams(location.search).get('payment');
       const { mountStatement } = await import('../features/creator/market.js');
       if (generation !== renderGeneration) return;
       showPage('<div data-statement></div>');
       const life = new AbortController();
       routeController = { dispose: () => life.abort() };
-      await mountStatement(main.querySelector('[data-statement]'), { api: creatorApi(state.user), signal: life.signal, navigate });
+      await mountStatement(main.querySelector('[data-statement]'), { api: creatorApi(state.user), signal: life.signal, navigate, returnOrderId });
     } else if (route === 'studio' && id === 'creator' && (segments.length === 2 || (segments.length === 3 && segments[2] === 'works'))) {
-      if (!requireLogin(location.pathname)) return;
+      if (!requireLogin(location.pathname + location.search)) return;
+      const returnOrderId = segments.length === 2 ? new URLSearchParams(location.search).get('payment') : null;
       const flags = await creatorFlags();
       if (generation !== renderGeneration) return;
-      if (!flags.profiles || state.user.role !== 'sender') return navigate('/studio', { replace: true });
+      if (state.user.role !== 'sender' || (!flags.profiles && !returnOrderId)) return navigate('/studio', { replace: true });
       const mountCreator = segments[2] === 'works' && flags.assets
         ? (await import('../features/creator/works.js')).mountWorks
         : (await import('../features/creator/profile.js')).mountCreator;
@@ -551,7 +551,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       const life = new AbortController();
       chromeDisposers.push(() => life.abort());
       showPage('<div data-creator-root></div>');
-      await mountCreator(main.querySelector('[data-creator-root]'), { api: creatorApi(state.user), user: state.user, navigate, signal: life.signal });
+      await mountCreator(main.querySelector('[data-creator-root]'), { api: creatorApi(state.user), user: state.user, navigate, signal: life.signal, returnOrderId });
     } else if (route === "studio" && id === "inbox" && segments.length === 2) {
       if (!requireLogin(location.pathname)) return;
       const { mountInboxStudio } = await import('../features/inbox/inbox-studio.js');
@@ -581,7 +581,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         if (generation !== renderGeneration) return;
         // Admin không mua gói nên Studio không hiện dải sale.
         const buyer = studioUser.role !== 'admin';
-        main.innerHTML = dashboard(flags.profiles, flags.simulation,
+        main.innerHTML = dashboard(flags.profiles, studioUser.role === 'sender',
           { join: record?.profile === null && flags.accepting !== false && flags.profileIntake !== false,
             library: record?.canUsePersonalAssets === true, sale: buyer });
         const studioLife = new AbortController();

@@ -2,6 +2,7 @@ import { onLocaleChange } from '../../core/i18n.js';
 import { escapeHtml as e } from '../../shared/locale.js';
 import { icon } from '../../ui/icons.js';
 import { creatorCopy as c } from './copy.js';
+import { openMembership } from './membership.js';
 
 import { avatarImages, avatarKey, image, previewAvatar } from './avatar.js';
 
@@ -52,7 +53,7 @@ function artwork() {
   </div>`;
 }
 
-function profileHero(record) {
+function profileHero(record, returnOrderId) {
   const launch = record?.flags?.accepting === false || record?.flags?.profileIntake === false ? '' : record?.canCreate
     ? `<a class="btn btn--dark" href="/design/new" data-link>${icon('pencil', 18)} ${c('create')} ${icon('arrow-up-right', 16)}</a>`
     : record?.flags?.profiles && !record.profile
@@ -64,6 +65,8 @@ function profileHero(record) {
         <p>${c(record?.canCreate ? 'activeLead' : 'lead')}</p>
         <div class="creator-actions">${launch}
           ${record?.canCreate && record.flags?.assets ? `<a class="btn btn--outline" href="/studio/creator/works" data-link>${icon('layers', 18)} ${c('worksTitle')}</a>` : ''}
+          ${returnOrderId || record?.profile?.status === 'active' || record?.order
+            ? `<button class="btn btn--outline" type="button" data-creator="membership">${icon('receipt', 18)} ${c('membership')}</button>` : ''}
         </div>
       </div>
       ${artwork()}
@@ -153,7 +156,7 @@ function restoreFocus(root, selector, value) {
   target?.focus({ preventScroll: true });
 }
 
-export async function mountCreator(host, { api, signal }) {
+export async function mountCreator(host, { api, signal, returnOrderId }) {
   if (signal?.aborted) return;
   const root = createRoot(host, 'creator-page');
   const current = () => host.contains(root) && !signal?.aborted;
@@ -233,7 +236,7 @@ export async function mountCreator(host, { api, signal }) {
           </section>
         </div>`;
     root.innerHTML = `<div class="creator-wrap">
-      ${profileHero(record)}
+      ${profileHero(record, returnOrderId)}
       ${profile ? `<div class="creator-notice" role="status">${profileNotice(profile)}</div>` : ''}
       ${record && feedback ? `<div class="creator-feedback" data-feedback tabindex="-1" role="${success ? 'status' : 'alert'}" data-tone="${success ? 'success' : 'error'}">
         <p>${c(feedback)}</p>
@@ -388,10 +391,12 @@ export async function mountCreator(host, { api, signal }) {
   }, { signal });
   root.addEventListener('submit', submit, { signal });
   root.addEventListener('click', event => {
-    const action = event.target.closest('[data-creator]')?.dataset.creator;
+    const trigger = event.target.closest('[data-creator]');
+    const action = trigger?.dataset.creator;
     if (action === 'upload') root.querySelector('#creator-photo')?.click();
     if (action === 'start') root.querySelector('#creator-name')?.focus();
     if (action === 'load') void load({ retry: true });
+    if (action === 'membership') openMembership(trigger, { api, signal });
     if (action === 'latest') void load({ compare: true });
     if (action === 'keep' || action === 'use') resolve(action === 'keep');
   }, { signal });
@@ -404,6 +409,8 @@ export async function mountCreator(host, { api, signal }) {
   window.addEventListener('pageshow', refreshReview, { signal });
   signal?.addEventListener('abort', () => clearTimeout(reviewTimer), { once: true });
   await load();
+  const membership = root.querySelector('[data-creator="membership"]');
+  if (current() && returnOrderId && membership) openMembership(membership, { api, signal, returnOrderId });
 }
 
 function reviewCard(profile, index, data, { busy, blocked, own }) {

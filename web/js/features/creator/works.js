@@ -4,6 +4,7 @@ import { escapeHtml as e } from '../../shared/locale.js';
 import { icon } from '../../ui/icons.js';
 import { creatorCopy as c } from './copy.js';
 import { openCreatorIntent, publicationPanel, publishAction } from './publication.js';
+import { openMembership } from './membership.js';
 import { openLibrary } from './library.js';
 import { node, trapDialog } from '../../ui/editor-dom.js';
 
@@ -125,7 +126,7 @@ function artworkPanel(edit, view, changed) {
   </section>`;
 }
 
-function workForm(edit, { options, loading, failed, nextOffset, conflict, saving, artwork, showArtwork, changed, lockedDraft, accepting }) {
+function workForm(edit, { options, loading, failed, nextOffset, conflict, saving, artwork, showArtwork, changed, lockedDraft, accepting, pricing, sales }) {
   return `<section class="creator-panel creator-work-form" aria-labelledby="creator-work-form-title">
     <h2 id="creator-work-form-title">${c(edit.id ? 'worksEdit' : 'worksNew')}</h2>
     <form data-work-form>
@@ -161,42 +162,11 @@ function workForm(edit, { options, loading, failed, nextOffset, conflict, saving
         <label class="creator-work-rights"><input type="checkbox" name="rights" required${edit.rights ? ' checked' : ''}> ${c('workRights')}</label>
         <div class="creator-actions">
           <button class="btn btn--dark" type="submit"${conflict || changed || showArtwork && artworkBlocked(edit, artwork) ? ' disabled' : ''}>${icon('check', 17)} ${c(saving ? 'saving' : 'workSave')}</button>
-          ${action('setPrice', 'price', 'lock')}${action('sellInBundle', 'bundle', 'layers')}
+          ${pricing ? action('setPrice', 'price', 'lock') : ''}${sales ? action('sellInBundle', 'bundle', 'layers') : ''}
         </div>
       </fieldset>
     </form>
   </section>`;
-}
-
-function showPrice(trigger, signal) {
-  if (signal?.aborted) return;
-  const dialog = document.createElement('dialog');
-  dialog.className = 'confirm-dialog creator-page creator-price';
-  dialog.setAttribute('aria-labelledby', 'creator-price-title');
-  dialog.innerHTML = `<form method="dialog" class="confirm-dialog__body">
-    <span class="confirm-dialog__icon" aria-hidden="true">${icon('lock', 22)}</span>
-    <h2 id="creator-price-title">${c('priceTitle')}</h2>
-    <p class="confirm-dialog__lead">${c('priceLead')}</p>
-    <dl class="confirm-dialog__rows">
-      <div><dt>${c('priceAnnual')}</dt><dd>${c('priceUndecided')}</dd></div>
-      <div><dt>${c('priceCap')}</dt><dd>${c('priceProfit')}</dd></div>
-    </dl>
-    <p class="confirm-dialog__note">${c('priceNote')}</p>
-    <div class="confirm-dialog__actions">
-      <button type="submit" class="btn btn--outline">${c('dialogClose')}</button>
-      <button type="submit" class="btn btn--dark" autofocus>${c('priceContinue')}</button>
-    </div>
-  </form>`;
-  const close = () => { if (dialog.open) dialog.close(); };
-  dialog.addEventListener('click', event => { if (event.target === dialog) close(); });
-  dialog.addEventListener('close', () => {
-    signal?.removeEventListener('abort', close);
-    dialog.remove();
-    if (!signal?.aborted && trigger.isConnected) trigger.focus({ preventScroll: true });
-  }, { once: true });
-  signal?.addEventListener('abort', close, { once: true });
-  document.body.append(dialog);
-  dialog.showModal();
 }
 
 export function openDraftPublication(trigger, { api, signal, draft }) {
@@ -224,7 +194,8 @@ export async function mountWorks(host, { api, signal, draft: lockedDraft }) {
   const draftsByWork = new Map();
   const artworkByDesign = new Map();
   let works;
-  let available = true, accepting = true, community = false, simulation = false;
+  let available = true, accepting = true, community = false;
+  let sales = false, subscription = false;
   let acceptingPublication = true;
   let drafts = lockedDraft ? [lockedDraft] : [];
   let nextOffset = null;
@@ -254,6 +225,7 @@ export async function mountWorks(host, { api, signal, draft: lockedDraft }) {
     if (!current()) return;
     const focused = root.contains(document.activeElement) ? document.activeElement : null;
     const edit = activeEdit();
+    const work = works?.find(item => item.id === edit.id);
     const conflict = conflicts.get(selected);
     const artwork = artworkByDesign.get(edit.designId);
     const changed = latestDesignRevision(edit, drafts, artwork) !== edit.designRevision;
@@ -266,7 +238,7 @@ export async function mountWorks(host, { api, signal, draft: lockedDraft }) {
       <header class="creator-works-hero">
         <div><h1>${c('worksTitle')}</h1><p>${c('worksLead')}</p>
           ${works && available ? `<div class="creator-actions">${action('libraryTitle', 'library', 'image', 'dark')}
-            ${simulation ? action('bundlesTitle', 'manageBundles', 'layers') : ''}</div>` : ''}
+            ${action('bundlesTitle', 'manageBundles', 'layers')}</div>` : ''}
         </div>
         <img src="/assets/stationery-kit/stickers/bouquet.webp" alt="" aria-hidden="true">
       </header>`}
@@ -289,8 +261,9 @@ export async function mountWorks(host, { api, signal, draft: lockedDraft }) {
           ${action('worksNew', 'new', 'pencil', 'outline', saving || !accepting)}
           ${works.length ? `<div class="creator-work-list__items">${works.map(work => workCard(work, work.id === selected)).join('')}</div>` : `<p>${c('worksEmpty')}</p>`}
         </section>`}
-        <div>${workForm(edit, { options, loading: loadingDrafts, failed, nextOffset, conflict, saving, artwork, showArtwork: community, changed, lockedDraft, accepting })}
-        ${community && edit.id ? publicationPanel(works.find(w => w.id === edit.id), { accepting: acceptingPublication }) : ''}</div>
+        <div>${workForm(edit, { options, loading: loadingDrafts, failed, nextOffset, conflict, saving, artwork, showArtwork: community,
+          changed, lockedDraft, accepting, pricing: sales || subscription || work?.priceVnd > 0, sales })}
+        ${community && work ? publicationPanel(work, { accepting: acceptingPublication, sales }) : ''}</div>
       </div>` : ''}
     </div>`;
     if (focusFeedback) root.querySelector('.creator-feedback, #creator-work-latest')?.focus();
@@ -364,7 +337,8 @@ export async function mountWorks(host, { api, signal, draft: lockedDraft }) {
         selected = works.find(work => work.designId === lockedDraft.id)?.id ?? null;
       }
       community = result.flags?.publish;
-      simulation = result.flags?.simulation;
+      sales = result.flags?.sales && result.flags?.paymentReady && result.flags?.feeBps !== null;
+      subscription = result.flags?.subscription;
       available = result.flags?.assets !== false;
       accepting = result.flags?.accepting !== false && result.flags?.profileIntake !== false;
       acceptingPublication = accepting && result.flags?.publicationIntake !== false;
@@ -558,18 +532,13 @@ export async function mountWorks(host, { api, signal, draft: lockedDraft }) {
       },
     });
     if (actionName === 'price') {
-      if (!simulation) return showPrice(button, signal);
-      void import('./membership.js').then(({ openMembership }) => {
-        if (signal.aborted || !button.isConnected) return;
-        openMembership(button, { api, signal, work: works.find(item => item.id === selected),
-          onChange(work) {
-            if (!current()) return;
-            works = works.map(item => item.id === work.id ? { ...item, ...work } : item);
-            activeEdit().expectedRevision = work.revision;
-            render();
-            root.querySelector('[data-work=price]')?.focus();
-          } });
-      }).catch(() => showPrice(button, signal));
+      openMembership(button, { api, signal, work: works.find(item => item.id === selected),
+        onChange(work) {
+          if (!current()) return;
+          works = works.map(item => item.id === work.id ? { ...item, ...work } : item);
+          activeEdit().expectedRevision = work.revision;
+          render();
+        } });
     }
     if (actionName === 'retry') { feedback = ''; void loadWorks(); }
     if (actionName === 'retryDrafts') void loadDrafts();

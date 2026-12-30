@@ -524,7 +524,8 @@ export async function mountDesignSets(root, signal, {
       exploreContentHost.innerHTML = exploreContent(selected, topics, featuredGroups);
       mountDesignSetFilters(root, lifetime, discovery);
       if (creatorEntry) void creatorEntry.then(record => {
-        if (lifetime.aborted || !record?.flags.profiles) return;
+        if (lifetime.aborted || !record?.flags.profiles ||
+          (!record.profile && (record.flags.accepting === false || record.flags.profileIntake === false))) return;
         const entry = exploreContentHost.querySelector('[data-explore-creator]');
         entry.textContent = t(record.profile ? 'creator.entry' : 'creator.join');
         entry.hidden = false;

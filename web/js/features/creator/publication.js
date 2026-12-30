@@ -78,12 +78,15 @@ export async function openCreatorIntent({ trigger, signal, access, proceed, prev
         more.textContent = profile.reason ?? '';
         link(profile.status === 'changes' ? 'edit' : 'title', '/studio/creator');
         if (profile.status === 'suspended') link('shareIntentSupport', '/support');
+      } else if (sale && (!record.flags.sales || !record.flags.paymentReady || record.flags.feeBps === null)) {
+        lead.textContent = c('communityUnavailable');
+        if (onFree) control('priceContinue', () => { next = onFree; close(); });
       } else if (sale && !record.canSell) {
         title.textContent = c('priceTitle');
         lead.textContent = [c('priceLead'), c('priceProfit') + '.', c('priceNote')].join(' ');
         if (record.expiresAt) more.textContent = new Date(record.expiresAt).toLocaleDateString(currentLocale());
-        if (record.flags.simulation) {
-          control('setPrice', () => {
+        if (record.flags.subscription) {
+          control('membership', () => {
             next = async () => {
               const { openMembership } = await import('./membership.js');
               if (!signal?.aborted) openMembership(trigger, { api: sale.api, signal });
@@ -91,9 +94,6 @@ export async function openCreatorIntent({ trigger, signal, access, proceed, prev
             close();
           });
         }
-        if (onFree) control('priceContinue', () => { next = onFree; close(); });
-      } else if (sale && !record.flags.sales) {
-        lead.textContent = c('shareIntentUnavailable');
         if (onFree) control('priceContinue', () => { next = onFree; close(); });
       } else if (record.canPublish && proceed) {
         if (refresh) {
@@ -131,11 +131,11 @@ function pinnedArtwork(ids, effect, showEmpty = false) {
   </section>`;
 }
 
-export function publicationPanel(work, { accepting = true } = {}) {
+export function publicationPanel(work, { accepting = true, sales = false } = {}) {
   if (!work) return '';
   return `<section class="creator-panel" data-publish-panel>
     <h2>${e(work.title)} · ${label(...(statuses[work.status] || statuses.draft))}</h2>
-    ${work.priceVnd ? `<p>${label('Giá mô phỏng', 'Simulated price')} · ${e(work.priceVnd)} VND</p>` : ''}
+    ${work.priceVnd ? `<p>${label('Giá bán', 'Sale price')} · ${e(formatCurrency(work.priceVnd))}</p>` : ''}
     <p>${label('Bản đã lưu', 'Saved version')} ${work.revision} · ${work.saves || 0} ${label('lượt lưu','saves')} · ${work.uses || 0} ${label('lượt dùng','uses')}</p>
     ${work.reason ? `<p>${e(work.reason)}</p>` : ''}
     <img width="216" height="270" src="/api/designs/creator/works/${e(work.id)}/cover?revision=${work.revision}" alt="${label('Bìa minh họa', 'Illustrative cover')}">
@@ -144,7 +144,7 @@ export function publicationPanel(work, { accepting = true } = {}) {
     <div class="creator-actions">
       ${accepting && work.status === 'draft' ? button('submit') : ''}
       ${accepting && ['approved','hidden'].includes(work.status) ? (work.priceVnd
-        ? `<button type="button" class="btn btn--outline" data-work="publication" data-publish="publish">${label('Công bố giá mô phỏng','Publish simulated price')}</button>`
+        ? sales ? `<button type="button" class="btn btn--outline" data-work="publication" data-publish="publish">${label('Công bố mẫu có phí', 'Publish paid template')}</button>` : ''
         : button('publish')) : ''}
       ${work.publishedVersionId ? button('hide') : ''}
     </div><p role="alert"></p></section>`;

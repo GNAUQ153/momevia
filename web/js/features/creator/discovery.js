@@ -45,7 +45,7 @@ function fillCard(card, work, actions) {
       <a class="creator-community-card__link" data-link href="${detail}"><h3 class="design-set__name">${title}</h3></a>
       <p class="design-set__note"><a class="creator-byline" data-link href="${author}">${e(work.author.name)}</a>${[work.topic, work.style].filter(Boolean).map(value => ' · ' + e(value)).join('')}</p>
       <div class="design-set__actions">
-        ${actions ? `<button type="button" class="btn btn--dark" data-community="${work.priceVnd ? 'purchase' : 'use'}">${work.priceVnd ? t('creator.simBuy') : c('communityUse')}</button>` : ''}
+        ${actions ? `<button type="button" class="btn btn--dark" data-community="${work.priceVnd ? 'purchase' : 'use'}">${work.priceVnd ? t('creator.buy') : c('communityUse')}</button>` : ''}
         <a class="btn btn--outline" data-link href="${detail}">${c('communityPreview')}</a>
       </div>
     </div>`;

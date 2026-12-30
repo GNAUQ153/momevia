@@ -26,7 +26,7 @@ function emptyState(symbol, title, hint, action = '') {
 }
 
 export function createStudioViews({ state, ownerGiftActions = () => '', ownerEventDetails = () => '' }) {
-  function dashboard(creatorEnabled = false, simulation = false, { join = false, library = false, sale = false } = {}) {
+  function dashboard(creatorEnabled = false, statement = false, { join = false, library = false, sale = false } = {}) {
     // Dải sale nằm trong khung nội dung, cùng bề rộng và khoảng cách với Trang chủ và Khám phá.
     const saleHost = sale ? '<div class="container"><div class="landing-sale-host landing-sale-host--page" data-home-sale hidden></div></div>' : '';
     return `<section class="studio-space__hero">${saleHost}<div class="container studio-space__hero-inner">
@@ -36,7 +36,7 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
         <div class="studio-space__hero-actions">
           <a class="btn btn--dark" href="/design/new" data-link>${icon('pencil', 18)} ${text('studio.space.hero.create')}</a>
           <a class="btn btn--outline" href="/explore" data-link>${icon('layers', 18)} ${text('studio.space.hero.explore')}</a>
-          ${simulation ? `<a class="btn btn--outline" href="/studio/creator/statement" data-link>${icon('receipt', 18)} ${text('creator.statement')}</a>` : ''}
+          ${statement ? `<a class="btn btn--outline" href="/studio/creator/statement" data-link>${icon('receipt', 18)} ${text('creator.statement')}</a>` : ''}
           ${library ? `<button type="button" class="btn btn--outline" data-studio-library>${icon('image', 18)} ${text('creator.library')}</button>` : ''}
           ${creatorEnabled ? `<a class="btn btn--outline" href="/studio/creator" data-link>${icon('user', 18)} ${text(join ? 'creator.join' : 'creator.entry')}</a>` : ''}
           <a class="btn btn--outline" href="/studio/inbox" data-link>${icon('inbox', 18)} ${text('inbox.studio.title')}</a>

@@ -210,7 +210,7 @@ async function startFixture() {
     'TEST_ACCOUNT_ROLE=creator',
   ].join('\n'));
   const env = {
-    ...process.env, NODE_ENV: 'test', PORT: String(port), PUBLIC_BASE_URL: base,
+    ...process.env, NODE_ENV: 'test', PORT: String(port), PUBLIC_BASE_URL: base, HOST: '127.0.0.1', MOMEVIA_DATA_DIR: '',
     AUTH_REQUIRE_EMAIL_VERIFICATION: 'false', RECOVERY_MAIL_URL: '', RECOVERY_MAIL_TOKEN: '',
     ALLOWED_ORIGINS: 'https://qa-4110.asse.devtunnels.ms',
     IDENTITY_STORAGE: 'json', GIFTS_STORAGE: 'json', SUPPORT_STORAGE: 'json', DESIGNS_STORAGE: 'json',
@@ -218,7 +218,7 @@ async function startFixture() {
     JWT_SECRET: randomBytes(32).toString('hex'), INTERNAL_SERVICE_KEY: randomBytes(32).toString('hex'),
     DEMO_AUTH_ENABLED: 'true', DEMO_ADMIN_CODE: randomBytes(24).toString('hex'), GIFT_TTL_DAYS: '365'
   };
-  for (const key of Object.keys(env).filter(key => key.startsWith('TEST_ACCOUNT_'))) delete env[key];
+  for (const key of Object.keys(env).filter(key => key.startsWith('TEST_ACCOUNT_') || key.startsWith('PAYOS_'))) delete env[key];
   if (legacy) {
     Object.assign(env, {
       TEST_ACCOUNT_ENABLED: 'true', TEST_ACCOUNT_NAME: 'Legacy QA',
@@ -305,6 +305,8 @@ async function startFixture() {
     const { runAdminStudioBrowser } = await import('../browser/workspace/admin-studio.mjs');
     const mediaAdmin = await request(base, "/api/auth/demo-admin", { method: "POST", body: { code: env.DEMO_ADMIN_CODE } });
     assert.equal(mediaAdmin.status, 200);
+    const { runCreatorSettingsBrowser } = await import('../browser/workspace/creator-settings.mjs');
+    await runCreatorSettingsBrowser(base, browserSession(sessionCookie(mediaAdmin)));
     await runAdminStudioBrowser(base, browserSession(sessionCookie(mediaAdmin)));
     const mediaAccount = { email: "studio-media-qa@example.test", password: "StudioFixturePass123" };
     const mediaRegistration = await request(base, "/api/auth/register", { method: "POST", localAddress: "127.0.0.1", body: {

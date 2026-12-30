@@ -2113,8 +2113,13 @@ export async function runCardStudioBrowser(
       if (await stickerBack.isVisible()) await stickerBack.click();
       assert((await picker.boundingBox()).height >= 44);
       assert(await panel.evaluate((node) => node.scrollWidth <= node.clientWidth + 1));
-      // Nút tải sticker riêng chỉ dành cho Admin (kích thước chạm kiểm ở admin-studio.mjs).
-      assert.equal(await panel.getByRole('button', { name: /Tải sticker vào thiệp/ }).count(), 0);
+      // Sender có kho riêng khi bật tài nguyên cá nhân. Chỉ Admin được thêm vào danh mục hệ thống.
+      const personalUpload = panel.getByRole('button', { name: 'Tải sticker vào thiệp', exact: true });
+      await personalUpload.waitFor({ state: 'visible' });
+      assert.equal(await personalUpload.count(), 1);
+      assert((await personalUpload.boundingBox()).height >= 44, 'Personal upload is touch-sized');
+      assert.equal(await panel.locator('[data-sticker-action="mine"]').count(), 1);
+      assert.equal(await panel.locator('[data-sticker-action="catalog"]').count(), 0);
       const stickerGeometry = await panel.locator('.cs-sticker-categories').evaluate(async (grid) => {
         await grid.ownerDocument.fonts.ready;
         const body = grid.closest('.cs-panel__body');

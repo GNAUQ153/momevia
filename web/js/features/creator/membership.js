@@ -2,63 +2,61 @@ import { currentLocale, formatCurrency, onLocaleChange } from '../../core/i18n.j
 import { escapeHtml as e } from '../../shared/locale.js';
 import { icon } from '../../ui/icons.js';
 import { creatorCopy as c } from './copy.js';
+import { canCheckPayment, checkoutLink, checkPayment } from './checkout.js';
 
 const creator = '/designs/creator';
 const admin = '/designs/admin/community';
 const maxPrice = 999999999;
 const copy = {
-  simulation: ['Mô phỏng đăng ký năm', 'Annual subscription simulation'],
-  noMoney: ['Đây là chế độ thử nghiệm. Không thu tiền thật.', 'This is a test environment. No real payment is collected.'],
   profit: ['Tổng phụ phí giao dịch tối đa bằng 5% lợi nhuận dương sau chi phí sáng tạo được duyệt. Không có lãi thì trần phí bằng 0 đồng.',
     'Total transaction fees are capped at 5% of positive profit after approved creative costs. The cap is zero when there is no profit.'],
   loading: ['Đang tải thông tin đăng ký…', 'Loading subscription details…'],
   loadError: ['Chưa tải được thông tin đăng ký.', 'Subscription details could not be loaded.'],
-  approvalNeeded: ['Admin cần duyệt quyền bán trước khi bạn đăng ký mô phỏng.', 'An admin must approve your selling access before you can simulate a subscription.'],
+  approvalNeeded: ['Admin cần duyệt quyền bán trước khi bạn đăng ký.', 'An admin must approve your selling access before you can subscribe.'],
   notSubscribed: ['Chưa có kỳ đăng ký còn hiệu lực.', 'There is no active subscription term.'],
   accessUntil: ['Quyền bán có hiệu lực đến', 'Selling access until'],
   lastTerm: ['Kỳ đăng ký gần nhất hết hạn vào', 'Your latest subscription term ended on'],
-  awaiting: ['Đơn đang chờ Admin ghi nhận kết quả mô phỏng. Hãy tải lại trạng thái sau khi xử lý.',
-    'The order is waiting for an admin to record a simulated result. Refresh the status after it is processed.'],
+  awaiting: ['Bạn có thể kiểm tra trạng thái sau khi thanh toán.', 'You can check this order after completing payment.'],
   order: ['Đơn đăng ký', 'Subscription order'],
   pending: ['Đang chờ', 'Pending'],
-  paid: ['Đã thanh toán mô phỏng', 'Simulated payment completed'],
-  failed: ['Mô phỏng thất bại', 'Simulation failed'],
+  paid: ['Đã thanh toán', 'Paid'],
+  failed: ['Thanh toán thất bại', 'Payment failed'],
   expired: ['Đã hết hạn', 'Expired'],
-  subscribe: ['Tạo đơn mô phỏng', 'Create simulated order'],
-  renew: ['Gia hạn mô phỏng', 'Simulate renewal'],
+  review: ['Cần đối soát', 'Review required'],
+  refunded: ['Đã hoàn tiền', 'Refunded'],
+  subscribe: ['Đăng ký bán', 'Subscribe to sell'],
+  renew: ['Gia hạn đăng ký', 'Renew subscription'],
   refresh: ['Tải lại trạng thái', 'Refresh status'],
-  orderCreated: ['Đã tạo đơn mô phỏng.', 'Simulated order created.'],
-  noQuote: ['Chưa có mức phí mô phỏng.', 'A simulated fee is not available.'],
-  saveWorkFirst: ['Lưu tác phẩm để đặt giá cho một phiên bản cụ thể.', 'Save your work before pricing a specific version.'],
-  priceInput: ['Giá bán mô phỏng (đồng)', 'Simulated sale price (VND)'],
+  orderCreated: ['Đã tạo đơn đăng ký.', 'Subscription order created.'],
+  noQuote: ['Phí đăng ký đang chờ thiết lập.', 'The subscription fee has yet to be set.'],
+  subscriptionPaused: ['Đang tạm dừng đăng ký mới và gia hạn.', 'New subscriptions and renewals are paused.'],
+  salesPaused: ['Đang tạm dừng đặt giá bán.', 'Setting a sale price is currently paused.'],
+  paymentChecked: ['Đã cập nhật trạng thái thanh toán.', 'Payment status updated.'],
+  priceInput: ['Giá bán (đồng)', 'Sale price (VND)'],
   priceHelp: ['Nhập số nguyên từ 1 đến 999.999.999 đồng.', 'Enter a whole amount from 1 to 999,999,999 VND.'],
-  savePrice: ['Lưu giá mô phỏng', 'Save simulated price'],
+  savePrice: ['Lưu giá bán', 'Save sale price'],
   freePrice: ['Lưu giá miễn phí (0 đồng)', 'Save a free price (0 VND)'],
   priceSaved: ['Đã lưu giá cho bản nháp.', 'Price saved for the draft.'],
   priceConflict: ['Tác phẩm đã thay đổi. Tải lại tác phẩm trước khi lưu giá.', 'This work has changed. Reload it before saving a price.'],
   actionError: ['Chưa lưu được thao tác. Hãy kiểm tra trạng thái rồi thử lại.', 'The change could not be saved. Check the status and try again.'],
   approval: ['Duyệt quyền bán', 'Review selling access'],
-  orders: ['Đơn mô phỏng', 'Simulated orders'],
+  orders: ['Đơn đăng ký', 'Subscription orders'],
   eligible: ['Đủ điều kiện xét duyệt', 'Eligible for review'],
   notEligible: ['Chưa đủ điều kiện xét duyệt', 'Currently ineligible for review'],
   approved: ['Đã duyệt quyền bán', 'Selling access approved'],
   notApproved: ['Chưa duyệt quyền bán', 'Selling access awaiting approval'],
   approve: ['Duyệt quyền bán', 'Approve selling access'],
   suspend: ['Tạm ngưng quyền bán', 'Suspend selling access'],
-  selectDecision: ['Chọn quyết định', 'Choose a decision'],
   decisionReason: ['Nhập lý do cho quyết định này.', 'Enter a reason for this decision.'],
   decisionSaved: ['Đã lưu quyết định.', 'Decision saved.'],
-  settlementSaved: ['Đã ghi nhận kết quả mô phỏng.', 'Simulated result recorded.'],
-  simulatePaid: ['Mô phỏng đã thanh toán', 'Simulate paid'],
-  simulateFailed: ['Mô phỏng thanh toán lỗi', 'Simulate failed'],
   noProfiles: ['Chưa có hồ sơ Creator để xét duyệt.', 'There are no creator profiles to review.'],
-  noOrders: ['Chưa có đơn đăng ký mô phỏng.', 'There are no simulated subscription orders.'],
+  noOrders: ['Chưa có đơn đăng ký.', 'There are no subscription orders.'],
   stale: ['Dữ liệu đã thay đổi. Tải lại trạng thái trước khi lưu.', 'The data has changed. Refresh the status before saving.'],
 };
 
 const t = key => copy[key][currentLocale() === 'en' ? 1 : 0];
 const money = value => e(formatCurrency(value));
-const statusKeys = new Set(['pending', 'paid', 'failed', 'expired']);
+const statusKeys = new Set(['pending', 'paid', 'failed', 'expired', 'review', 'refunded']);
 
 function dateLabel(value) {
   const date = new Date(value);
@@ -73,7 +71,7 @@ function statusMessage(message, good = false) {
   return `<p class="creator-feedback" data-member-feedback data-tone="${good ? 'success' : 'error'}" role="${good ? 'status' : 'alert'}" tabindex="-1">${message}</p>`;
 }
 
-export function openMembership(trigger, { api, signal, work, onChange }) {
+export function openMembership(trigger, { api, signal, work, onChange, returnOrderId }) {
   if (signal?.aborted) return;
   const parent = trigger.closest('.creator-page');
   const life = new AbortController();
@@ -90,7 +88,7 @@ export function openMembership(trigger, { api, signal, work, onChange }) {
   let value = work?.priceVnd > 0 ? String(work.priceVnd) : '';
   let attempt;
 
-  function render({ focusFeedback = false, focusContinue = false } = {}) {
+  function render({ focusFeedback = false, focusClose = false } = {}) {
     if (!current()) return;
     const active = dialog.contains(document.activeElement) ? document.activeElement : null;
     const expiry = dateLabel(data?.expiresAt);
@@ -98,41 +96,46 @@ export function openMembership(trigger, { api, signal, work, onChange }) {
     const locked = loading || busy;
     const disabled = locked ? ' disabled' : '';
     const pending = data?.order?.status === 'pending';
+    const checkout = checkoutLink(data?.order);
+    const pricing = data?.canSell && data.salesEnabled && work;
     dialog.innerHTML = `<div class="confirm-dialog__body">
       <span class="confirm-dialog__icon" aria-hidden="true">${icon('lock', 22)}</span>
-      <h2 id="creator-membership-title">${t('simulation')}</h2>
-      <p class="confirm-dialog__lead">${t('noMoney')}</p>
+      <h2 id="creator-membership-title">${c('membership')}</h2>
       <dl class="confirm-dialog__rows">
         <div><dt>${c('priceAnnual')}</dt><dd>${hasFee ? money(data.annualFeeVnd) : loading ? '…' : t('noQuote')}</dd></div>
         ${expiry ? `<div><dt>${t(data.canSell ? 'accessUntil' : 'lastTerm')}</dt><dd>${e(expiry)}</dd></div>` : ''}
         ${data?.order ? `<div><dt>${t('order')}</dt><dd>${orderStatus(data.order)} · ${money(data.order.amountVnd)}</dd></div>` : ''}
       </dl>
       <p class="confirm-dialog__note">${t('profit')}</p>
-      ${feedback ? statusMessage(feedback === 'signIn' ? c(feedback) : t(feedback), success) : ''}
+      ${feedback ? statusMessage(['signIn', 'paymentUnavailable'].includes(feedback) ? c(feedback) : t(feedback), success) : ''}
       ${loading ? `<p role="status">${t('loading')}</p>` : ''}
-      ${data ? !data.approved ? `<p>${t('approvalNeeded')}</p>` : pending ? `<p>${t('awaiting')}</p>`
-        : !data.canSell && !expiry ? `<p>${t('notSubscribed')}</p>` : '' : ''}
+      ${pending ? `<p>${checkout ? t('awaiting') : c('paymentLinkPending')}</p>` : data && !data.approved ? `<p>${t('approvalNeeded')}</p>`
+        : data && !data.canSell && !expiry ? `<p>${t('notSubscribed')}</p>` : ''}
+      ${data?.paymentReady === false && (data.approved || pending) && !checkout ? `<p>${c('paymentUnavailable')}</p>`
+        : data?.approved && !pending && data.subscriptionEnabled === false && hasFee ? `<p>${t('subscriptionPaused')}</p>` : ''}
       <div class="creator-actions">
-        ${data?.approved && !pending && hasFee ? `<button type="button" class="btn btn--outline" data-membership="subscribe"${disabled}>${icon('receipt', 17)} ${t(expiry ? 'renew' : 'subscribe')}</button>` : ''}
-        <button type="button" class="btn btn--outline" data-membership="refresh"${disabled}>${icon('refresh', 17)} ${t('refresh')}</button>
+        ${data?.approved && data.subscriptionEnabled && !pending && data.order?.status !== 'review' && hasFee ? `<button type="button" class="btn btn--dark" data-membership="subscribe"${disabled}>${icon('receipt', 17)} ${t(expiry ? 'renew' : 'subscribe')}</button>` : ''}
+        ${locked ? '' : checkout}
+        ${canCheckPayment(data?.order)
+          ? `<button type="button" class="btn btn--outline" data-membership="check"${disabled}>${icon('refresh', 17)} ${c('paymentCheck')}</button>`
+          : `<button type="button" class="btn btn--outline" data-membership="refresh"${disabled}>${icon('refresh', 17)} ${t('refresh')}</button>`}
       </div>
-      ${data?.canSell && !work ? `<p class="creator-help">${t('saveWorkFirst')}</p>` : ''}
-      ${data && work && (data.canSell || work.priceVnd > 0) ? `<form class="creator-fields" data-membership-price>
+      ${data?.canSell && data.salesEnabled === false && work ? `<p class="creator-help">${t('salesPaused')}</p>` : ''}
+      ${data && work && (pricing || work.priceVnd > 0) ? `<form class="creator-fields" data-membership-price>
         <p><strong>${e(work.title)}</strong></p>
-        ${data.canSell ? `<div class="creator-field"><label for="creator-membership-price">${t('priceInput')}</label>
+        ${pricing ? `<div class="creator-field"><label for="creator-membership-price">${t('priceInput')}</label>
         <input id="creator-membership-price" name="price" type="text" inputmode="numeric" pattern="[0-9]{1,9}" maxlength="9" value="${e(value)}" aria-describedby="creator-membership-price-help" required${disabled}>
         <span class="creator-help" id="creator-membership-price-help">${t('priceHelp')}</span></div>` : ''}
         <div class="creator-actions">
-          ${data.canSell ? `<button class="btn btn--dark" type="submit"${locked || stalePrice ? ' disabled' : ''}>${t('savePrice')}</button>` : ''}
+          ${pricing ? `<button class="btn btn--dark" type="submit"${locked || stalePrice ? ' disabled' : ''}>${t('savePrice')}</button>` : ''}
           ${work.priceVnd > 0 ? `<button type="button" class="btn btn--outline" data-membership="freePrice"${locked || stalePrice ? ' disabled' : ''}>${t('freePrice')}</button>` : ''}
         </div></form>` : ''}
       <div class="confirm-dialog__actions">
         <button type="button" class="btn btn--outline" data-membership="close"${busy ? ' disabled' : ''}>${c('dialogClose')}</button>
-        <button type="button" class="btn btn--dark" data-membership="continue"${busy ? ' disabled' : ''}>${c('priceContinue')}</button>
       </div>
     </div>`;
     if (focusFeedback) dialog.querySelector('[data-member-feedback]')?.focus();
-    else if (focusContinue) dialog.querySelector('[data-membership="continue"]')?.focus();
+    else if (focusClose) dialog.querySelector('[data-membership="close"]')?.focus();
     else if (active?.id) dialog.querySelector(`#${active.id}`)?.focus({ preventScroll: true });
     else if (active?.dataset.membership) dialog.querySelector(`[data-membership="${active.dataset.membership}"]`)?.focus({ preventScroll: true });
   }
@@ -141,7 +144,7 @@ export function openMembership(trigger, { api, signal, work, onChange }) {
     if (loading || busy || !current()) return;
     loading = true;
     if (!stalePrice) feedback = '';
-    render({ focusContinue: initial });
+    render({ focusClose: initial });
     try {
       const result = await api.get(`${creator}/membership`, { signal: life.signal });
       if (current()) data = result;
@@ -151,6 +154,7 @@ export function openMembership(trigger, { api, signal, work, onChange }) {
       loading = false;
       render({ focusFeedback: Boolean(feedback) && !initial });
     }
+    if (initial && returnOrderId && data?.order?.id === returnOrderId) refreshPayment();
   }
 
   async function modify(operation, errorKey) {
@@ -163,7 +167,7 @@ export function openMembership(trigger, { api, signal, work, onChange }) {
     catch (error) {
       if (current()) {
         if (error.status === 409 && errorKey === 'priceConflict') stalePrice = true;
-        feedback = error.status === 401 ? 'signIn' : stalePrice ? 'priceConflict' : 'actionError';
+        feedback = error.status === 401 ? 'signIn' : error.status === 503 ? 'paymentUnavailable' : stalePrice ? 'priceConflict' : 'actionError';
       }
     } finally {
       busy = false;
@@ -172,7 +176,8 @@ export function openMembership(trigger, { api, signal, work, onChange }) {
   }
 
   function subscribe() {
-    if (!data?.approved || data.order?.status === 'pending' || !Number.isSafeInteger(data.annualFeeVnd) || data.annualFeeVnd < 1) return;
+    if (!data?.approved || !data.subscriptionEnabled || ['pending', 'review'].includes(data.order?.status)
+      || !Number.isSafeInteger(data.annualFeeVnd) || data.annualFeeVnd < 1) return;
     void modify(async () => {
       const amountVnd = data.annualFeeVnd;
       if (attempt?.amountVnd !== amountVnd) attempt = { mutationId: crypto.randomUUID(), amountVnd };
@@ -185,8 +190,25 @@ export function openMembership(trigger, { api, signal, work, onChange }) {
     });
   }
 
+  function refreshPayment() {
+    if (!canCheckPayment(data?.order)) return;
+    void modify(async () => {
+      const options = { signal: life.signal };
+      const { order } = await checkPayment(api, data.order.id, options.signal);
+      if (!current()) return;
+      data = { ...data, order };
+      if (order.status === 'paid') {
+        const membership = await api.get(`${creator}/membership`, options).catch(() => null);
+        if (!current()) return;
+        if (membership) data = membership;
+      }
+      feedback = 'paymentChecked';
+      success = true;
+    });
+  }
+
   function setPrice(priceVnd) {
-    if (!work || stalePrice || (priceVnd > 0 && !data?.canSell)) return;
+    if (!work || stalePrice || (priceVnd > 0 && (!data?.canSell || !data.salesEnabled))) return;
     if (!Number.isSafeInteger(priceVnd) || priceVnd < 0 || priceVnd > maxPrice) {
       feedback = 'priceHelp';
       success = false;
@@ -217,8 +239,9 @@ export function openMembership(trigger, { api, signal, work, onChange }) {
   dialog.addEventListener('click', event => {
     if (busy) return;
     const action = event.target.closest('[data-membership]')?.dataset.membership;
-    if (action === 'close' || action === 'continue' || event.target === dialog) close();
+    if (action === 'close' || event.target === dialog) close();
     if (action === 'refresh') void load();
+    if (action === 'check') refreshPayment();
     if (action === 'subscribe') subscribe();
     if (action === 'freePrice' && work?.priceVnd > 0) setPrice(0);
   });
@@ -256,16 +279,13 @@ ${e(draft || '')}</textarea>
 }
 
 function orderCard(order, index, disabled) {
-  const canSettle = order.status === 'pending' && typeof order.reference === 'string' && order.reference &&
-    Number.isSafeInteger(order.amountVnd) && order.amountVnd > 0;
   return `<article class="creator-panel creator-review-card">
     <h3>@${e(order.handle)}</h3>
     <p>${orderStatus(order)} · <strong>${money(order.amountVnd)}</strong></p>
     <p class="creator-help">${e(order.id)}</p>
-    ${canSettle ? `<form data-membership-order data-index="${index}"><fieldset class="creator-fields"${disabled ? ' disabled' : ''}>
+    ${canCheckPayment(order) ? `<form data-membership-order data-index="${index}"><fieldset class="creator-fields"${disabled ? ' disabled' : ''}>
       <div class="creator-actions">
-        <button type="submit" class="btn btn--dark" value="paid">${t('simulatePaid')}</button>
-        <button type="submit" class="btn btn--outline" value="failed">${t('simulateFailed')}</button>
+        <button type="submit" class="btn btn--outline">${c('paymentCheck')}</button>
       </div></fieldset></form>` : ''}
   </article>`;
 }
@@ -277,7 +297,6 @@ export async function mountMembershipAdmin(host, { api, signal }) {
   host.replaceChildren(root);
   const current = () => host.contains(root) && !signal?.aborted;
   const reasons = new Map();
-  const events = new Map();
   let data;
   let loading = false;
   let busy = false;
@@ -290,7 +309,8 @@ export async function mountMembershipAdmin(host, { api, signal }) {
     const active = root.contains(document.activeElement) ? document.activeElement : null;
     const disabled = loading || busy || stale;
     root.innerHTML = `<header class="creator-review-heading">
-      <div><h2>${t('simulation')}</h2><p>${t('noMoney')}</p></div>
+      <h2>${c('membership')}</h2>
+      <button type="button" class="btn btn--outline" data-membership-reload${loading || busy ? ' disabled' : ''}>${t('refresh')}</button>
     </header>
     ${feedback ? statusMessage(feedback === 'signIn' ? c(feedback) : t(feedback), success) : ''}
     ${loading ? `<p role="status">${t('loading')}</p>` : ''}
@@ -306,7 +326,7 @@ export async function mountMembershipAdmin(host, { api, signal }) {
           : `<p class="creator-panel">${t('noOrders')}</p>`}
       </section>
     </div>` : ''}`;
-    if (focusFeedback) root.querySelector('[data-member-feedback]')?.focus();
+    if (focusFeedback) (root.querySelector('[data-member-feedback]') || root.querySelector('[data-membership-reload]'))?.focus();
     else if (active?.id) root.querySelector(`#${active.id}`)?.focus({ preventScroll: true });
   }
 
@@ -330,15 +350,15 @@ export async function mountMembershipAdmin(host, { api, signal }) {
     }
   }
 
-  async function save(path, body, successKey, onSaved) {
+  async function save(operation, successKey, onSaved) {
     busy = true;
     feedback = '';
     success = false;
     render();
     try {
-      await api.post(`${admin}/${path}`, body, { signal });
+      await operation();
       if (!current()) return;
-      onSaved();
+      onSaved?.();
       feedback = successKey;
       success = true;
     } catch (error) {
@@ -359,6 +379,9 @@ export async function mountMembershipAdmin(host, { api, signal }) {
     if (profile) reasons.set(profile.userId, input.value);
     input.setCustomValidity('');
   }, { signal });
+  root.addEventListener('click', event => {
+    if (event.target.closest('[data-membership-reload]')) void load({ refresh: true });
+  }, { signal });
   root.addEventListener('submit', event => {
     event.preventDefault();
     if (busy || loading || stale || !data) return;
@@ -371,15 +394,12 @@ export async function mountMembershipAdmin(host, { api, signal }) {
       const input = form.elements.reason;
       const reason = input.value.trim();
       if (!reason) { input.setCustomValidity(t('decisionReason')); input.reportValidity(); return; }
-      void save('seller', { userId, expectedRevision: revision, decision, reason }, 'decisionSaved', () => reasons.delete(userId));
+      void save(() => api.post(`${admin}/seller`, { userId, expectedRevision: revision, decision, reason }, { signal }),
+        'decisionSaved', () => reasons.delete(userId));
     }
-    if (form.matches('[data-membership-order]') && ['paid', 'failed'].includes(decision)) {
-      const { id, status, reference, amountVnd } = data.orders[index];
-      if (status !== 'pending' || !reference) return;
-      const key = `${id}:${decision}`;
-      if (!events.has(key)) events.set(key, crypto.randomUUID());
-      void save('annual-event', { orderId: id, reference, eventId: events.get(key), amountVnd, status: decision,
-        currency: 'VND', environment: 'simulation' }, 'settlementSaved', () => events.delete(key));
+    if (form.matches('[data-membership-order]')) {
+      const order = data.orders[index];
+      if (canCheckPayment(order)) void save(() => checkPayment(api, order.id, signal), 'paymentChecked');
     }
   }, { signal });
   const unlocalize = onLocaleChange(() => current() ? render() : unlocalize());

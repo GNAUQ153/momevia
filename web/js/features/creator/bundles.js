@@ -60,7 +60,7 @@ export function openBundles(trigger, { api, signal, asset }) {
   let edit;
   const reset = bundle => {
     edit = bundle ? { ...bundle, items: [...bundle.items], rights: Boolean(bundle.rightsAt) }
-      : { id: null, revision: 0, title: '', description: '', topic: '', style: '', priceVnd: 0, items: [], rights: false };
+      : { id: null, revision: 0, title: '', description: '', topic: '', style: '', priceVnd: '', items: [], rights: false };
   };
   reset();
   const candidate = key => data.candidates.find(item => itemKey(item) === key);
@@ -68,13 +68,15 @@ export function openBundles(trigger, { api, signal, asset }) {
     const owner = data.bundles.find(row => row.id === edit.id);
     const available = data.candidates.filter(item => !edit.items.some(selected => itemKey(selected) === itemKey(item)));
     host.innerHTML = `<div class="creator-actions">${data.bundles.map(row => `<button type="button" class="btn btn--outline" data-bundle-id="${e(row.id)}"
-      aria-pressed="${row.id === edit.id}">${e(row.title)}</button>`).join('')}${button('new', bi('Tạo gói', 'Create bundle'))}</div>
+      aria-pressed="${row.id === edit.id}">${e(row.title)}</button>`).join('')}${data.canEdit ? button('new', bi('Tạo gói', 'Create bundle')) : ''}</div>
       <p class="creator-help">${c('bundleScope')}</p>
+      ${data.canEdit ? '' : `<p role="status">${bi('Quyền bán đang tạm dừng hoặc chưa được duyệt. Bạn vẫn có thể ngừng bán gói đã công bố.',
+        'Selling is paused or has yet to be approved. You can still unpublish existing bundles.')}</p>`}
       ${owner ? `<p>${bi(...(statuses[owner.status] || statuses.draft))} · ${c('revision')} ${owner.revision}
         ${owner.publishedVersionId ? ' · ' + bi('Có phiên bản công khai', 'A published version is available') : ''}</p>` : ''}
       ${owner?.reason ? `<p role="status">${e(owner.reason)}</p>` : ''}
-      <form class="creator-fields" data-bundle-form>
-        <fieldset class="creator-fields">${fields(edit)}
+      ${data.canEdit || owner ? `<form class="creator-fields" data-bundle-form>
+        <fieldset class="creator-fields"${data.canEdit ? '' : ' disabled'}>${fields(edit)}
         <label class="creator-field">${bi('Thêm từ thư viện và tác phẩm', 'Add from library and works')}
           <select name="candidate"><option value="">${bi('Chọn thành phần', 'Choose an item')}</option>
           ${available.map(item => `<option value="${e(itemKey(item))}">${e(caption(item))}</option>`).join('')}</select></label>
@@ -92,9 +94,9 @@ export function openBundles(trigger, { api, signal, asset }) {
         <label><input type="checkbox" name="rights" required${edit.rights ? ' checked' : ''}> ${c('workRights')}</label>
         <div class="creator-actions"><button class="btn btn--dark" type="submit">${bi('Lưu nháp gói', 'Save bundle draft')}</button></div>
         </fieldset>
-      </form>
-      ${owner ? `<div class="creator-actions">${owner.status === 'draft' ? button('submit', bi('Gửi duyệt bản đã lưu', 'Submit saved version')) : ''}
-        ${owner.status === 'approved' ? button('publish', bi('Công bố gói mô phỏng', 'Publish simulated bundle')) : ''}
+      </form>` : ''}
+      ${owner ? `<div class="creator-actions">${data.canEdit && owner.status === 'draft' ? button('submit', bi('Gửi duyệt bản đã lưu', 'Submit saved version')) : ''}
+        ${data.canEdit && owner.status === 'approved' ? button('publish', bi('Công bố gói', 'Publish bundle')) : ''}
         ${owner.publishedVersionId ? button('hide', bi('Ngừng bán gói', 'Stop selling bundle')) : ''}</div>` : ''}`;
   }
 
@@ -144,8 +146,11 @@ export function openBundles(trigger, { api, signal, asset }) {
   }, { signal: life.signal });
   host.addEventListener('submit', event => {
     event.preventDefault();
-    const { id, revision, title, description, topic, style, priceVnd, items, rights } = edit;
-    void modify(path, { id, expectedRevision: revision, title, description, topic, style, priceVnd: Number(priceVnd),
+    if (!event.target.matches('[data-bundle-form]') || !data?.canEdit) return;
+    const priceVnd = event.target.elements.priceVnd.valueAsNumber;
+    const { id, revision, title, description, topic, style, items, rights } = edit;
+    if (!Number.isSafeInteger(priceVnd) || priceVnd < 0 || priceVnd > 999999999) return;
+    void modify(path, { id, expectedRevision: revision, title, description, topic, style, priceVnd,
       rights, items: items.map(({ kind, id, revision }) => ({ kind, id, revision })) });
   }, { signal: life.signal });
   host.addEventListener('click', event => {
@@ -156,7 +161,8 @@ export function openBundles(trigger, { api, signal, asset }) {
     if (action === 'new' || control.dataset.bundleId) {
       reset(data.bundles.find(row => row.id === control.dataset.bundleId));
       render();
-      host.querySelector('[name=title]').focus();
+      if (data.canEdit) host.querySelector('[name=title]')?.focus();
+      else host.querySelector('[data-bundle-id][aria-pressed="true"]')?.focus();
     }
     if (action === 'add') {
       const item = candidate(host.querySelector('[name=candidate]').value);
@@ -170,6 +176,7 @@ export function openBundles(trigger, { api, signal, asset }) {
       host.querySelector('[name=candidate]').focus();
     }
     if (['submit', 'publish', 'hide'].includes(action) && edit.id) {
+      if (action !== 'hide' && !data.canEdit) return;
       const prompt = action === 'hide' ? bi('Ngừng bán mới và giữ quyền đã mua?', 'Stop new sales and preserve purchases?')
         : action === 'submit' ? bi('Gửi duyệt nội dung và giá của bản đã lưu?', 'Submit the saved items and price for review?')
           : bi('Công bố đúng phiên bản gói đã duyệt?', 'Publish this approved bundle version?');

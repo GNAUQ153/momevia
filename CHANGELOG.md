@@ -1,3 +1,14 @@
+## Unreleased - Không gian của tôi gọn hơn: phần đầu nhỏ, danh sách phẳng, Tất cả chỉ xem trước (2026-12-31)
+
+- Phần đầu trang (Không gian của tôi) thành thanh gọn khoảng 160px trên desktop thay vì banner 270px: lời chào và tiêu đề nhỏ bên trái, hàng nút bên phải; thẻ "Bản nháp gần nhất" lớn thu thành một dòng chữ có nút Tiếp tục. Trên điện thoại cả hàng nút nằm một dòng: Tạo thiết kế mới giãn hết chỗ, Khám phá mẫu và Hộp thư ẩn danh chỉ còn biểu tượng (tên vẫn có trong title và cho trình đọc màn hình).
+- Mục Tất cả chỉ xem trước 3 mục đầu của mỗi nhóm (Bản nháp, Thiệp đã gửi, Đơn Gói thiệp) kèm số mục và nút "Xem tất cả" để mở riêng nhóm đó; phân trang, chọn nhiều, thống kê và mục lưu trữ chỉ có khi mở riêng một nhóm. Khi tìm kiếm ở Tất cả vẫn hiện đủ kết quả. Trang desktop với dữ liệu mẫu ngắn từ 4592px còn 1746px, điện thoại từ 6564px còn khoảng 2600px.
+- Bỏ khung lồng khung: danh sách mục bên trái và từng nhóm không còn khung riêng, mỗi dòng chỉ cách nhau một đường kẻ mảnh (cả chế độ tối).
+- Dòng bản nháp gọn từ 135px còn 80px: ảnh thu nhỏ nhỏ hơn, chỉ còn Tiếp tục và menu ba chấm trên hàng; nút Xóa màu đỏ chuyển vào menu ba chấm cùng Nhân bản. Thanh xóa hàng loạt chỉ hiện khi đã chọn ít nhất một bản nháp và bám dưới header khi cuộn. Trên điện thoại nút Tiếp tục chỉ còn mũi tên.
+- Đơn Gói thiệp hiện ngày giờ tạo đơn và nhãn trạng thái dạng chip: Chờ thanh toán, Đã thanh toán, Đang xác minh, Đã hủy (thay cho "Đã đóng đơn chưa thanh toán"), Đã hoàn tiền. Nhãn trong Studio tách khỏi nhãn của trang Quản trị.
+- Đang tải hiện khung chờ (vài dòng xám) thay cho dòng chữ, câu trạng thái vẫn đọc được bằng trình đọc màn hình.
+- Chưa làm (đợt 2, cần backend): lọc đơn theo trạng thái phía server, tên gói đã mua trên từng đơn, sắp xếp theo thời gian, kiểm tra index.
+- Triển khai: chỉ đổi frontend, chỉ cần upload Hostinger.
+
 ## Unreleased - Hero Tết cân bố cục tablet, thay cành mai bằng chậu quất và thỏi vàng (2026-12-30)
 
 - Tablet 761–1023px (iPad 768/820, Galaxy Z Fold 6 mở): tiêu đề không còn rớt chữ "online." xuống dòng thứ ba. Cột chữ rộng hơn cột hình (tỷ lệ 1,1 : 0,9), tiêu đề luôn nằm trên hai dòng ở mọi cỡ từ 344px đến 1920px, cả VI và EN.

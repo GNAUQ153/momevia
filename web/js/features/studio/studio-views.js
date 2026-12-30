@@ -25,32 +25,41 @@ function emptyState(symbol, title, hint, action = '') {
   </div>`;
 }
 
+// Tiêu đề một nhóm: tên + số mục; nút "Xem tất cả" để mở riêng nhóm đó khi đang ở chế độ Tất cả (studio-space.js điền số và ẩn/hiện).
+function sectionHeading(id, key) {
+  return `<div class="dashboard-heading studio-space__heading">
+    <h2 id="sender-${id}-heading">${text(key)}</h2>
+    <span class="studio-space__heading-count" data-studio-section-count hidden></span>
+    <button type="button" class="studio-space__see-all" data-studio-show="${id}" hidden>${text('studio.space.seeAll')} ${icon('arrow', 16)}</button>
+  </div>`;
+}
+
 export function createStudioViews({ state, ownerGiftActions = () => '', ownerEventDetails = () => '' }) {
   function dashboard(creatorEnabled = false, simulation = false, { join = false, library = false, sale = false } = {}) {
     // Dải sale nằm trong khung nội dung, cùng bề rộng và khoảng cách với Trang chủ và Khám phá.
     const saleHost = sale ? '<div class="container"><div class="landing-sale-host landing-sale-host--page" data-home-sale hidden></div></div>' : '';
+    // Nút phụ: trên điện thoại chỉ còn biểu tượng (tên vẫn đọc được nhờ title và chữ ẩn) để cả hàng nằm gọn một dòng.
+    const action = (tag, attrs, symbol, key) => `<${tag} class="btn btn--outline studio-space__action" ${attrs} ${attr('title', key)}>${icon(symbol, 18)}<span class="studio-space__action-label">${text(key)}</span></${tag}>`;
     return `<section class="studio-space__hero">${saleHost}<div class="container studio-space__hero-inner">
       <div class="studio-space__intro">
         <p class="studio-space__greeting">${text('studio.space.welcome', { name: state.user.name })}</p>
         <h1>${text('shell.pages.studio')}</h1>
-        <div class="studio-space__hero-actions">
-          <a class="btn btn--dark" href="/design/new" data-link>${icon('pencil', 18)} ${text('studio.space.hero.create')}</a>
-          <a class="btn btn--outline" href="/explore" data-link>${icon('layers', 18)} ${text('studio.space.hero.explore')}</a>
-          ${simulation ? `<a class="btn btn--outline" href="/studio/creator/statement" data-link>${icon('receipt', 18)} ${text('creator.statement')}</a>` : ''}
-          ${library ? `<button type="button" class="btn btn--outline" data-studio-library>${icon('image', 18)} ${text('creator.library')}</button>` : ''}
-          ${creatorEnabled ? `<a class="btn btn--outline" href="/studio/creator" data-link>${icon('user', 18)} ${text(join ? 'creator.join' : 'creator.entry')}</a>` : ''}
-          <a class="btn btn--outline" href="/studio/inbox" data-link>${icon('inbox', 18)} ${text('inbox.studio.title')}</a>
-        </div>
+      </div>
+      <div class="studio-space__hero-actions">
+        <a class="btn btn--dark" href="/design/new" data-link>${icon('pencil', 18)} ${text('studio.space.hero.create')}</a>
+        ${action('a', 'href="/explore" data-link', 'layers', 'studio.space.hero.explore')}
+        ${simulation ? action('a', 'href="/studio/creator/statement" data-link', 'receipt', 'creator.statement') : ''}
+        ${library ? action('button', 'type="button" data-studio-library', 'image', 'creator.library') : ''}
+        ${creatorEnabled ? action('a', 'href="/studio/creator" data-link', 'user', join ? 'creator.join' : 'creator.entry') : ''}
+        ${action('a', 'href="/studio/inbox" data-link', 'inbox', 'inbox.studio.title')}
       </div>
       <aside class="studio-next" aria-labelledby="studio-next-title">
-        <span class="studio-next__art" aria-hidden="true"><span></span>${icon('mail', 30)}</span>
-        <div class="studio-next__copy">
-          <p>${text('studio.space.next.label')}</p>
-          <h2 id="studio-next-title" data-studio-next-title>${text('studio.space.next.loading')}</h2>
-          <a href="/design/new" class="studio-next__link" data-studio-resume data-link hidden>
-            ${text('studio.drafts.continue')} ${icon('arrow', 17)}
-          </a>
-        </div>
+        ${icon('pencil', 16)}
+        <span class="studio-next__label">${text('studio.space.next.label')}</span>
+        <h2 id="studio-next-title" data-studio-next-title>${text('studio.space.next.loading')}</h2>
+        <a href="/design/new" class="studio-next__link" data-studio-resume data-link hidden>
+          ${text('studio.drafts.continue')} ${icon('arrow', 16)}
+        </a>
       </aside>
       ${state.providers?.recoveryEmail && state.user.provider === 'email' && !state.user.emailVerified
     ? `<a class="studio-space__verify" href="/verify-email" data-link>${text('studio.verify')}</a>` : ''}
@@ -58,25 +67,27 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
     <section class="studio-space__main"><div class="container studio-space__content">
       <div class="studio-space__results">
         <section class="studio-space__section" id="sender-drafts" aria-labelledby="sender-drafts-heading">
-          <div class="dashboard-heading"><h2 id="sender-drafts-heading">${text('studio.drafts.title')}</h2></div>
+          ${sectionHeading('drafts', 'studio.drafts.title')}
           <div id="studio-drafts-section"></div>
         </section>
         <section class="studio-space__section" id="sender-gifts" aria-labelledby="sender-gifts-heading">
-          <div class="dashboard-heading"><h2 id="sender-gifts-heading">${text('studio.gifts.title')}</h2>
-          </div>
+          ${sectionHeading('gifts', 'studio.gifts.title')}
           <div id="studio-gifts-section"></div>
         </section>
         <section class="studio-space__section" id="sender-plans" aria-labelledby="sender-plans-heading">
-          <div class="dashboard-heading"><h2 id="sender-plans-heading">${text('studio.plans.title')}</h2></div>
+          ${sectionHeading('plans', 'studio.plans.title')}
           <div id="studio-plans-section"></div>
         </section>
         <section class="studio-space__section" id="sender-trash" aria-labelledby="sender-trash-heading" hidden>
-          <div class="dashboard-heading"><h2 id="sender-trash-heading">${text('studio.trash.title')}</h2></div>
+          ${sectionHeading('trash', 'studio.trash.title')}
           <div id="studio-trash-section"></div>
         </section>
       </div>
     </div></section>`;
   }
+
+  // Trạng thái đơn mà người mua thấy (service đổi 'cancelled' thành 'review').
+  const orderStatuses = ['pending', 'paid', 'review', 'closed_unpaid'];
 
   // Ngày giờ cập nhật giúp phân biệt các bản nháp trùng tên (bản nháp cũ đều mang tên mặc định).
   const draftTime = { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' };
@@ -85,6 +96,7 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
     return designs.map(draft => {
       const id = e(draft.id);
       const actions = `<button type="button" data-action="duplicate-design" data-id="${id}">${icon('copy', 17)} ${text('studio.drafts.duplicate')}</button>`;
+      const remove = `<button type="button" class="studio-row__danger" data-action="archive-design" data-id="${id}" ${attr('aria-label', 'studio.drafts.deleteNamed', { title: draft.title })}>${icon('trash', 17)} ${text('studio.drafts.archive')}</button>`;
       const date = { format: 'date', value: trash ? draft.archivedAt : draft.updatedAt, options: draftTime };
       // Bản nháp: khung thiệp tỉ lệ 5:7, studio-space.js vẽ thiệp đang thiết kế vào khi dòng hiện ra (bút chì là lúc chờ).
       // Bấm vào ảnh cũng mở bản nháp như nút Tiếp tục, nên ẩn khỏi trình đọc màn hình và phím Tab để không lặp.
@@ -101,17 +113,16 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
         <div class="my-gift-actions">
           ${trash ? `<button type="button" class="btn btn--outline" data-action="restore-design" data-id="${id}" ${attr('aria-label', 'studio.trash.restoreNamed', { title: draft.title })}>${icon('rotate-ccw', 17)} ${text('studio.trash.restore')}</button>
           <button type="button" class="studio-row__delete" data-action="purge-design" data-id="${id}" ${attr('aria-label', 'studio.trash.purgeNamed', { title: draft.title })}>${icon('trash', 17)} ${text('studio.trash.purge')}</button>`
-          : `<a class="btn btn--outline" href="/design/${id}" data-studio-draft-link data-link>${text('studio.drafts.continue')} ${icon('arrow', 16)}</a>
-          <button type="button" class="studio-row__delete" data-action="archive-design" data-id="${id}" ${attr('aria-label', 'studio.drafts.deleteNamed', { title: draft.title })}>${icon('trash', 17)} <span>${text('studio.drafts.archive')}</span></button>
-          ${moreActions(actions)}`}
+          : `<a class="btn btn--outline studio-row__continue" href="/design/${id}" data-studio-draft-link data-link ${attr('aria-label', 'studio.drafts.continueNamed', { title: draft.title })}><span>${text('studio.drafts.continue')}</span> ${icon('arrow', 16)}</a>
+          ${moreActions(actions, remove)}`}
         </div>
       </article>`;
     }).join('');
   }
 
-  // Thanh chọn nhiều: xóa một lượt các bản nháp không dùng đến trên trang hiện tại.
+  // Thanh chọn nhiều: xóa một lượt các bản nháp không dùng đến trên trang hiện tại. Ẩn cho tới khi chọn một bản nháp.
   function draftBulkBar(trash = false) {
-    return `<div class="studio-bulk" data-draft-bulk>
+    return `<div class="studio-bulk" data-draft-bulk hidden>
       <label class="studio-bulk__all"><input type="checkbox" data-draft-select-all /> ${text('studio.drafts.selectAll')}</label>
       <span class="studio-bulk__count" data-draft-selected role="status"></span>
       <button type="button" class="studio-bulk__delete" data-action="${trash ? 'purge-selected-drafts' : 'delete-selected-drafts'}" disabled>${icon('trash', 17)} ${trash ? text('studio.trash.purgeSelected') : text('studio.drafts.deleteSelected')}</button>
@@ -211,15 +222,22 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
 
   function studioPlans({ items }) {
     if (!items.length) return emptyState('credit-card', 'studio.plans.empty');
-    return `<div class="my-gifts">${items.map(order => `<article class="my-gift studio-row studio-row--order">
+    return `<div class="my-gifts">${items.map(order => {
+      // Hoàn toàn bộ thì nhãn là "Đã hoàn tiền"; trạng thái lạ (dữ liệu cũ) không hiện nhãn.
+      const fullRefund = order.refundVnd > 0 && order.refundVnd === order.amountVnd;
+      const status = fullRefund ? 'refunded' : orderStatuses.includes(order.status) ? order.status : '';
+      const created = order.createdAt ? ' · ' + text('studio.plans.createdAt', { date: { format: 'date', value: order.createdAt, options: draftTime } }) : '';
+      return `<article class="my-gift studio-row studio-row--order">
       ${art('credit-card')}<div class="my-gift-detail">
-        <h3 data-studio-item-title>${text('cardPlan.result.code')} ${e(order.code)}</h3>
-        <p>${text('common.price.value', { amount: { format: 'currency', value: order.amountVnd } })}${order.refundVnd > 0 && order.refundVnd === order.amountVnd
-          ? '' : ' · ' + text('admin.planOrders.status.' + order.status)}</p>
-        ${order.refundVnd > 0 ? `<p>${text(order.refundVnd === order.amountVnd ? 'cardPlan.case.fullRefund' : 'cardPlan.case.partialRefund',
-          { amount: { format: 'currency', value: order.refundVnd } })}</p>` : ''}
+        <div class="studio-row__title">
+          <h3 data-studio-item-title>${text('cardPlan.result.code')} ${e(order.code)}</h3>
+          ${status ? `<span class="studio-row__status" data-order-status="${status}">${text('studio.plans.status.' + status)}</span>` : ''}
+        </div>
+        <p>${text('common.price.value', { amount: { format: 'currency', value: order.amountVnd } })}${created}</p>
+        ${order.refundVnd > 0 && !fullRefund ? `<p>${text('cardPlan.case.partialRefund', { amount: { format: 'currency', value: order.refundVnd } })}</p>` : ''}
       </div><a class="btn btn--outline" href="/studio/card-plan/${encodeURIComponent(order.id)}" data-link>${text('studio.plans.view')}</a>
-    </article>`).join('')}</div>`;
+    </article>`;
+    }).join('')}</div>`;
   }
 
 

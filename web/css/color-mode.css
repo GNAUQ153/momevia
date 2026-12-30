@@ -272,7 +272,7 @@ html[data-color-mode="dark"] #main .landing-guide {
   background: #302438;
 }
 
-html[data-color-mode="dark"] #main :is(.landing-purpose, .landing-guide__step[aria-pressed="true"], .landing-guide__step:hover, .mkt-faq__item, .about-value, .about-story__card, .card-type-option, .design-set, .design-sets-filters__panel, .design-sets-results__empty, .legal-sidebar, .legal-document, .legal-help, .privacy-panel, .session-inventory-list li, .studio-next, .studio-row, .studio-space__sidebar, .studio-space__search, .studio-row__options, .success-card) {
+html[data-color-mode="dark"] #main :is(.landing-purpose, .landing-guide__step[aria-pressed="true"], .landing-guide__step:hover, .mkt-faq__item, .about-value, .about-story__card, .card-type-option, .design-set, .design-sets-filters__panel, .design-sets-results__empty, .legal-sidebar, .legal-document, .legal-help, .privacy-panel, .session-inventory-list li, .studio-space__search, .studio-row__options, .success-card) {
   background: var(--mode-panel);
   border-color: var(--mode-line);
   color: var(--mode-text);
@@ -293,7 +293,7 @@ html[data-color-mode="dark"] #main .design-filter:has(input:checked) {
   border-color: var(--mode-pink);
 }
 
-html[data-color-mode="dark"] #main :is(.landing-guide__journey, .about-cta, .legal-draft, .studio-space__section, .admin-dashboard__error) {
+html[data-color-mode="dark"] #main :is(.landing-guide__journey, .about-cta, .legal-draft, .admin-dashboard__error) {
   background: var(--mode-panel);
   border-color: var(--mode-line);
   color: var(--mode-text);
@@ -320,11 +320,11 @@ html[data-color-mode="dark"] #main :is(.landing-occasion, .legal-body h2, .about
   color: var(--mode-text);
 }
 
-html[data-color-mode="dark"] #main :is(.landing-occasion:hover, .section-heading h2 em, .about-story h2 em, .about-cta h2 em, .studio-next__link, .legal-body a:not(.btn)) {
+html[data-color-mode="dark"] #main :is(.landing-occasion:hover, .section-heading h2 em, .about-story h2 em, .about-cta h2 em, .studio-next__link, .studio-space__see-all, .legal-body a:not(.btn)) {
   color: var(--mode-link);
 }
 
-html[data-color-mode="dark"] #main :is(.section-heading p, .about-cta p, .studio-next__copy p, .studio-space__sidebar-title, .legal-sidebar a) {
+html[data-color-mode="dark"] #main :is(.section-heading p, .about-cta p, .studio-next, .studio-space__sidebar-title, .legal-sidebar a) {
   color: var(--mode-muted);
 }
 
@@ -376,7 +376,36 @@ html[data-color-mode="dark"] #main .studio-row__divider {
 
 html[data-color-mode="dark"] #main .studio-row.is-selected {
   background: var(--mode-raised);
-  border-color: var(--mode-link);
+  border-color: var(--mode-line);
+}
+
+/* Không gian của tôi: danh sách phẳng trên nền trang, dòng chỉ có đường kẻ dưới. */
+html[data-color-mode="dark"] #main .studio-row {
+  background: transparent;
+  border-color: var(--mode-line);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] #main .studio-row:not(.is-selected):hover,
+html[data-color-mode="dark"] #main .studio-space__see-all:hover {
+  background: var(--mode-raised);
+}
+
+html[data-color-mode="dark"] #main :is(.studio-space__section .dashboard-heading, .studio-skeleton__row) {
+  border-color: var(--mode-line);
+}
+
+html[data-color-mode="dark"] #main .studio-next h2 {
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] #main :is(.studio-skeleton__row > span, .studio-skeleton__row::before) {
+  background: var(--mode-raised);
+}
+
+html[data-color-mode="dark"] #main .studio-bulk {
+  background: var(--mode-panel);
+  border-color: var(--mode-line);
 }
 
 html[data-color-mode="dark"] body:not(.is-playing-gift, .is-designing) :is(.btn--outline, .pagination button:not([aria-current="page"])) {

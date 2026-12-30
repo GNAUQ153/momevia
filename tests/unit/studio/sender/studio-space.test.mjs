@@ -2,7 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pageStudioItems, sqlStudioPage, studioQuery, studioSearchSql } from '../../../../src/shared/studio-page.mjs';
 import { GiftService } from '../../../../src/modules/gifts/gifts.service.mjs';
-import { studioSpaceFilters } from '../../../../web/js/features/studio/studio-space.js';
+import { readFile } from 'node:fs/promises';
+import { STUDIO_OVERVIEW_ITEMS, studioSpaceFilters } from '../../../../web/js/features/studio/studio-space.js';
+import { createStudioViews } from '../../../../web/js/features/studio/studio-views.js';
 import { translateUi, vi } from '../../../../web/js/shared/locale.js';
 import en from '../../../../web/assets/locales/en.json' with { type: 'json' };
 
@@ -19,6 +21,37 @@ test('Trạng thái chờ và lỗi của từng mục Studio có bản dịch t
       }
     }
   }
+});
+
+test('Dòng bản nháp gọn: Xóa nằm trong menu ba chấm, thanh chọn nhiều ẩn tới khi chọn', () => {
+  const views = createStudioViews({ state: { user: { name: 'Tester' } } });
+  const html = views.studioDrafts({ items: [{ id: 'draft-1', title: 'Thiệp Tết', revision: 2, updatedAt: '2026-12-30T09:15:00.000Z' }] });
+  assert.match(html, /class="studio-bulk" data-draft-bulk hidden/);
+  assert.doesNotMatch(html, /studio-row__delete/);
+  const menu = html.slice(html.indexOf('class="studio-row__more"'));
+  assert.match(menu, /class="studio-row__danger" data-action="archive-design" data-id="draft-1"/);
+  assert.match(menu, /data-action="duplicate-design" data-id="draft-1"/);
+  // Tiếp tục có tên riêng cho trình đọc màn hình vì trên điện thoại nút chỉ còn mũi tên.
+  assert.match(html, /class="btn btn--outline studio-row__continue" href="\/design\/draft-1"[^>]*aria-label="[^"]+"/);
+});
+
+test('Đơn Gói thiệp có nhãn trạng thái dễ hiểu, ngày tạo đơn và nhãn Đã hoàn tiền khi hoàn toàn bộ', () => {
+  const views = createStudioViews({ state: { user: { name: 'Tester' } } });
+  const order = (status, extra = {}) => ({ id: status, code: '1234', status, amountVnd: 19000, refundVnd: 0, createdAt: '2026-12-29T09:15:00.000Z', ...extra });
+  const html = views.studioPlans({ items: [order('closed_unpaid'), order('paid', { id: 'refund', refundVnd: 19000 }), order('unknown')] });
+  assert.match(html, /data-order-status="closed_unpaid"/);
+  assert.match(html, /data-order-status="refunded"/);
+  assert.doesNotMatch(html, /data-order-status="(?:paid|unknown)"/);
+  assert.equal((html.match(/studio\.plans\.createdAt/g) || []).length, 3);
+  assert.doesNotMatch(html, /admin\.planOrders\.status/);
+  for (const dictionary of [vi, en]) {
+    for (const status of ['pending', 'paid', 'review', 'closed_unpaid', 'refunded']) assert.ok(dictionary['studio.plans.status.' + status], status);
+  }
+});
+
+test('Chế độ Tất cả: CSS ẩn đúng số mục sau phần xem trước', async () => {
+  const css = await readFile(new URL('../../../../web/css/studio-space.css', import.meta.url), 'utf8');
+  assert.match(css, new RegExp(`\\[data-studio-view="overview"\\] \\.my-gifts > \\.my-gift:nth-child\\(n \\+ ${STUDIO_OVERVIEW_ITEMS + 1}\\)`));
 });
 
 test('Studio matches a single roster display name per gift, without exposing opening keys', async () => {

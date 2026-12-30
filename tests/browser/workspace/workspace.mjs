@@ -175,10 +175,15 @@ async function checkDraftTrash(browser, base, cookie) {
     const trash = page.locator('#studio-trash-section');
     const openTrash = () => page.locator('[data-studio-filter="trash"]').click();
     const action = (section, name, id) => section.locator(`[data-action="${name}"][data-id="${id}"]`);
+    // Thanh chọn nhiều chỉ hiện sau khi chọn một dòng; ô "Chọn tất cả" nằm trong thanh đó.
+    const selectAll = async (section) => {
+      await section.locator('[data-draft-select]').first().check();
+      await section.locator('[data-draft-select-all]').check();
+    };
     await search.fill(title);
     await page.getByRole('status').filter({ hasText: title }).waitFor();
     await drafts.getByRole('heading', { name: title + 'A' }).waitFor();
-    await drafts.locator('[data-draft-select-all]').check();
+    await selectAll(drafts);
     page.once('dialog', (dialog) => dialog.accept());
     await drafts.locator('[data-action="delete-selected-drafts"]').click();
     await page.locator('[data-studio-empty]').waitFor();
@@ -187,7 +192,13 @@ async function checkDraftTrash(browser, base, cookie) {
     await action(trash, 'restore-design', ids[0]).click();
     await trash.getByRole('heading', { name: title + 'A' }).waitFor({ state: 'detached' });
     await page.locator('[data-studio-filter="drafts"]').click();
-    await action(drafts, 'archive-design', ids[0]).waitFor();
+    // Xóa từng bản nằm trong menu ba chấm của dòng.
+    await action(drafts, 'archive-design', ids[0]).waitFor({ state: 'attached' });
+    await drafts
+      .locator('.studio-row--draft')
+      .filter({ has: page.locator(`[data-action="archive-design"][data-id="${ids[0]}"]`) })
+      .locator('.studio-row__more summary')
+      .click();
     page.once('dialog', (dialog) => dialog.accept());
     await action(drafts, 'archive-design', ids[0]).click();
     await page.locator('[data-studio-empty]').waitFor();
@@ -200,7 +211,7 @@ async function checkDraftTrash(browser, base, cookie) {
     await purge.click();
     assert(await purge.isVisible());
     await assertResponsive(page);
-    await trash.locator('[data-draft-select-all]').check();
+    await selectAll(trash);
     page.once('dialog', (dialog) => dialog.accept());
     await trash.locator('[data-action="purge-selected-drafts"]').click();
     await page.locator('[data-studio-empty]').waitFor();
@@ -280,7 +291,14 @@ export async function runWorkspaceBrowser(base, cookie) {
         await summary.filter({ hasText: /\b25\b/ }).waitFor();
         for (const section of [draftSection, giftSection]) {
           assert.equal(await section.locator('.my-gift').count(), 10);
+          // Chế độ Tất cả chỉ xem trước 3 mục mỗi nhóm, không phân trang.
+          assert.equal(await section.locator('.my-gift:visible').count(), 3);
+          assert.equal(await section.locator('.studio-pagination').isVisible(), false);
         }
+        const draftHeading = page.locator('#sender-drafts .studio-space__heading');
+        assert.equal((await draftHeading.locator('[data-studio-section-count]').innerText()).trim(), '12');
+        assert.equal(await page.locator('[data-studio-show="plans"]').isVisible(), false);
+        assert.equal(await draftSection.locator('[data-draft-bulk]').isVisible(), false);
         await assertResponsive(page);
         await assertWorkspaceLayout(page, width >= 861);
         if (width >= 861) {
@@ -300,8 +318,10 @@ export async function runWorkspaceBrowser(base, cookie) {
           });
         }
 
-        await filter('drafts').click();
+        await draftHeading.locator('[data-studio-show="drafts"]').click();
         assert.equal(await filter('drafts').getAttribute('aria-pressed'), 'true');
+        assert.equal(await draftSection.locator('.my-gift:visible').count(), 10);
+        assert.equal(await draftHeading.locator('[data-studio-show]').isVisible(), false);
         assert.equal(await giftSection.isVisible(), false);
         assert.equal(await filter('drafts').locator('[data-studio-count]').innerText(), '12');
         await draftSection.locator('[data-studio-page="2"]').click();
@@ -312,20 +332,18 @@ export async function runWorkspaceBrowser(base, cookie) {
         const options = draftSection.locator('.studio-row__more').first();
         await options.locator('summary').press('Enter');
         assert.equal(await options.locator('[data-action="duplicate-design"]').isVisible(), true);
-        // Nút Xóa nằm ngay trên hàng bản nháp; thanh chọn nhiều bật nút xóa khi có bản nháp được chọn.
-        assert.equal(
-          await draftSection
-            .locator('.studio-row--draft')
-            .first()
-            .locator('[data-action="archive-design"]')
-            .isVisible(),
-          true,
-        );
-        const bulkDelete = draftSection.locator('[data-action="delete-selected-drafts"]');
-        assert.equal(await bulkDelete.isDisabled(), true);
-        await draftSection.locator('[data-draft-select-all]').check();
-        await assertTextContrast(draftSection.locator('.studio-row__delete'));
+        // Nút Xóa từng bản nằm trong menu ba chấm; thanh chọn nhiều chỉ hiện khi có bản nháp được chọn.
+        const removeOne = options.locator('[data-action="archive-design"]');
+        assert.equal(await removeOne.isVisible(), true);
+        await assertTextContrast(removeOne);
+        const bulk = draftSection.locator('[data-draft-bulk]');
+        const bulkDelete = bulk.locator('[data-action="delete-selected-drafts"]');
+        assert.equal(await bulk.isVisible(), false);
+        await draftSection.locator('[data-draft-select]').first().check();
+        await bulk.waitFor();
         assert.equal(await bulkDelete.isDisabled(), false);
+        await draftSection.locator('[data-draft-select-all]').check();
+        await assertTextContrast(bulkDelete);
         assert.equal(await draftSection.locator('[data-draft-select]:checked').count(), 2);
         await draftSection.locator('[data-draft-select]').first().uncheck();
         assert.equal(
@@ -387,7 +405,8 @@ export async function runWorkspaceBrowser(base, cookie) {
         await emptyResults.locator('[data-studio-reset]').click();
         assert.equal(await search.inputValue(), '');
         assert.equal(await filter('all').getAttribute('aria-pressed'), 'true');
-        await giftSection.locator('[data-studio-page="2"]').waitFor();
+        await giftSection.locator('[data-studio-page="2"]').waitFor({ state: 'attached' });
+        assert.equal(await giftSection.locator('.studio-pagination').isVisible(), false);
         assert.equal(await archive.count(), 0);
         await assertResponsive(page);
       } finally {

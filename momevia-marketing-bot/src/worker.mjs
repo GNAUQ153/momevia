@@ -3,7 +3,7 @@ import {receive} from './telegram.mjs';
 export {diagnose} from './diagnostics.mjs';
 export {registration,config} from './config.mjs';
 import {consume} from './inbox.mjs';
-import {getSettings,settingsCommand} from './settings.mjs';
+import {canEditProfile,getSettings,settingsCommand} from './settings.mjs';
 import {reply,button,all} from './store.mjs';
 import {clearPrompt} from './idea-context.mjs';
 import {libraryCommand} from './library.mjs';
@@ -17,9 +17,13 @@ import {aiStatus} from './ai.mjs';
 import {campaign,competitors,effective,tasks} from './team.mjs';
 import {maintenance,counters} from './maintenance.mjs';
 import {marketingAdminPath,receiveMarketingAdmin} from './administration-http.mjs';
+import {stats,appendTrendSummary} from './stats.mjs';
+import {compose} from './compose.mjs';
+import {decideTicket} from './administration-handoff.mjs';
 
 async function setup(c,arg){
   const admin=c.role==='admin';
+  const editProfile=canEditProfile(c);
   const back=button('Thiết lập','/setup');
   const browse=button('Xem kho nguồn','/browse');
   const social=button('Nguồn xã hội','/setup social');
@@ -64,17 +68,17 @@ async function setup(c,arg){
     const counts=Object.fromEntries(roles.map(row=>[row.role,row.n]));
     return reply([
       'Quyền trong nhóm · '+(counts.admin??0)+' quản trị, '+(counts.editor??0)+' biên tập, '+(counts.member??0)+' thành viên.',
-      'Thành viên sửa bản của mình. Biên tập viên có thể sửa và duyệt trong nhóm. Quản trị quản lý cấu hình và lịch.',
+      'Thành viên và biên tập viên thiết lập hồ sơ và kênh dùng chung cho nhóm. Thành viên sửa bản của mình. Biên tập viên có thể sửa và duyệt trong nhóm. Quản trị quản lý quyền, nguồn và lịch.',
       'Quản trị cấp quyền bằng /settings role ID member, editor hoặc admin. Dùng remove để thu hồi tại đây.',
-      'Danh sách khởi tạo nhóm thuộc hạ tầng. Khi thu hồi quản trị, kiểm cả danh sách đó và từng nhóm.'
+      'Sau khi thu hồi, /start không cấp lại quyền trong nhóm này. Để cấp lại, dùng /settings role ID kèm vai trò mới.'
     ].join('\n'),[[back]]);
   }
   const actions=[
     [button('Tạo nháp theo hồ sơ','/today draft'),button('Thêm ghi chú','/analyze')],
     [button('Kênh soạn','/settings channel'),button('Hồ sơ nhóm','/settings')],
-    [source,social],
+    [source,social],[button('Thống kê xu hướng','/stats')],
     [button('Lịch','/calendar'),button('Trạng thái','/status')],
-    ...(admin?[[button('Quyền trong nhóm','/setup roles'),button('Nháp thiết lập','/settings diff')]]:[])
+    ...(editProfile?[[button('Nháp của tôi','/settings diff'),...(admin?[button('Quyền trong nhóm','/setup roles')]:[])]]:[])
   ];
   const k=capabilities(c.env,c.g.split(':')[1]);
   return reply([
@@ -84,19 +88,23 @@ async function setup(c,arg){
     'Nguồn · '+(mock?'mô phỏng.':network?'đã mở mạng, kiểm từng nguồn trước khi dùng.':'mạng đang tắt, vẫn dùng ghi chú và lịch dịp.'),
     'AI · '+(c.s.ai==='off'?'đang tắt, dùng mẫu nội bộ.':c.s.ai==='mock'?'mô phỏng.':'chỉ hỗ trợ chọn cách viết cho RSS mới. Xem /status để kiểm quyền.'),
     'Chỉ cần chọn đích nếu muốn thử gửi hoặc bật lịch.',
-    admin?'Bạn quản lý hồ sơ, nguồn và lịch của nhóm.':'Liên hệ quản trị khi cần thay đổi thiết lập nhóm.'
+    admin?'Bạn quản lý hồ sơ, nguồn và lịch của nhóm.':editProfile?
+      'Hồ sơ và kênh bạn áp dụng sẽ dùng chung cho cả nhóm. Nháp thiết lập chỉ dành cho người tạo.':
+      'Liên hệ quản trị khi cần thay đổi thiết lập nhóm.'
   ].join('\n'),actions);
 }
 
 export async function command(c){
   const prev=await resumePrompt(c);
   const result=await route(c);
+  if(result&&c.trendGuard)result.trendGuard=c.trendGuard;
   if(prev)await clearPrompt(c,prev.action);
   return result;
 }
 async function route(c){
   const [name,...args]=c.text.split(/\s+/);
   const arg=args.join(' ');
+  if(name==='/confirm'||name==='/reject')return decideTicket(c,name,arg);
   if(name==='/recover')return failedUpdates(c,arg);
   if(name==='/retention')return maintenance(c,arg);
   if(name==='/tasks')return tasks(c,arg);
@@ -129,6 +137,8 @@ async function route(c){
   if(name==='/campaign')return campaign(c,arg);
   if(name==='/competitors')return competitors(c,arg);
   c.s=await effective(c);
+  if(name==='/stats')return stats(c,arg,compose);
+  if(name==='/compose')return compose(c,arg);
   if(name==='/setup')return setup(c,arg);
   if(name==='/browse')return browse(c,arg);
   if(name==='/ideas')return ideas(c,arg);
@@ -159,7 +169,8 @@ export async function pump(env,scheduled=false){
   }});
   const build=async(c,kind)=>{
     c.s=await effective(c);
-    return bulletin(c,kind,'',true);
+    const result=await bulletin(c,kind,'',true);
+    return appendTrendSummary(c,kind,result);
   };
   const recovery={},turn={};
   // Không cắt ngang việc đã nhận. Kiểm ngân sách trước mỗi lệnh tiếp theo.

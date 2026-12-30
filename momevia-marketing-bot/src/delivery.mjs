@@ -2,7 +2,9 @@ import {config} from './config.mjs';
 import {first,stmt,run} from './store.mjs';
 import {getSettings} from './settings.mjs';
 import {nextRuns,calendarCommand,calendarText,sync,nextDue,policy,quietAt,getTarget,canOwnSchedule,scheduleBlock,scheduleTime} from './schedule.mjs';
-import {outboxCommand,clock,insertParts,exposedParts,progress} from './outbox.mjs';
+import {outboxCommand,clock,queueParts,exposedParts,progress} from './outbox.mjs';
+import {validTrendGuard} from './trend-guard.mjs';
+import {groupEnvironment} from './group-connections.mjs';
 
 export {sync};
 export {enqueue,drain} from './outbox.mjs';
@@ -30,11 +32,12 @@ export async function deliveryStatus(c){
 async function processSchedule(env,r,build){
   const db=env.BOT_DB,g=r.g,now=clock(env);
   const target=await getTarget(db,g),s=await getSettings(db,g);
+  env=await groupEnvironment(env,g,s.connectionRecord);
   const c={db,env,g,user:r.owner,role:'admin',now,s,bot:r.bot,topic:target.topic??0,
     scheduleClaim:r.claim,key:'calendar-'+r.rev+'-'+r.due};
   if(!await canOwnSchedule(db,g,target,env,r.owner)){
-    await run(db,`UPDATE schedules SET active=0,scan=0,next_at=NULL,next_scan=NULL,due=NULL,issue='role',lease=0,claim=NULL
-      WHERE g=? AND claim=? AND lease>?`,g,r.claim,clock(env));
+    await run(db,`UPDATE schedules SET active=0,scan=0,next_at=NULL,next_scan=NULL,due=NULL,issue='role',lease=0,claim=NULL,changed=?
+      WHERE g=? AND claim=? AND lease>?`,now,g,r.claim,clock(env));
     return;
   }
   if(r.target!==target.target_version||r.timezone!==s.timezone||r.scan_minutes!==s.scanMinutes||r.policy!==policy(s)){
@@ -64,7 +67,7 @@ async function processSchedule(env,r,build){
       if(!await first(db,`SELECT 1 FROM schedules WHERE g=? AND claim=? AND lease>? AND active=1`,g,r.claim,clock(env)))return;
       const ctx={...c,key:'calendar-'+slot.kind+'-'+slot.at};
       const result=await build(ctx,slot.kind);
-      if(result?.text)ready.push({ctx,result,slot});
+      if(result?.text&&await validTrendGuard(ctx,result.trendGuard))ready.push({ctx,result,slot});
       else skip(slot.at,slot.kind,'empty');
     }
     // Mỗi lần chốt đúng một mốc và các loại trùng giờ. Mốc bù khác còn hạn tiếp tục ở lô kế.
@@ -72,7 +75,7 @@ async function processSchedule(env,r,build){
   }
   // Dựng xong cả kỳ mới chốt thời hạn nhận việc cho mọi phần trong cùng giao dịch.
   if(clock(env)>=r.lease)return;
-  const statements=ready.map(({ctx,result,slot})=>insertParts(ctx,result,{
+  const statements=ready.flatMap(({ctx,result,slot})=>queueParts(ctx,result,{
     schedule:'calendar',kind:slot.kind,period:slot.at,role:'admin',rev:r.rev,
     target:r.target,review:s.approval==='review',guard:r.claim}));
   for(const {ctx,result,slot} of ready){

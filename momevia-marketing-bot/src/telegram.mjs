@@ -2,6 +2,10 @@ import {config,health,privateRole,matchesDatabase} from './config.mjs';
 import {clearPrompt} from './idea-context.mjs';
 import {first,run,stmt,once,roleOf,reply,denied,button} from './store.mjs';
 import {getTarget,scheduleImpact} from './schedule.mjs';
+import {groupEnvironment} from './group-connections.mjs';
+
+// Dấu thu hồi theo nhóm dùng chung giao dịch với members. Chỉ cấp quyền lại mới xóa dấu.
+const revokedKey=id=>'role.revoked:'+id;
 
 export async function receive(request,env,ctx,process) {
   const k=config(env),url=new URL(request.url);
@@ -43,10 +47,12 @@ export async function receive(request,env,ctx,process) {
   if(priv&&!privateRole(k,user))return end(204);
   const connect=text==='/start'&&(priv||k.admins.includes(user))&&!q;
   try {
+    if(connect&&!priv&&await first(db,'SELECT 1 FROM operations WHERE g=? AND key=?',g,revokedKey(user)))return end(204);
     if(!connect&&!await roleOf(db,g,user))return end(204);
     const parent=m.reply_to_message;
     const replyId=!q&&String(parent?.from?.id)===k.bot&&Number.isSafeInteger(parent.message_id)?parent.message_id:null;
-    const payload=JSON.stringify({text,topic,callback:!!q,priv,receivedMode:k.mode,...(replyId?{replyId}:{})});
+    const receivedMode=k.mode==='mock'?k.mode:config(await groupEnvironment(env,g)).mode;
+    const payload=JSON.stringify({text,topic,callback:!!q,priv,receivedMode,...(replyId?{replyId}:{})});
     const accepted=await run(db,`INSERT INTO updates(bot,id,g,user,payload,created,due) VALUES(?,?,?,?,?,?,?)
       ON CONFLICT(bot,id) DO NOTHING`,k.bot,id,g,user,payload,now,now);
     // Telegram có thể chuyển lại cùng bản cập nhật. Cron vẫn khôi phục hàng đã nhận.
@@ -73,10 +79,17 @@ export async function admin(c,arg) {
   }
   if(!/^[1-9]\d{0,15}$/.test(id)||!['admin','editor','member','remove'].includes(r)||id===user)
     return reply('Dùng /settings role <ID người trong nhóm> member|editor|admin|remove. Không tự đổi quyền.');
-  const query=r==='remove'?stmt(db,'DELETE FROM members WHERE g=? AND user=?',g,id):
-    stmt(db,'INSERT INTO members VALUES(?,?,?) ON CONFLICT(g,user) DO UPDATE SET role=excluded.role',g,id,r);
-  await once(c,[query],'role');
-  return reply('Đã cập nhật quyền trong cuộc trò chuyện này.');
+  const remove=r==='remove';
+  const writes=remove?[
+    stmt(db,'DELETE FROM members WHERE g=? AND user=?',g,id),
+    stmt(db,'INSERT OR IGNORE INTO operations(g,key,at) VALUES(?,?,?)',g,revokedKey(id),now)
+  ]:[
+    stmt(db,'INSERT INTO members VALUES(?,?,?) ON CONFLICT(g,user) DO UPDATE SET role=excluded.role',g,id,r),
+    stmt(db,'DELETE FROM operations WHERE g=? AND key=?',g,revokedKey(id))
+  ];
+  await once(c,writes,'role');
+  return reply(remove?'Đã thu hồi quyền trong cuộc trò chuyện này. /start sẽ không tự cấp lại quyền.':
+    'Đã cập nhật quyền trong cuộc trò chuyện này.');
 }
 export async function dispatch(c,extension) {
   const {db,g,user,now,env,bot}=c;
@@ -85,7 +98,9 @@ export async function dispatch(c,extension) {
   if(c.text==='/start'&&(personal||k.admins.includes(user))&&!c.callback){
     await once(c,[stmt(db,'INSERT OR IGNORE INTO groups(g,bot,chat,connected_at) VALUES(?,?,?,?)',g,bot,g.split(':')[1],now),
       personal?stmt(db,'INSERT OR REPLACE INTO members VALUES(?,?,?)',g,user,personal):
-        stmt(db,"INSERT OR IGNORE INTO members VALUES(?,?,'admin')",g,user)],'start');
+        // Kiểm lại khi ghi vì quyền có thể đổi sau khi webhook nhận lệnh.
+        stmt(db,`INSERT OR IGNORE INTO members(g,user,role) SELECT ?,?,'admin'
+          WHERE NOT EXISTS(SELECT 1 FROM operations WHERE g=? AND key=?)`,g,user,g,revokedKey(user))],'start');
   }
   c.role=await roleOf(db,g,user);
   if(!c.role||c.priv&&c.role!==personal)return null;
@@ -103,10 +118,12 @@ export async function dispatch(c,extension) {
     [button('Tạo nháp theo hồ sơ','/today draft'),button('Thêm ghi chú','/analyze')],
     [button('Kho ý tưởng','/ideas'),button('Xem kho nguồn','/browse')],
     [button('Tạo gợi ý hôm nay','/today'),button('Thiết lập','/setup')],
-    [button('Trạng thái','/status'),button('Lịch','/calendar')]
+    [button('Trạng thái','/status'),button('Lịch','/calendar')],
+    [button('Thống kê xu hướng','/stats')]
   ]);
   if(c.text==='/help')return reply('Momevia · bàn làm việc nội bộ\n/setup · thiết lập · /browse · xem kho nguồn\n/settings · cấu hình và quyền /settings role\n/status · tình trạng · /calendar · lịch · /pause · /resume\n/today · /trends · /trend threads · /search · /weekly\n/analyze mô tả · /content · /ideas · /campaign · /competitors\n/ideas find từ khóa · tìm trong kho ý tưởng\n/ideas unread · chưa đọc · /ideas pinned · đã ghim · /ideas later · để sau · /ideas recent · vừa mở\n/cancel để dừng. Trả lời tin của bot để nhập tự nhiên. Không gửi khóa qua chat.',
-    [[button('Thiết lập','/setup'),button('Xem kho nguồn','/browse')],[button('Kho ý tưởng','/ideas'),button('Lịch','/calendar')]]);
+    [[button('Thiết lập','/setup'),button('Xem kho nguồn','/browse')],[button('Kho ý tưởng','/ideas'),button('Lịch','/calendar')],
+      [button('/stats · Thống kê xu hướng','/stats')]]);
   if(/^\/settings (role|target)\b/.test(c.text))return admin(c,c.text.slice(10));
   c.statusText=health(env,g.split(':')[1]);
   return extension(c);

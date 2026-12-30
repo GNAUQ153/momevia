@@ -2,16 +2,21 @@ import {all,first,stmt,once,reply,button,denied} from './store.mjs';
 import {config} from './config.mjs';
 import {nextRuns,scheduleTime} from './schedule.mjs';
 import {getSettings} from './settings.mjs';
+import {validTrendGuard,expiredMessage,missingSocialGuard} from './trend-guard.mjs';
 
-const failedFields=`id,created,payload,reply IS NOT NULL AS cached,
+const failedFields=`id,user,created,payload,reply IS NOT NULL AS cached,
+  CASE WHEN json_valid(reply) THEN json_extract(reply,'$.trendGuard') END AS trendGuard,
   CASE WHEN json_valid(reply) THEN json_extract(reply,'$.deliveryRole') END AS originalRole,
   (SELECT m.role FROM members m WHERE m.g=updates.g AND m.user=updates.user) AS currentRole`;
-function retryBlock(row,mode){
+async function retryBlock(c,row,mode){
   let previous;
   try{previous=JSON.parse(row.payload)?.receivedMode}catch{return 'Không đọc được lệnh. Giữ nguyên và kiểm tra bản sao.'}
   if(previous?previous!==mode:mode==='authorized')return 'Chế độ nhận không khớp. Giữ lệnh lỗi. Khôi phục đúng chế độ gốc để kiểm tra, hoặc tạo lệnh mới.';
   if(row.cached&&(!row.originalRole||row.originalRole!==row.currentRole))
     return 'Không xác nhận được quyền gốc của phản hồi. Giữ lệnh cũ, hãy tạo yêu cầu mới với quyền hiện tại.';
+  if(row.cached&&missingSocialGuard(JSON.parse(row.payload)?.text,JSON.parse(row.trendGuard)))return expiredMessage;
+  if(row.trendGuard&&!await validTrendGuard({...c,user:row.user,role:row.originalRole,
+    topic:JSON.parse(row.payload).topic},JSON.parse(row.trendGuard)))return expiredMessage;
   return '';
 }
 
@@ -24,7 +29,7 @@ export async function failedUpdates(c,arg){
     if(!rows.length)return reply('Không có lệnh cần xử lý. Xem tin chờ ở /delivery.');
     const s=await getSettings(db,g),ready=[],blocked=[];
     for(const row of rows){
-      const time=scheduleTime(s,row.created),reason=retryBlock(row,mode);
+      const time=scheduleTime(s,row.created),reason=await retryBlock(c,row,mode);
       if(reason)blocked.push('Lệnh #'+row.id+' · '+time+' · '+reason);
       else ready.push([button('Thử lại · '+time,'/recover '+row.id)]);
     }
@@ -34,7 +39,7 @@ export async function failedUpdates(c,arg){
   if(!/^\d+$/.test(arg))return reply('Dùng /recover để chọn một lệnh lỗi.');
   const row=await first(db,`SELECT ${failedFields} FROM updates WHERE g=? AND id=? AND state='failed'`,g,+arg);
   if(!row)return reply('Lệnh không còn ở hàng lỗi. Xem /recover.');
-  const reason=retryBlock(row,mode);
+  const reason=await retryBlock(c,row,mode);
   if(reason)return reply(reason);
   const saved=await once(c,[stmt(db,`UPDATE updates SET state='pending',claim=NULL,due=?,attempts=0
     WHERE g=? AND id=? AND state='failed' AND (reply IS NULL OR

@@ -1,6 +1,8 @@
 import {config,privateRole} from './config.mjs';
 import {first,run,roleOf} from './store.mjs';
 import {dispatch} from './telegram.mjs';
+import {groupEnvironment} from './group-connections.mjs';
+import {validTrendGuard,missingSocialGuard} from './trend-guard.mjs';
 
 const leaseMs=120000;
 const attemptLimit=4;
@@ -66,8 +68,8 @@ export async function consume(env,extension,queue,limit=3,turn={},canStart=()=>t
     if(job.state!=='working'||job.due<=clock(env))continue;
     const {id,g,user}=job;
     try {
-      const c={...JSON.parse(job.payload),env,db,bot,g,user,now,key:'u'+id,claim,updateId:id};
-      const mode=config(env).mode;
+      const c={...JSON.parse(job.payload),env:await groupEnvironment(env,g),db,bot,g,user,now,key:'u'+id,claim,updateId:id};
+      const mode=config(c.env).mode;
       if(c.receivedMode?c.receivedMode!==mode:mode==='authorized'){
         await run(db,"UPDATE updates SET state='failed',claim=NULL WHERE bot=? AND id=? AND claim=? AND due>?",bot,id,claim,now);
         continue;
@@ -76,11 +78,12 @@ export async function consume(env,extension,queue,limit=3,turn={},canStart=()=>t
       let result;
       if(job.reply){
         const {deliveryRole,...stored}=JSON.parse(job.reply);
+        if(missingSocialGuard(c.text,stored.trendGuard)){await hold(c);continue}
         c.role=deliveryRole;
         result=stored;
       }else result=await dispatch(c,extension);
       if(result){
-        if(!c.role||c.priv&&privateRole(config(env),user)!==c.role){
+        if(!c.role||c.priv&&privateRole(config(env),user)!==c.role||!await validTrendGuard(c,result.trendGuard)){
           await hold(c);continue;
         }
         if(!job.reply){

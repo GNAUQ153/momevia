@@ -4,14 +4,18 @@ import { effective } from './team.mjs';
 import { nextRuns } from './schedule.mjs';
 import { sources } from './administration-sources.mjs';
 import { config } from './config.mjs';
-import { aiCapability } from './ai.mjs';
+import { aiCapability, aiReadiness } from './ai.mjs';
+import { profileFields } from './settings-fields.mjs';
+import { telegramReceipt } from './diagnostics.mjs';
+import { calendarFields, calendarValues, acceptable, versionOf, planCalendar } from './administration-calendar.mjs';
+import { currentTicket } from './administration-handoff.mjs';
+import { realTarget } from './group-connections.mjs';
 
 export const keys = {
-  profile: ['industry', 'brand', 'audience', 'goal', 'tone', 'channels', 'language', 'resources',
-    'templates', 'seconds', 'people', 'face', 'budgetVnd', 'deadline', 'weights', 'competitors'],
+  profile: profileFields,
   sources: ['exclude', 'campaign', 'sources', 'region', 'keywords', 'hashtags', 'holidays',
     'lookbackHours', 'allowStale', 'dedupHours', 'limit', 'empty'],
-  schedule: ['scanMinutes', 'timezone', 'quiet', 'approval', 'catchupMinutes', 'mergeWeekly'],
+  schedule: ['scanMinutes', 'timezone', 'quiet', 'approval', 'catchupMinutes', 'mergeWeekly', ...calendarFields],
   ai: ['alertPercent', 'alertsPerDay', 'ai', 'aiModel', 'aiBudgetMicros', 'aiCalls', 'freeOnly']
 };
 export const sections = ['overview', ...Object.keys(keys), 'delivery', 'audit'];
@@ -62,6 +66,10 @@ export async function snapshot(c, section) {
   c.editable = grant.permissions.includes(section) && Boolean(await first(db,
     "SELECT 1 FROM members WHERE g=? AND user=? AND role='admin'", g, grant.member));
   c.schedule = await first(db, 'SELECT * FROM schedules WHERE g=?', g);
+  if(section==='schedule'){
+    c.calendarVersion=c.schedule?parseInt((await digest([c.schedule.action,c.schedule.rev,c.target])).slice(0,12),16):0;
+    Object.assign(c.group,calendarValues(c));
+  }
   c.pending = await first(db, progressQuery, g, c.target.topic);
   c.user = 'web:' + c.actorRef;
   c.drafts = {};
@@ -70,7 +78,7 @@ export async function snapshot(c, section) {
       WHERE g=? AND user=? AND field IN (SELECT value FROM json_each(?))`, g, c.user, json(keys[section]));
     c.drafts = Object.fromEntries(rows.map(row => [row.field, row]));
   }
-  const versions = ['campaign', 'region', 'timezone', ...keys.schedule, ...keys.ai.slice(2)];
+  const versions = ['campaign', 'region', 'timezone', 'connectionModes', 'trendSummary', ...keys.schedule, ...keys.ai.slice(2)];
   c.context = await digest([grant, c.target, c.schedule, c.pending, section, c.campaignVersion,
     c.env.DELIVERY, versions.map(key => c.versions[key] ?? 0)]);
   if (section === 'sources') c.context = await sourceContext(c);
@@ -80,16 +88,17 @@ function fields(c, section) {
   if (!c.grant.permissions.includes('content')) return [];
   return keys[section].map(key => {
     const row = c.drafts[key];
-    const rev = c.versions[key] ?? 0;
+    const rev = versionOf(c,key);
     const source = c.campaignFields.includes(key) ? 'campaign' : rev ? 'group' : 'default';
     const result = {
-      key, value: c.group[key], effective: c.s[key], rev, source, editable: c.editable && key !== 'aiModel',
+      key, value: c.group[key], effective: calendarFields.includes(key)?c.group[key]:c.s[key], rev, source,
+      editable: c.editable && key !== 'aiModel',
       confirmation: confirmation(c, key), draftRev: Number(row?.token ?? 0)
     };
     if (row) {
       result.draft = JSON.parse(row.value);
       result.draftBase = row.base;
-      result.draftValid = validField(key, result.draft);
+      result.draftValid = acceptable(c,key,result.draft);
     }
     return result;
   });
@@ -99,7 +108,12 @@ export async function read(c, section) {
   const { db, g, now: at } = c;
   if (section === 'overview') {
     const { periods, parts } = await first(db, progressQuery, g, c.target.topic);
-    return { at, linked: c.target.topic !== null, mode: config(c.env).mode, periods, parts };
+    const {username,mode:configured}=config(c.env);
+    const mode=configured==='authorized'&&!realTarget(c.env,g)?'preview':configured;
+    const telegram={username:/^\w{1,64}$/.test(username)?username:undefined,
+      destination:c.target.topic===null?'unconfirmed':c.target.topic===0?'general':'topic',
+      ...await telegramReceipt(db,g,c.grant.member,c.target.topic,0,mode)};
+    return { at, linked: c.target.topic !== null, mode, periods, parts, telegram };
   }
   if (section === 'delivery') {
     const deliveries = await all(db, `SELECT state,mode,count(*) parts,
@@ -109,7 +123,11 @@ export async function read(c, section) {
   }
   await snapshot(c, section);
   const result = { at, context: c.context, fields: fields(c, section) };
-  if (section === 'schedule') result.impact = impact(c);
+  if (section === 'schedule') result.impact = {...impact(c),...planCalendar(c,c.s,[]).impact};
+  if(section!=='ai'&&c.editable&&c.grant.permissions.includes('content')){
+    const ticket=await currentTicket(c,section);
+    if(ticket)result.ticket=ticket;
+  }
   if (section === 'ai') {
     const period = new Date(at).toISOString().slice(0, 7);
     const mode = c.s.ai === 'workers' ? 'workers' : 'off';
@@ -118,13 +136,10 @@ export async function read(c, section) {
     const detail = mode === 'off' ? 'AI đang tắt cho nhóm.' : aiCapability(c.env, c.s, at);
     const allowed = mode === 'workers' && detail.startsWith('Workers AI · ');
     // Chỉ báo cấu hình và số liệu đã lưu. Màn hình quản trị không gọi nhà cung cấp.
-    const accountAllowed = allowed && Boolean(await first(db, `SELECT count(*) AS calls FROM ai_usage
-      WHERE provider='workers' AND period=? AND state<>'cancelled'
-      HAVING count(*) < ? AND coalesce(sum(amount),0) < ?
-        AND max(CASE WHEN state IN ('busy','quota') AND expires>? THEN 1 ELSE 0 END) IS NOT 1`,
-    period, Number(c.env.AI_ACCOUNT_CALLS), Number(c.env.AI_ACCOUNT_MICROS), at));
+    const readiness = mode==='workers'?await aiReadiness(c):{};
+    const accountAllowed = Boolean(allowed && readiness.accountAllowed);
     result.ai = { mode, allowed, period, network: allowed, models: allowed ? [c.s.aiModel] : [], accountAllowed,
-      cacheOnly: allowed && (!accountAllowed || usage.calls >= c.s.aiCalls || usage.spentMicros >= c.s.aiBudgetMicros),
+      cacheOnly: allowed && Boolean(readiness.issue), issue:readiness.issue,
       detail, ...usage };
   }
   if (section === 'sources') {

@@ -1,3 +1,10 @@
+## Unreleased - Header và thanh thông báo mang màu Tết theo hero trang chủ (2026-12-30)
+
+- Trên trang chủ và các trang khách (Khám phá, Về chúng tôi, đăng nhập, tài khoản, Studio của tôi…), thanh thông báo chuyển sang nền đỏ Tết chữ vàng kem; header dùng nền giấy kem ấm nối liền với hero, chữ menu nâu đỏ, gạch chân mục đang mở đỏ chuyển vàng, nút "Tạo mẫu" màu đào, nút Đăng nhập màu mận như viền nút "Khám phá mẫu". Chế độ tối có bộ màu riêng theo nền rượu vang của hero.
+- Đổi tạm theo lịch: `season-theme.js` bật cờ `data-tet-home` từ 01/12/2026 đến hết 22/02/2027 (giờ Việt Nam, trùng ngày kết thúc mùa Tết). Hết khung, header và thanh thông báo tự quay về màu tím hiện tại, không cần sửa code hay deploy lại. Không áp cho trình soạn thiệp, khu Admin (header riêng) và trang người nhận xem thiệp (thiệp có thể không phải thiệp Tết).
+- Máy phát triển xem trước bằng `?seasonPreview=tet` (bật) hoặc mùa khác, ví dụ `?seasonPreview=everyday` (màu sau Tết).
+- Triển khai: chỉ đổi frontend, chỉ cần upload Hostinger.
+
 ## Unreleased - CSP trên Hostinger chuyển sang chặn thật, tạm cho phép thuộc tính style (2026-12-30)
 
 - Trang trên momevia.io.vn giờ chặn thật script, style, font, ảnh, khung nhúng và kết nối không nằm trong danh sách cho phép (`Content-Security-Policy`). Riêng thuộc tính `style` tạm được phép: Safari iOS vẫn báo vi phạm `style-src-attr` mà chưa tái hiện được ở máy, chặn có thể làm lệch định dạng trên iPhone. Thuộc tính style không chạy được script.

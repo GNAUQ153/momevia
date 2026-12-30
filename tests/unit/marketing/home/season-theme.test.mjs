@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { activeSeason, seasonCampaign } from '../../../../web/js/features/marketing/season-theme.js';
+import { activeSeason, seasonCampaign, tetHomeActive } from '../../../../web/js/features/marketing/season-theme.js';
 
 test('chiến dịch chuyển mùa theo ngày Việt Nam và không thay đổi quyền của thiệp', () => {
   for (const [date, expected] of [
@@ -45,4 +45,18 @@ test('xem trước mùa chỉ có hiệu lực trên máy phát triển', () => 
   assert.equal(activeSeason(date, view('localhost')), 'tet');
   assert.equal(activeSeason(date, view('momevia.io.vn')), 'christmas');
   assert.equal(activeSeason(date, { location: { hostname: 'localhost', search: '?seasonPreview=nope' } }), 'christmas');
+});
+
+test('màu Tết của header và thanh thông báo chỉ bật trong khung Tết rồi tự tắt', () => {
+  for (const [date, expected] of [
+    ['2026-11-30T16:59:59Z', false],
+    ['2026-11-30T17:00:00Z', true],
+    ['2026-12-30T02:00:00Z', true],
+    ['2027-02-22T16:59:59Z', true],
+    ['2027-02-22T17:00:00Z', false],
+  ]) assert.equal(tetHomeActive(new Date(date), {}), expected, date);
+  const view = (hostname, season) => ({ location: { hostname, search: '?seasonPreview=' + season } });
+  assert.equal(tetHomeActive(new Date('2027-03-10T02:00:00Z'), view('localhost', 'tet')), true);
+  assert.equal(tetHomeActive(new Date('2026-12-30T02:00:00Z'), view('localhost', 'everyday')), false);
+  assert.equal(tetHomeActive(new Date('2026-12-30T02:00:00Z'), view('momevia.io.vn', 'everyday')), true);
 });

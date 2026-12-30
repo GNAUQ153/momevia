@@ -24,6 +24,12 @@ const campaigns = [
   ...lunarDays.midAutumn.map(day => ({ id: 'midAutumn', from: shiftDay(day, -12), to: shiftDay(day, 1) })),
 ];
 
+// Header và thanh thông báo các trang khách đổi tạm sang màu hero Tết trong các khung này,
+// hết khung tự quay về màu thường. Mùa Tết sau thêm một dòng mới.
+const tetHomeWindows = [
+  { from: '2026-12-01', to: '2027-02-22' },
+];
+
 export const seasons = Object.freeze(['everyday', 'christmas', 'newYear', 'tet', 'valentine', 'womensDay', 'midAutumn', 'teachersDay']);
 
 // Lịch dịp trong năm trên trang chủ.
@@ -66,6 +72,17 @@ export function activeSeason(date = new Date(), view = globalThis) {
 }
 
 
+/** Có đang dùng màu Tết cho header và thanh thông báo không. Máy phát triển xem trước bằng ?seasonPreview=tet hoặc mùa khác. */
+export function tetHomeActive(date = new Date(), view = globalThis) {
+  const location = view?.location;
+  if (location && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+    const preview = new URLSearchParams(location.search).get('seasonPreview');
+    if (seasons.includes(preview)) return preview === 'tet';
+  }
+  const day = vietnamDay(date);
+  return tetHomeWindows.some(({ from, to }) => day >= from && day <= to);
+}
+
 export function seasonCatalogUrl(season, date = new Date()) {
   // Hai đợt dùng chung giao diện mùa nhưng có bộ thiệp theo ngày riêng.
   const id = season === 'womensDay' && vietnamDay(date).slice(5, 7) === '10' ? 'vietnameseWomensDay' : season;
@@ -98,6 +115,7 @@ export function mountSeasonTheme(doc) {
     if (day !== next) {
       day = next;
       root.dataset.festival = activeSeason(now, view);
+      root.toggleAttribute('data-tet-home', tetHomeActive(now, view));
       view.dispatchEvent(new view.Event(seasonDateEvent));
     }
   }

@@ -2116,6 +2116,100 @@ html[data-color-mode="dark"] #main .tet-hero {
   --tet-home-outline-hover: #4c2d31;
 }
 
+/* Mùa Tết: header và thanh thông báo các trang khách lấy màu theo hero trang chủ. Cờ data-tet-home do season-theme.js
+   bật theo khung ngày, hết Tết tự tắt nên header quay về màu thường mà không cần sửa code. Không áp cho Studio,
+   Admin (header riêng) và trang người nhận xem thiệp (thiệp có thể không phải thiệp Tết). */
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) {
+  --tet-bar-surface: linear-gradient(90deg, #8e0616, #b30d23 50%, #8e0616);
+  --tet-bar-ink: #fff1d1;
+  --tet-bar-line: #d9a441;
+  --tet-header-surface: linear-gradient(105deg, #fffaf0, #fff5e3 58%, #ffeedd);
+  --tet-header-line: #efd4b2;
+  --tet-header-text: #5a2438;
+  --tet-header-accent: #b00a20;
+  --tet-header-underline: linear-gradient(90deg, #bd0826, #e2a33b);
+  --tet-header-chip: #ffe8cc;
+  --tet-header-chip-line: #f1c793;
+  --tet-header-chip-text: #7d1222;
+  --tet-header-chip-hover: #ffdcb2;
+  --tet-header-control: #fffaf2;
+  --tet-header-control-line: #ead0ae;
+  --tet-header-control-text: #7d1222;
+  --tet-header-control-hover: #fff0da;
+  --tet-header-action: #621552;
+  --tet-header-action-hover: #4d1546;
+  --tet-header-action-shadow: 0 6px 16px rgb(98 21 82 / 24%);
+}
+html[data-color-mode="dark"][data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) {
+  --tet-bar-surface: linear-gradient(90deg, #2a0910, #3d0e18 50%, #2a0910);
+  --tet-bar-ink: #f6cf86;
+  --tet-bar-line: #5c2a22;
+  --tet-header-surface: linear-gradient(105deg, #23161c, #2f1d25 58%, #291a22);
+  --tet-header-line: #4a2c35;
+  --tet-header-text: #f6e4ec;
+  --tet-header-accent: #ffa898;
+  --tet-header-underline: linear-gradient(90deg, #ff8f7e, #f3c06a);
+  --tet-header-chip: #3e2730;
+  --tet-header-chip-line: #5c3a44;
+  --tet-header-chip-text: #ffd9cf;
+  --tet-header-chip-hover: #4c2f38;
+  --tet-header-control: #33212a;
+  --tet-header-control-line: #563742;
+  --tet-header-control-text: #ffd7a0;
+  --tet-header-control-hover: #452c35;
+  --tet-header-action: #9c1d33;
+  --tet-header-action-hover: #b4253d;
+  --tet-header-action-shadow: 0 6px 16px rgb(10 4 8 / 40%);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #announcement {
+  border-bottom: 1px solid var(--tet-bar-line);
+  background: var(--tet-bar-surface);
+  color: var(--tet-bar-ink);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header.site-header {
+  --site-header-surface: var(--tet-header-surface);
+  border-bottom-color: var(--tet-header-line);
+  background: var(--tet-header-surface);
+  box-shadow: 0 3px 0 -2px rgb(176 10 32 / 8%);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header :is(.nav-links > a, .nav-explore__trigger, .nav-toggle, .brand-name, .nav-studio:not(.nav-admin)) {
+  color: var(--tet-header-text);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header :is(.nav-links > a:hover, .nav-links > a.is-active, .nav-links > a[aria-current="page"], .nav-explore__trigger:hover, .nav-studio:not(.nav-admin):is(:hover, .is-current), .brand-period) {
+  color: var(--tet-header-accent);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header .nav-links .is-active::after {
+  background: var(--tet-header-underline);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header :is(.nav-links, .mobile-nav) .nav-create {
+  border-color: var(--tet-header-chip-line);
+  background: var(--tet-header-chip);
+  color: var(--tet-header-chip-text);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header :is(.nav-links, .mobile-nav) .nav-create:is(:hover, :focus-visible) {
+  background: var(--tet-header-chip-hover);
+  color: var(--tet-header-chip-text);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header :is(.color-mode-toggle, .locale-control select, .avatar-button) {
+  border-color: var(--tet-header-control-line);
+  background: var(--tet-header-control);
+  color: var(--tet-header-control-text);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header .locale-control__icon {
+  color: var(--tet-header-control-text);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header :is(.color-mode-toggle, .locale-control select, .avatar-button):hover {
+  background: var(--tet-header-control-hover);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header .nav-auth .login-trigger {
+  background: var(--tet-header-action);
+  color: #ffffff;
+  box-shadow: var(--tet-header-action-shadow);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header .nav-auth .login-trigger:hover {
+  background: var(--tet-header-action-hover);
+}
+
 @media (max-width: 760px) {
   .tet-hero .tet-hero__layout {
     width: min(calc(100% - 36px), 530px);

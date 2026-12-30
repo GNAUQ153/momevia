@@ -71,8 +71,153 @@ dialog { max-width: min(90vw, 26rem); background: var(--surface); border: 1px so
 dialog button { margin: .8rem .3rem 0 0; }
 dialog::backdrop { background: rgb(25 14 34 / 50%); }
 summary { cursor: pointer; color: var(--accent); }
+.connections { gap: 0; }
+.connections > h3, .connection-sources h3 { font-size: 1.1rem; }
+.connections > p { margin-top: .25rem; max-width: 76ch; }
+.connection {
+  grid-template-columns: minmax(0, 1fr) minmax(15rem, 34%);
+  align-items: center;
+  gap: 1.25rem;
+  padding: .75rem 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+.connection:first-of-type { margin-top: .75rem; }
+.connection:last-of-type { padding-bottom: 0; }
+.connection-info { display: grid; gap: .22rem; }
+.connection-heading { display: flex; flex-wrap: wrap; gap: .1rem .65rem; align-items: baseline; }
+.connection-missing { margin-top: .8rem; border-top: 1px solid var(--line); }
+.connection-missing summary { line-height: 1.5; padding: .75rem 0 0; min-height: 44px; font-weight: 600; }
+.connection-missing .connection { grid-template-columns: 1fr; padding-block: .5rem; }
+.connection-missing .warn { display: none; }
+.connection-sources { gap: .4rem; }
+.connection h4 { font-size: 1rem; margin: 0; }
+.connection small.value { color: var(--accent); font-weight: 600; }
+.connection fieldset p:empty { display: none; }
+.connection fieldset p:not(:empty) { font-weight: 600; }
+.access-guide {
+  background: var(--soft);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 1rem;
+  border-radius: .65rem;
+  font-size: .9rem;
+  padding: 1rem;
+  margin: .75rem 0 0;
+}
+.access-guide dt { font-weight: 650; }
+.access-guide dd { color: var(--muted); margin: .25rem 0 0; }
+.connection-sources fieldset { grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: .25rem .75rem; }
+.connection-sources fieldset :is(p, .include-change) { grid-column: 1 / -1; }
+.connection-sources fieldset p:empty, .connection-review .stack:empty { display: none; }
+.connection-review .stack { padding: 1rem; border-radius: .65rem; background: var(--soft); }
+.connection-review .stack p:not(.warn) { color: var(--ink); }
+:is(.connection-review, .connections, .connection-sources) input[type="checkbox"] { flex: 0 0 1.25rem; }
+@media (max-width: 42rem) {
+  .connection { grid-template-columns: 1fr; gap: .65rem; }
+  .connection-review > button { justify-self: stretch; }
+}
 @media (max-width: 30rem) {
   .row > label { flex-basis: 100%; }
   header .row { gap: .4rem; }
   button { padding-inline: .6rem; }
+}
+
+
+.setup-entry { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; }
+.setup-entry > div { flex: 1 1 25rem; }
+.setup-entry h3 { font-size: 1.15rem; }
+.wizard {
+  --wizard-space: clamp(.85rem, 3vw, 1.7rem);
+  display: grid;
+  grid-template-columns: minmax(13rem, 1fr) minmax(0, 3fr);
+  align-items: start;
+  gap: var(--wizard-space);
+  margin-top: var(--wizard-space);
+}
+.wizard-nav {
+  display: grid;
+  gap: .65rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+}
+.wizard-nav ol { list-style: none; margin: 0; padding: 0; display: grid; gap: .2rem; }
+.wizard-nav button {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  width: 100%;
+  text-align: start;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+.wizard-nav button::before {
+  content: attr(data-number);
+  display: grid;
+  place-items: center;
+  flex: 0 0 1.45rem;
+  height: 1.45rem;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  font-size: .78rem;
+}
+.wizard-nav button[aria-current="step"] { background: var(--soft); color: var(--accent); }
+.wizard-nav button[aria-current="step"]::before { border-color: var(--accent); }
+.wizard-step { padding: var(--wizard-space); gap: 1rem; }
+.wizard-step h2 { font-size: clamp(1.35rem, 4vw, 2rem); line-height: 1.2; }
+.wizard-position, .wizard-count { font-weight: 650; color: var(--accent); }
+.wizard-summary, .wizard-guidance {
+  display: grid;
+  gap: .3rem;
+  background: var(--soft);
+  border-radius: .75rem;
+  padding: 1rem;
+}
+.wizard-guidance { border-inline-start: .2rem solid var(--accent); }
+.wizard-summary strong { font-weight: 700; color: var(--ink); }
+.wizard-goals, .wizard-action-row { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
+.wizard-goals button { flex: 1 1 10rem; }
+.wizard-goals button[aria-pressed="true"] { background: var(--soft); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.wizard-grants, .wizard-schedule-modes {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  margin: .25rem 0;
+  padding: 0;
+}
+.wizard-grants li, .wizard-schedule-modes span {
+  border: 1px solid var(--line);
+  padding: .2rem .55rem;
+  border-radius: .6rem;
+  background: var(--surface);
+  font-size: .86rem;
+}
+.wizard-schedule-modes .current { border-color: var(--accent); color: var(--accent); }
+.wizard-editor { border-top: 1px solid var(--line); padding-top: .65rem; }
+.wizard-edited:empty { display: none; }
+.wizard-edited { color: var(--accent); white-space: pre-wrap; }
+.wizard-fields, .wizard-changes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .65rem; }
+.wizard-more { border: 1px solid var(--line); border-radius: .75rem; padding: 0 .85rem; }
+.wizard-more summary { display: list-item; padding: .7rem .15rem; min-height: 44px; font-weight: 650; }
+.wizard-more[open] .wizard-fields { padding-bottom: .85rem; }
+.wizard-changes article { gap: .15rem; padding: .55rem .85rem .7rem; }
+.wizard-changes .choice { align-items: center; width: 100%; }
+.wizard-changes .choice input, .wizard-step > .choice input { flex: 0 0 1.25rem; }
+.wizard-footer { border-top: 1px solid var(--line); padding-top: 1rem; }
+.wizard-footer .primary { margin-inline-start: auto; }
+.wizard-session-note { font-size: .82rem; }
+@media (max-width: 48rem) {
+  .wizard { grid-template-columns: minmax(0, 1fr); }
+  .wizard-nav ol { grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); }
+}
+@media (max-width: 32rem) {
+  .wizard-nav ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wizard-nav button { padding-inline: .35rem; gap: .3rem; }
+  .wizard-footer .primary { flex: 1 1 100%; margin: 0; }
+  .wizard-action-row button { max-width: 100%; }
 }

@@ -26,6 +26,15 @@ export function impact(parent, data) {
   const owner = data.owner === 'self' ? t('Bạn', 'You') : data.owner === 'other' ? t('Quản trị khác', 'Another admin') :
     data.owner === 'none' ? t('Chưa giao', 'Unassigned') : unknown();
   line(parent, t('Phụ trách lịch', 'Schedule owner'), owner);
+  if (data.approval) line(parent, t('Cách duyệt nội dung', 'Content approval'), label(data.approval));
+  if (Number.isFinite(data.cancellations)) line(parent, t('Phần tin chờ có thể phải hủy', 'Queued message parts that may be cancelled'), data.cancellations);
+  const limits = {
+    owner: ['Chủ lịch cần xác nhận thay đổi.', 'The schedule owner must confirm changes.'],
+    target: ['Quản trị Telegram cần xác nhận đúng đích trước khi bật phát.', 'A Telegram admin must confirm the destination before enabling delivery.'],
+    busy: ['Có phần tin đang xử lý. Kiểm lại sau.', 'Messages are processing. Check again later.'],
+    invalid: ['Kiểm tra ngày, giờ và chu kỳ trước khi xác nhận.', 'Review days, times and intervals before confirming.'],
+  };
+  if (Object.hasOwn(limits, data.issue)) parent.append(el('p', t(...limits[data.issue]), 'warn'));
   if (!data.scanChanged && data.nextScan != null) line(parent, t('Quét tiếp theo (giờ thiết bị)', 'Next scan (device time)'), when(data.nextScan));
   if (data.allDayQuiet) parent.append(el('p', t('Hai mốc bằng nhau. Lịch cũ im lặng cả ngày.', 'Equal times silence the entire day.'), 'warn'));
 }

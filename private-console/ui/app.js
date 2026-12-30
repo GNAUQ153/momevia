@@ -1,17 +1,20 @@
-import { el, fieldCard, label, t, title, when } from './fields.js';
+import { connectionFields, el, fieldCard, label, t, title, when } from './fields.js';
 import { editor, outcome } from './editor.js';
 import { status } from './status.js';
+import { guidedSetup } from './wizard.js';
 
 const $ = id => document.getElementById(id);
 const root = document.documentElement;
 const endpoint = '/api/auth/admin/marketing/action';
-const sections = ['overview', 'profile', 'sources', 'schedule', 'ai', 'delivery', 'audit'];
+const sections = ['overview', 'connections', 'profile', 'sources', 'schedule', 'ai', 'delivery', 'audit'];
 const idleMs = 15 * 60_000;
 const absoluteMs = 8 * 60 * 60_000;
 let groups = [], group, section, data, edits, pending, idleTimer, absoluteTimer, locked = false;
-let leaveDialog;
+let leaveDialog, wizard;
 
 const message = text => { if (!locked) $('message').textContent = text; };
+const canGuide = () => group?.permissions.includes('content') &&
+  ['profile', 'sources', 'schedule', 'ai'].some(scope => group.permissions.includes(scope));
 const requestOptions = body => ({
   method: 'POST', cache: 'no-store', credentials: 'same-origin', redirect: 'error',
   headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
@@ -24,22 +27,28 @@ function armIdle() {
 
 function clear() {
   pending?.abort();
+  wizard?.dispose();
+  wizard = undefined;
   pending = edits = data = undefined;
   $('view').replaceChildren();
   message('');
 }
 
 function leave(next) {
-  if (!edits?.dirty()) return next();
+  if (!edits?.dirty() && !wizard?.dirty()) return next();
   if (leaveDialog) return;
   const dialog = el('dialog');
   leaveDialog = dialog;
   dialog.setAttribute('aria-label', t('Thay đổi chưa lưu', 'Unsaved changes'));
   const stay = el('button', t('Ở lại', 'Stay'));
   const discard = el('button', t('Bỏ phần sửa và rời đi', 'Discard and leave'));
-  stay.onclick = () => dialog.close();
-  discard.onclick = () => { dialog.close(); next(); };
-  dialog.onclose = () => { dialog.remove(); leaveDialog = undefined; };
+  const remove = () => {
+    if (leaveDialog === dialog) leaveDialog = undefined;
+    dialog.remove();
+  };
+  stay.onclick = () => { dialog.close(); remove(); };
+  discard.onclick = () => { dialog.close(); remove(); next(); };
+  dialog.onclose = remove;
   dialog.append(el('p', t('Hệ thống sẽ bỏ phần chỉnh sửa chưa lưu. Kiểm tra nhật ký nếu đã gửi yêu cầu.',
     'Unsaved edits will be discarded. Check history for any submitted changes.')), stay, discard);
   document.body.append(dialog);
@@ -76,9 +85,29 @@ function lock(reason) {
 
 function render() {
   const view = $('view');
+  if (wizard) return wizard.render();
   view.replaceChildren();
   if (!data) return;
   view.append(el('h2', group.label + ' · ' + label(section)), el('p', t('Cập nhật · ', 'Updated · ') + when(data.at)));
+  if (section === 'overview' && canGuide()) {
+    const setup = el('section', undefined, 'setup-entry');
+    const configured = ['authorized', 'mock'].includes(data.mode) || (data.telegram?.destination && data.telegram.destination !== 'unconfirmed');
+    const open = el('button', configured ? t('Kiểm tra thiết lập', 'Review setup') : t('Thiết lập lần đầu', 'First-time setup'), 'primary');
+    open.id = 'wizard-open';
+    open.type = 'button';
+    open.onclick = openWizard;
+    const heading = el('div', undefined, 'stack');
+    heading.append(el('h3', t('Thiết lập kết nối', 'Connection setup')),
+      el('p', t('Chọn mục tiêu của nhóm. Bạn có thể dùng Telegram, soạn nội dung hoặc đi qua từng phần thiết lập.',
+        'Choose what your group needs. Set up Telegram replies, writing, or review all settings.')));
+    setup.append(heading, open);
+    view.append(setup);
+  }
+  if (section === 'connections') {
+    connectionFields(view, data.fields ?? [], edits.decorate);
+    edits.mount(view);
+    return;
+  }
   status(section, data, view);
   const grid = el('div', undefined, 'grid');
   if (section === 'audit') {
@@ -103,7 +132,7 @@ function refresh() {
   $('groups').disabled = !!pending || groups.length === 1;
   $('sections').disabled = !group || !!pending;
   $('read').disabled = !group || !section || !!pending;
-  $('read').textContent = data ? t('Làm mới', 'Refresh') : t('Xem mục', 'View section');
+  $('read').textContent = data || wizard ? t('Làm mới', 'Refresh') : t('Xem mục', 'View section');
   $('groups-load').disabled = !!pending;
   $('permissions').textContent = group ? t('Quyền · ', 'Access · ') + group.permissions.map(label).join(' · ') : '';
 }
@@ -111,10 +140,15 @@ function refresh() {
 function options() {
   $('groups').replaceChildren(new Option(t('Chọn nhóm', 'Choose group'), ''), ...groups.map(g => new Option(g.label, g.id)));
   $('groups').value = group?.id ?? '';
-  const allowed = sections.filter(key => ['overview', 'delivery', 'audit'].includes(key) ||
-    (group?.permissions.includes(key) && (key !== 'profile' || group.permissions.includes('content'))));
+  const allowed = sections.filter(key => {
+    const permissions = group?.permissions ?? [];
+    if (key === 'connections') return permissions.includes('content') &&
+      ['sources', 'schedule', 'ai'].some(scope => permissions.includes(scope));
+    return ['overview', 'delivery', 'audit'].includes(key) ||
+      (permissions.includes(key) && (key !== 'profile' || permissions.includes('content')));
+  });
   $('sections').replaceChildren(new Option(t('Chọn mục', 'Choose section'), ''), ...allowed.map(key => new Option(label(key), key)));
-  $('sections').value = section ?? '';
+  $('sections').value = wizard ? '' : section ?? '';
   refresh();
 }
 
@@ -141,7 +175,7 @@ async function execute(body, done) {
     if (request !== pending) return;
     if (response.status === 401) return lock();
     if ([403, 404].includes(response.status)) {
-      const write = ['draft', 'apply', 'result'].includes(body.action);
+      const write = ['draft', 'apply', 'result', 'probe', 'handoff', 'finalize', 'cancel'].includes(body.action);
       return lock(write
         ? t('Quyền truy cập đã thay đổi. Hãy kiểm tra nhật ký nhóm trước khi gửi lại thay đổi.',
           'Access changed. Check group history before resubmitting changes.')
@@ -190,6 +224,19 @@ function readSection() {
   });
 }
 
+function openWizard() {
+  if (!canGuide() || locked || pending) return;
+  const initial = section === 'overview' ? data : undefined;
+  clear();
+  wizard = guidedSetup({ group, initial, execute, view: $('view'), abandon: () => leave(() => {
+    section = 'overview';
+    readSection();
+    options();
+  }) });
+  options();
+  void wizard.open();
+}
+
 async function loadGroups() {
   const result = await execute({ action: 'groups' }, output => {
     if (!Array.isArray(output.groups)) throw new Error();
@@ -211,16 +258,17 @@ $('groups').onchange = event => {
   const next = groups.find(g => g.id === event.target.value);
   $('groups').value = group?.id ?? '';
   leave(() => {
+    const stayInWizard = Boolean(wizard);
     clear();
     group = next;
     section = group ? 'overview' : undefined;
     options();
-    readSection();
+    if (stayInWizard && canGuide()) openWizard(); else readSection();
   });
 };
 $('sections').onchange = event => {
   const next = event.target.value;
-  $('sections').value = section ?? '';
+  $('sections').value = wizard ? '' : section ?? '';
   leave(() => {
     clear();
     section = next;
@@ -228,7 +276,7 @@ $('sections').onchange = event => {
     readSection();
   });
 };
-$('read').onclick = () => leave(readSection);
+$('read').onclick = () => wizard ? void wizard.reload() : leave(readSection);
 $('lang').onclick = () => {
   root.lang = t('en', 'vi');
   translate();

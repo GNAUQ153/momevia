@@ -136,7 +136,24 @@ export function mountAdminChrome(root, { api, navigate, enabled = [], signal }) 
   let marketingReady;
   if (studio) {
     marketingReady = api.get('/auth/admin/marketing/status', { signal }).then(result => {
-      if (signal?.aborted || !studio.isConnected || result.enabled !== true) return;
+      if (signal?.aborted || !studio.isConnected) return;
+      if (result.ownAccount) {
+        const label = 'admin.workspace.copyAccount';
+        studio.insertAdjacentHTML('beforeend', `<li><button class="admin-workspace__link" type="button" data-copy-account
+          ${attr('title', label)} ${attr('aria-label', label)}>${icon('user', 18)}
+          <span class="admin-workspace__label" aria-live="polite">${text(label)}</span></button></li>`);
+        const copy = studio.querySelector('[data-copy-account]');
+        copy.addEventListener('click', async () => {
+          const message = copy.querySelector('span');
+          try {
+            await navigator.clipboard.writeText(result.ownAccount);
+            message.textContent = t('admin.workspace.copiedAccount');
+          } catch {
+            message.textContent = t('admin.workspace.copyDenied');
+          }
+        }, { signal });
+      }
+      if (result.enabled !== true) return;
       const route = { href: '/admin/marketing', labelKey: 'admin.workspace.marketing', iconName: 'message-circle', document: true };
       studio.insertAdjacentHTML('beforeend', destinationLink(route));
       routes.push(route);

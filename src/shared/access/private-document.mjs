@@ -26,7 +26,7 @@ export async function privateDocument(req, res, config, adapter, identity, isAdm
     const action = req.url === marketingApi + '/action' && req.method === 'POST';
     const asset = req.method === 'GET' && req.url.startsWith(marketingApi + '/');
     if (req.headers.authorization || !(page || action || asset)) return denyDocument(res);
-    if (!adapter) return status ? sendJson(res, 200, { enabled: false }) : denyDocument(res);
+    if (!adapter && !status) return denyDocument(res);
     if (req.headers['sec-fetch-site'] === 'cross-site') return denyDocument(res);
     if (action) {
       if (!req.headers.origin || req.headers['content-encoding']) return denyDocument(res);
@@ -45,7 +45,15 @@ export async function privateDocument(req, res, config, adapter, identity, isAdm
       };
     };
     const current = await recheck();
-    if (status) return sendJson(res, 200, { enabled: Boolean(current) && await adapter.availableFor(current) });
+    if (status) {
+      const enabled = Boolean(current && adapter && await adapter.availableFor(current));
+      // Lấy mã của chính Admin để đối chiếu trước liên kết. Không trả nhóm, grant hay lý do từ chối.
+      const latest = current && await recheck();
+      const same = latest && latest.actor === current.actor && latest.binding === current.binding &&
+        latest.version === current.version && latest.email === current.email;
+      return sendJson(res, 200, same ? { enabled, ownAccount: latest.actor } : { enabled: false },
+        { 'cache-control': 'private, no-store' });
+    }
     if (current === null && page) {
       res.writeHead(303, { location: '/login', 'cache-control': 'private, no-store', 'referrer-policy': 'no-referrer' });
       return res.end();

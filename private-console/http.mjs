@@ -4,8 +4,9 @@ import { marketingApi, marketingPage, denyDocument } from '../src/shared/access/
 import { parseCookies } from '../src/shared/security.mjs';
 import { authority, lifetime, requireAccess } from './authority.mjs';
 
-const assets = new Set(['app.js', 'style.css', 'fields.js', 'editor.js', 'status.js', 'unlock.js']);
-const permitted = new Set(['groups', 'read', 'draft', 'preview', 'apply', 'result']);
+const assets = new Set(['app.js', 'style.css', 'fields.js', 'editor.js', 'status.js', 'unlock.js', 'wizard.js']);
+const permitted = new Set(['groups', 'read', 'draft', 'preview', 'apply', 'result', 'probe',
+  'handoff', 'cancel', 'finalize']);
 const noStore = { 'cache-control': 'private, no-store', 'x-robots-tag': 'noindex, nofollow, noarchive' };
 
 function serve(res, file) {
@@ -72,6 +73,10 @@ export function createMarketingGate({ url, key, config, sendMail, request = fetc
       if (req.url === marketingPage) return serve(res, unlocked ? 'index.html' : 'unlock.html');
       const asset = req.url.slice(marketingApi.length + 1);
       if (!assets.has(asset) || (!unlocked && !['unlock.js', 'style.css'].includes(asset))) return denyDocument(res);
+      if (unlocked && !['unlock.js', 'style.css'].includes(asset)) {
+        if (!await availableFor(current) || !gate.lookup(current, ref)) return denyDocument(res);
+        await userIsCurrent();
+      }
       return serve(res, asset);
     }
 
@@ -94,7 +99,16 @@ export function createMarketingGate({ url, key, config, sendMail, request = fetc
       }
       if (input.action === 'verify-code') {
         requireAccess(Object.keys(input).length === 2, 400);
-        setSession(res, gate.verify(current, input.code));
+        const verified = gate.verify(current, input.code);
+        try {
+          requireAccess(await availableFor(current));
+          await userIsCurrent();
+          requireAccess(gate.lookup(current, verified));
+        } catch (error) {
+          gate.lock(current, verified);
+          throw error;
+        }
+        setSession(res, verified);
         return sendJson(res, 200, { ok: true }, noStore);
       }
       requireAccess(permitted.has(input.action));

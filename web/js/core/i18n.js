@@ -1,4 +1,5 @@
-import { currency, defaultLocale, displayCopy, escapeHtml, isLocale, translateUi as translate, vi } from '../shared/locale.js';
+import { currency, defaultLocale, displayCopy, isLocale, translateUi as translate, vi } from '../shared/locale.js';
+import { markupBindings, textBindingMarker } from '../shared/markup-i18n.js';
 
 const storageKey = 'momevia-locale';
 const dictionaries = new Map([[defaultLocale, vi]]);
@@ -6,7 +7,6 @@ const pending = new Map();
 const bindings = new WeakMap();
 const listeners = new Set();
 const messageType = Symbol('message');
-const marker = 'momevia-i18n:';
 let locale = defaultLocale;
 let requestId = 0;
 let selectedLocale = locale;
@@ -37,18 +37,7 @@ export function moneyText(value) {
     : text('common.values.noData');
 }
 
-function encode(key, params) {
-  return encodeURIComponent(JSON.stringify([key, params]));
-}
-
-// Text stays in its original DOM position, including inside buttons and options.
-export function text(key, params) {
-  return `<!--${marker}${encode(key, params)}-->${escapeHtml(displayCopy(t(key, params)))}<!--/momevia-i18n-->`;
-}
-
-export function attr(name, key, params) {
-  return `${name}="${escapeHtml(t(key, params))}" data-i18n-${name}="${encode(key, params)}"`;
-}
+export const { text, attr } = markupBindings(t);
 
 function bind(node, name, value) {
   const entries = bindings.get(node) ?? new Map();
@@ -82,8 +71,8 @@ function updateDocument() {
   while (walker.nextNode()) {
     const node = walker.currentNode;
     if (node.nodeType === Node.COMMENT_NODE) {
-      if (!node.data.startsWith(marker)) continue;
-      const [key, params] = JSON.parse(decodeURIComponent(node.data.slice(marker.length)));
+      if (!node.data.startsWith(textBindingMarker)) continue;
+      const [key, params] = JSON.parse(decodeURIComponent(node.data.slice(textBindingMarker.length)));
       const translated = displayCopy(t(key, params));
       if (node.nextSibling?.nodeType === Node.TEXT_NODE) node.nextSibling.data = translated;
       else node.after(document.createTextNode(translated));

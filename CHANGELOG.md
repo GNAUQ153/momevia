@@ -1,3 +1,8 @@
+## Unreleased - Trang công khai có nội dung HTML và sitemap (2026-12-30)
+
+- Dựng sẵn HTML cho trang chủ, Khám phá, Giới thiệu và ba trang về thiệp chúc sinh nhật, thiệp mời sinh nhật, thiệp mời cưới. Các trang theo dịp dẫn vào đúng bộ lọc của Khám phá.
+- Máy chủ Node và gói Hostinger phục vụ robots.txt, sitemap.xml, URL chuẩn và tài liệu 404. Trang ứng dụng và thiệp nhận tiếp tục tải từ HTML nền riêng, cùng chính sách riêng tư của từng luồng.
+
 ## Unreleased - CSP trên Hostinger chuyển sang chặn thật, tạm cho phép thuộc tính style (2026-12-30)
 
 - Trang trên momevia.io.vn giờ chặn thật script, style, font, ảnh, khung nhúng và kết nối không nằm trong danh sách cho phép (`Content-Security-Policy`). Riêng thuộc tính `style` tạm được phép: Safari iOS vẫn báo vi phạm `style-src-attr` mà chưa tái hiện được ở máy, chặn có thể làm lệch định dạng trên iPhone. Thuộc tính style không chạy được script.

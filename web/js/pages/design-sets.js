@@ -4,6 +4,7 @@ import { attr, currentLocale, message, onLocaleChange, setAttr, setText, t, text
 import { icon } from '../ui/icons.js';
 import { CARD_TEMPLATES } from '../shared/card-studio/index.js';
 import { occasions as calendar } from '../features/marketing/season-theme.js';
+import { exploreShell } from '../shared/marketing/public-markup.js';
 
 // Card Studio sets and reviewed community versions share the Explore result grid.
 // Mỗi bộ được vẽ bằng đúng bộ render của Studio, bấm vào là mở Studio với bộ đó.
@@ -151,21 +152,19 @@ function filtersMarkup(templates = CARD_TEMPLATES, topics) {
 }
 
 export function explorePage(templates = CARD_TEMPLATES, topics, featuredGroups) {
-  return `<section class="design-sets-page"><div class="container wrap">
-    <div class="landing-sale-host landing-sale-host--page" data-home-sale hidden></div>
-    <div data-explore-content>${exploreContent(templates, topics, featuredGroups)}</div>
-  </div></section>`;
+  return exploreShell(text, exploreContent(templates, topics, featuredGroups), t);
+}
+
+export function mountInitialExploreCatalog(root, signal, onUrlChange) {
+  const host = root.querySelector('[data-explore-content]');
+  host.innerHTML = exploreContent(CARD_TEMPLATES);
+  host.removeAttribute('aria-busy');
+  mountDesignSetFilters(root, signal, null, onUrlChange);
 }
 
 function exploreContent(templates, topics, featuredGroups) {
   const discoverable = templates.map(withCalendarOccasion);
-  return `<header class="design-sets-page__header">
-      <p class="design-sets-page__kicker">${text('designSets.kicker')}</p>
-      <h1>${text('designSets.title')}</h1>
-      <p class="design-sets-page__lead">${text('designSets.lead')}</p>
-      <a class="btn btn--outline" href="/studio/creator" data-explore-creator data-link hidden></a>
-    </header>
-    <div class="design-sets-layout">
+  return `<div class="design-sets-layout">
       ${filtersMarkup(discoverable, topics)}
       <div class="design-sets-results">
         <p class="design-sets-results__count">
@@ -186,7 +185,7 @@ function exploreContent(templates, topics, featuredGroups) {
  * Lọc bộ thiết kế ngay trên trang (ẩn/hiện thẻ, không tải lại). Trạng thái lọc ghi vào URL
  * (?cardType=…, ?style=…) để chia sẻ hoặc quay lại đúng kết quả.
  */
-export function mountDesignSetFilters(root, signal, discovery) {
+export function mountDesignSetFilters(root, signal, discovery, onUrlChange) {
   const form = root?.querySelector('[data-design-filters]');
   if (!form) return;
   let cards = [...root.querySelectorAll('.design-sets-results .design-set')];
@@ -308,6 +307,7 @@ export function mountDesignSetFilters(root, signal, discovery) {
     else next.delete('page');
     const query = next.toString();
     history.replaceState(history.state, '', `${location.pathname}${query ? `?${query}` : ''}`);
+    onUrlChange?.();
   }
 
   form.addEventListener('change', () => { page = 1; apply(); }, { signal });
@@ -485,7 +485,7 @@ export async function mountHeroCard(host, signal, templateId = 'cherry-post') {
 export async function mountDesignSets(root, signal, {
   loadSets = options => api.get('/designs/studio-catalog?kind=set', options),
   loadTopics = options => api.get('/designs/studio-catalog?kind=topic', options),
-  featuredIds = [], featuredGroups, featuredOnly = false, showDrafts = false, discovery = null, creatorEntry = null,
+  featuredIds = [], featuredGroups, featuredOnly = false, showDrafts = false, discovery = null, creatorEntry = null, onUrlChange,
 } = {}) {
   if (!root || signal?.aborted) return;
   const active = { signal };
@@ -522,11 +522,11 @@ export async function mountDesignSets(root, signal, {
       mountDesignCarousel(root, lifetime);
     } else if (isExplore) {
       exploreContentHost.innerHTML = exploreContent(selected, topics, featuredGroups);
-      mountDesignSetFilters(root, lifetime, discovery);
+      mountDesignSetFilters(root, lifetime, discovery, onUrlChange);
       if (creatorEntry) void creatorEntry.then(record => {
         if (lifetime.aborted || !record?.flags.profiles) return;
-        const entry = exploreContentHost.querySelector('[data-explore-creator]');
-        entry.textContent = t(record.profile ? 'creator.entry' : 'creator.join');
+        const entry = root.querySelector('[data-explore-creator]');
+        setText(entry, message(record.profile ? 'creator.entry' : 'creator.join'));
         entry.hidden = false;
       });
       if (showDrafts) {

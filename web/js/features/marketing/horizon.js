@@ -1,6 +1,7 @@
 import { attr, text } from '../../core/i18n.js';
 import { icon } from '../../ui/icons.js';
 import { mountCardWall } from './card-wall.js';
+import { renderHorizonYear as markup } from '../../shared/marketing/home-sections.js';
 
 /** Bầu trời, mặt trời/trăng và đường chân trời phía sau hero; thuần trang trí. */
 export function renderHorizonSky() {
@@ -31,13 +32,7 @@ export function renderHorizonTicker(season) {
   </section>`;
 }
 
-export function renderHorizonYear() {
-  return `<section class="hz-year" id="hz-year-title" data-hz-year aria-labelledby="hz-wall-heading">
-    <h2 class="hz-wall__heading" id="hz-wall-heading">${text('home.horizon.wall.title')}</h2>
-    <div class="hz-wall" data-wall aria-busy="true"></div>
-    <a class="hz-browse" href="/explore" data-link>${text('home.horizon.wall.browse')} ${icon('arrow-up-right', 19)}</a>
-  </section>`;
-}
+export const renderHorizonYear = () => markup({ text });
 
 export function mountHorizon(root, { signal, catalog }) {
   const section = root.querySelector('[data-hz-year]');

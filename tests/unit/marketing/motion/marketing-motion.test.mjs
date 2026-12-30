@@ -12,7 +12,7 @@ const styles = read('../../../../web/css/marketing-immersive.css');
 const landing = read('../../../../web/css/landing.css');
 const index = read('../../../../web/index.html');
 const app = read('../../../../web/js/app/main.js');
-const home = read('../../../../web/js/pages/home.js');
+const home = read('../../../../web/js/shared/marketing/home-markup.js');
 
 function renderHome() {
   return createHomeViews({

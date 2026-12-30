@@ -3,14 +3,20 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Readable } from 'node:stream';
 import { Router } from '../../../src/shared/http.mjs';
-import { CONTENT_SECURITY_POLICY, CONTENT_SECURITY_POLICY_REPORTING, CSP_REPORT_PATH, STRICT_TRANSPORT_SECURITY } from '../../../src/shared/csp.mjs';
+import { CONTENT_SECURITY_POLICY, CONTENT_SECURITY_POLICY_HOSTINGER, CONTENT_SECURITY_POLICY_REPORTING, CSP_REPORT_PATH, STRICT_TRANSPORT_SECURITY } from '../../../src/shared/csp.mjs';
 import { browserGroup, redactSample, redactUrl, registerCspReportRoute, summarizeReports } from '../../../src/modules/designs/editor/csp-report.mjs';
 
 const read = path => fs.readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8');
 
 test('Hostinger và máy chủ Node dùng cùng một Content Security Policy, kèm HSTS', () => {
   const htaccess = read('deploy/hostinger/.htaccess');
+  assert.ok(htaccess.includes(`Header always set Content-Security-Policy "${CONTENT_SECURITY_POLICY_HOSTINGER}"`));
   assert.ok(htaccess.includes(`Header always set Content-Security-Policy-Report-Only "${CONTENT_SECURITY_POLICY_REPORTING}"`));
+  assert.equal((htaccess.match(/Header always set Content-Security-Policy(?:-Report-Only)? /g) || []).length, 2);
+  // Hostinger chặn thật: chỉ khác chính sách của Node ở ngoại lệ thuộc tính style, không gửi báo cáo (header chỉ báo cáo lo).
+  assert.equal(CONTENT_SECURITY_POLICY_HOSTINGER, `${CONTENT_SECURITY_POLICY}; style-src-attr 'unsafe-inline'`);
+  assert.doesNotMatch(CONTENT_SECURITY_POLICY_HOSTINGER, /report-uri|script-src[^;]*unsafe|style-src [^;]*unsafe/);
+  assert.equal(CONTENT_SECURITY_POLICY_REPORTING, `${CONTENT_SECURITY_POLICY}; report-uri ${CSP_REPORT_PATH}`);
   assert.ok(htaccess.includes(`Header always set Strict-Transport-Security "${STRICT_TRANSPORT_SECURITY}"`));
   assert.match(read('src/gateway/static.mjs'), /'content-security-policy': CONTENT_SECURITY_POLICY,/);
   // Không nới chính sách: không inline script/style, không eval, không nguồn script ngoài.

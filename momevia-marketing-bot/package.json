@@ -3,11 +3,11 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24.14.0" },
+  "engines": { "node": "^22.13.0 || >=24.0.0" },
   "scripts": {
     "setup": "node scripts/local.mjs setup",
     "build": "esbuild src/worker.mjs --bundle --format=esm --platform=browser --outfile=dist/worker.mjs",
-    "test": "npm run demo",
+    "test": "node --test tests/*.test.mjs && npm run demo",
     "check": "npm run build && npm test",
     "local": "node scripts/local.mjs demo --interactive",
     "demo": "node scripts/local.mjs demo",

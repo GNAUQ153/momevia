@@ -6,14 +6,14 @@ import { hash } from '../designs/document-hash.mjs';
 import { fields } from '../designs/errors.mjs';
 import { artworkCover, validArtwork } from './media/artwork.mjs';
 import { assetRestriction, claimedByAnother, verifiedBytes } from './media/assets.mjs';
-import { costFor } from './ledger.mjs';
+import { costFor, salesConfigured } from './ledger.mjs';
 import { seller } from './subscription.mjs';
 
 const invalid = () => { throw localizedError(422, 'errors.validation'); };
 const conflict = () => { throw localizedError(409, 'errors.validation'); };
 const denied = () => { throw localizedError(403, 'errors.forbidden'); };
 const missing = () => { throw localizedError(404, 'errors.notFound'); };
-const scope = 'simulation-one-design-per-item-v1';
+const scope = 'one-design-per-item-v1';
 
 function label(value, min, max) {
   if (typeof value !== 'string' || value.trim().length < min || value.length > max ||
@@ -23,7 +23,7 @@ function label(value, min, max) {
 
 function enabled(state) {
   const flags = state.flags;
-  return flags?.simulation && flags.publish && flags.assets && flags.sales;
+  return salesConfigured(flags) && flags.assets === true && flags.accepting !== false && flags.publicationIntake !== false;
 }
 
 export function requireBundleSeller(state, ownerId) {
@@ -31,7 +31,7 @@ export function requireBundleSeller(state, ownerId) {
 }
 
 export function ownedBundle(state, actor, id, revision) {
-  if (actor?.role !== 'sender' || !state.flags?.simulation) denied();
+  if (actor?.role !== 'sender' || !state.flags?.profiles) denied();
   const row = state.bundles?.find(bundle => bundle.id === id && bundle.ownerId === actor.sub);
   if (!row) missing();
   if (row.revision !== revision) conflict();
@@ -77,11 +77,12 @@ export function bundleView(row) {
 }
 
 export function bundleLibrary(state, actor) {
-  if (actor?.role !== 'sender' || !state.flags?.simulation ||
+  if (actor?.role !== 'sender' || !state.flags?.profiles ||
       !state.profiles.some(row => row.userId === actor.sub)) denied();
   const bundles = (state.bundles ?? []).filter(row => row.ownerId === actor.sub).map(bundleView);
   const candidates = [];
-  if (enabled(state) && seller(state, actor.sub).canSell) {
+  const canEdit = enabled(state) && seller(state, actor.sub).canSell;
+  if (canEdit) {
     const add = (kind, row) => {
       const pin = sourcePin(state, actor.sub, kind, row);
       if (pin) candidates.push(itemView(pin));
@@ -90,7 +91,7 @@ export function bundleLibrary(state, actor) {
     for (const row of state.assets) add('sticker', row);
     for (const row of state.artworks) add(row.effect ? 'effect' : 'image', row);
   }
-  return { bundles, candidates };
+  return { bundles, candidates, canEdit };
 }
 
 export function saveBundle(state, actor, input) {
@@ -128,7 +129,8 @@ function content(row) {
 }
 
 export function intactBundle(version) {
-  return version?.kind === 'bundle' && version.scope === scope && version.priceVnd > 0 && version.items.length > 0 &&
+  return version?.kind === 'bundle' && version.scope === scope && Number.isSafeInteger(version.priceVnd) &&
+    version.priceVnd > 0 && version.priceVnd <= 999_999_999 && version.items.length > 0 &&
     version.digest === hash(content(version));
 }
 
@@ -163,7 +165,7 @@ export function checkBundlePublication(state, bundle, version) {
 
 export function publishedBundle(state, bundle, version) {
   const flags = state.flags;
-  return flags?.simulation && flags.publish && flags.sales && (flags.assets || flags.assetDistribution) &&
+  return salesConfigured(flags) && (flags.assets || flags.assetDistribution) &&
     bundle?.kind === 'bundle' && version?.status === 'approved' &&
     bundle.publishedVersionId === version.id && version.ownerId === bundle.ownerId && version.workId === bundle.id &&
     seller(state, bundle.ownerId).canSell && costFor(state, bundle.id)?.ownerId === bundle.ownerId && validBundle(state, version);

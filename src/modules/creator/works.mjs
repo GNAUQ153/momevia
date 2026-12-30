@@ -6,6 +6,7 @@ import { STICKER_IDS } from '../../../web/js/shared/card-studio/index.js';
 import { setLayoutFromDraft } from '../studio-catalog/set-layout.mjs';
 import { canvasError, fields } from '../designs/errors.mjs';
 import { hash } from '../designs/document-hash.mjs';
+import { salesConfigured } from './ledger.mjs';
 import { seller } from './subscription.mjs';
 import { me } from './profiles.mjs';
 
@@ -74,7 +75,7 @@ export function saveWork(state, actor, input, design) {
   if (design.ownerId !== actor.sub || design.id !== input.designId) throw canvasError(404, 'WORK_SOURCE', 'Không tìm thấy bản nháp.');
   if (design.revision !== input.designRevision) throw canvasError(409, 'WORK_CONFLICT', 'Bản nháp đã thay đổi.');
   const existing = input.id === null ? null : ownedWork(state, actor, input.id, input.expectedRevision);
-  if (existing?.priceVnd && (!state.flags?.simulation || !seller(state, actor.sub).canSell))
+  if (existing?.priceVnd && (!salesConfigured(state.flags) || !seller(state, actor.sub).canSell))
     throw canvasError(403, 'CREATOR_PRICE', 'Quyền bán không còn hiệu lực.');
   if (existing ? existing.designId !== design.id : input.expectedRevision !== 0) invalid();
   if (!existing && state.works.some(w => w.designId === design.id))

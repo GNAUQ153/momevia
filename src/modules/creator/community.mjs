@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
 import { hash } from '../designs/document-hash.mjs';
 import { publicProfile } from './profiles.mjs';
-import { costFor } from './ledger.mjs';
+import { costFor, salesConfigured } from './ledger.mjs';
 import { seller } from './subscription.mjs';
 import { ownedWork, workSummary } from './works.mjs';
 import { bundleSnapshot, bundleView, checkBundlePublication, liveBundle, ownedBundle, publicBundle,
@@ -42,7 +42,8 @@ function activeOwner(state, ownerId) {
 }
 
 function checkOffer(state, row) {
-  if (row.priceVnd !== 0 && (!state.flags?.simulation || !seller(state, row.ownerId).canSell)) fail(403, 'CREATOR_PRICE');
+  if (row.priceVnd !== 0 && (!salesConfigured(state.flags) || !Number.isSafeInteger(row.priceVnd) ||
+      row.priceVnd < 1 || row.priceVnd > 999_999_999 || !seller(state, row.ownerId).canSell)) fail(403, 'CREATOR_PRICE');
   if (!validArtwork(state, row) || row.digest !== hash(row.document)) conflict();
 }
 
@@ -151,7 +152,7 @@ export function publish(state, actor, workId, input, bundle = false) {
     if (version.digest !== work.digest || hash(work.artwork ?? []) !== hash(version.artwork ?? []) || hash(workDetails(work)) !== hash(workDetails(version))) conflict();
     checkOffer(state, work);
     checkOffer(state, version);
-    if (work.priceVnd && (!state.flags?.sales || !costFor(state, work.id))) forbidden();
+    if (work.priceVnd && costFor(state, work.id)?.ownerId !== actor.sub) forbidden();
   }
   Object.assign(work, { publishedVersionId: version.id, publishedAt: now(), status: 'published', revision: work.revision + 1 });
   return result(work);
@@ -175,8 +176,9 @@ export function hide(state, actor, workId, input, bundle = false) {
 
 function published(state, work, version) {
   return version && validArtwork(state, version) && version.workId === work.id && version.ownerId === work.ownerId &&
-    version.id === work.publishedVersionId && version.status === 'approved' && (version.priceVnd === 0 || (state.flags?.sales && version.priceVnd > 0 &&
-      seller(state, work.ownerId).canSell && costFor(state, work.id)));
+    version.id === work.publishedVersionId && version.status === 'approved' && (version.priceVnd === 0 ||
+      (salesConfigured(state.flags) && Number.isSafeInteger(version.priceVnd) && version.priceVnd > 0 && version.priceVnd <= 999_999_999 &&
+      seller(state, work.ownerId).canSell && costFor(state, work.id)?.ownerId === work.ownerId));
 }
 
 export function live(state, workId) {
@@ -238,7 +240,7 @@ export function browse(state, actor, query = {}, inactive = new Set()) {
     const profile = profiles.get(work.ownerId);
     const version = versions.get(work.publishedVersionId);
     const bundle = work.kind === 'bundle';
-    if (!profile || (author && profile !== author) || (bundle && inactive.has(work.ownerId)) ||
+    if (!profile || (author && profile !== author) || (version?.priceVnd && inactive.has(work.ownerId)) ||
         !(bundle ? publishedBundle : published)(state, work, version)) continue;
     const count = uses.get(work.id)?.size ?? 0;
     authorUses += count;

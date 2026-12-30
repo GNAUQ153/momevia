@@ -15,6 +15,12 @@ export function authDestination(path) {
     }
     return url.hash ? null : path;
   }
+  if ((url.pathname === '/studio/creator' || url.pathname === '/studio/creator/statement') && !url.hash) {
+    // The redirect only identifies a candidate. The server checks ownership and the payOS response.
+    const ids = url.searchParams.getAll('payment');
+    if (ids.length === 1 && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(ids[0]))
+      return url.pathname + '?payment=' + ids[0];
+  }
   if (path === '/studio/creator' || path === '/studio/creator/works' || path === '/studio/creator/statement') return path;
   if (url.pathname === '/account-sessions' || /^\/studio\/card-plan\/[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(url.pathname))
     return url.search || url.hash ? null : path;

@@ -1,69 +1,72 @@
 import { localizedError } from '../../shared/http.mjs';
+import { requireAdminPermission } from '../admin-audit/index.mjs';
 
-const featureNames = ['profiles', 'assets', 'publish'];
+const featureNames = ['profiles', 'assets', 'publish', 'subscription', 'sales', 'payouts'];
+const invalid = () => { throw localizedError(422, 'errors.validation'); };
 
-export function creatorSettings(state, defaults) {
+export function creatorSettings(state, config) {
   const saved = state.creatorSettings;
-  const activated = saved?.activated === true;
-  const profiles = saved?.features?.profiles ?? (defaults.profiles || activated);
-  const publish = saved?.features?.publish ?? (defaults.publish || activated);
+  const features = Object.fromEntries(featureNames.map(name => [name, saved?.features?.[name] ?? true]));
   return {
-    enabled: saved?.enabled ?? profiles,
-    partial: saved?.enabled === undefined && profiles && !publish,
+    enabled: saved?.enabled ?? true,
+    partial: saved?.enabled === undefined && features.profiles && !features.publish,
     revision: saved?.revision ?? 0,
-    activated,
-    features: {
-      profiles,
-      assets: saved?.features?.assets ?? defaults.assets,
-      publish,
-    },
+    activated: saved?.activated === true,
+    features,
+    billing: config.view(saved?.billing),
     updatedAt: saved?.updatedAt ?? null,
   };
 }
 
-export function creatorFeatures(state, defaults) {
-  const { features } = creatorSettings(state, defaults);
-  const saved = state.creatorSettings;
+export function creatorFeatures(state, config) {
+  const { features, billing, enabled } = creatorSettings(state, config);
+  const retained = state.creatorSettings?.retained;
   const profileIntake = features.profiles;
   const publicationIntake = profileIntake && features.publish;
   return {
-    ...defaults,
-    profiles: profileIntake || saved?.retained?.profiles === true,
-    assets: features.assets,
-    assetDistribution: features.assets || saved?.retained?.assets === true,
-    publish: publicationIntake || saved?.retained?.publish === true,
-    accepting: saved?.enabled !== false,
-    profileIntake,
-    publicationIntake,
+    ...features,
+    profiles: profileIntake || retained?.profiles === true,
+    assetDistribution: features.assets || retained?.assets === true,
+    publish: publicationIntake || retained?.publish === true,
+    accepting: enabled, profileIntake, publicationIntake,
+    paymentReady: billing.paymentReady, payoutReady: billing.payoutReady,
+    annualFeeVnd: billing.annualFeeVnd, feeBps: billing.feeBps,
   };
 }
 
-export function updateCreatorSettings(state, actor, input, defaults) {
-  const current = creatorSettings(state, defaults);
+export function updateCreatorSettings(state, actor, input, config) {
+  requireAdminPermission(actor, 'operations');
+  const current = creatorSettings(state, config);
   const changeFeature = Object.hasOwn(input, 'feature');
-  if (Object.keys(input).length !== (changeFeature ? 3 : 2) || typeof input.enabled !== 'boolean' ||
+  const changeBilling = Object.hasOwn(input, 'billing');
+  if (Object.keys(input).length !== (changeFeature ? 3 : 2) ||
+      (changeBilling ? changeFeature : typeof input.enabled !== 'boolean') ||
       (changeFeature && !featureNames.includes(input.feature)) ||
-      !Number.isSafeInteger(input.expectedRevision) || input.expectedRevision < 0)
-    throw localizedError(422, 'errors.validation');
+      !Number.isSafeInteger(input.expectedRevision) || input.expectedRevision < 0) invalid();
   if (input.expectedRevision !== current.revision) throw localizedError(409, 'errors.validation');
-  const before = creatorFeatures(state, defaults);
-  const next = {
-    ...state.creatorSettings,
-    revision: current.revision + 1,
-    updatedAt: new Date().toISOString(),
-  };
-  if (changeFeature) {
-    next.features = { ...next.features, [input.feature]: input.enabled };
-    next.retained = { profiles: before.profiles, publish: before.publish, assets: before.assetDistribution };
+  if (changeBilling || featureNames.slice(3).includes(input.feature)) requireAdminPermission(actor, 'finance');
+  const before = creatorFeatures(state, config);
+  const next = { ...state.creatorSettings, revision: current.revision + 1, updatedAt: new Date().toISOString() };
+  if (changeBilling) {
+    next.billing = config.update(state, input.billing);
+    const snapshot = ({ annualFeeVnd, feeBps, source }) => ({ annualFeeVnd, feeBps, source });
+    state.audit.push({ type: 'settings', actorId: actor.sub, decision: 'billing', revision: next.revision,
+      previousBilling: snapshot(current.billing), newBilling: snapshot(next.billing),
+      collectionKeysChanged: !!input.billing.credentials, payoutKeysChanged: !!input.billing.payoutCredentials, at: next.updatedAt });
   } else {
-    next.enabled = input.enabled;
-    next.activated = current.activated || input.enabled;
+    if (changeFeature) {
+      next.features = { ...next.features, [input.feature]: input.enabled };
+      next.retained = { profiles: before.profiles, publish: before.publish, assets: before.assetDistribution };
+    } else {
+      next.enabled = input.enabled;
+      next.activated = current.activated || input.enabled;
+    }
+    const wasEnabled = changeFeature ? current.features[input.feature] : current.enabled;
+    state.audit.push({ type: 'settings', actorId: actor.sub, decision: input.enabled ? 'enable' : 'pause',
+      ...(changeFeature && { feature: input.feature }),
+      from: wasEnabled ? 'enabled' : 'paused', to: input.enabled ? 'enabled' : 'paused',
+      revision: next.revision, at: next.updatedAt });
   }
   state.creatorSettings = next;
-  const wasEnabled = changeFeature ? current.features[input.feature] : current.enabled;
-  state.audit.push({ type: 'settings', actorId: actor.sub, decision: input.enabled ? 'enable' : 'pause',
-    ...(changeFeature && { feature: input.feature }),
-    from: wasEnabled ? 'enabled' : 'paused', to: input.enabled ? 'enabled' : 'paused',
-    revision: next.revision, at: next.updatedAt });
-  return { settings: creatorSettings(state, defaults), flags: creatorFeatures(state, defaults) };
+  return { settings: creatorSettings(state, config), flags: creatorFeatures(state, config) };
 }

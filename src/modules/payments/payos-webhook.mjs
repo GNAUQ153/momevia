@@ -1,4 +1,4 @@
-// Webhook payOS: xác minh chữ ký bằng payOS SDK rồi giao sự kiện cho Gói thiệp ghi nhận.
+// The selected payment handler authenticates the webhook with the payOS SDK.
 // URL đã đăng ký trong trang quản lý payOS nên giữ nguyên; muốn đổi phải cập nhật bên payOS trước khi deploy.
 import { Router, localizedError, parseJson, sendJson } from '../../shared/http.mjs';
 import { createPayOsProvider } from './providers.mjs';
@@ -44,7 +44,8 @@ export function createPayOsWebhookApp(options) {
   const webhook = new PayOsWebhook(options);
   const router = new Router();
   router.on('POST', PAYOS_WEBHOOK_ROUTE, async ({ req, res }) => {
-    const result = await webhook.handle(await parseJson(req, MAX_WEBHOOK_BYTES));
+    const body = await parseJson(req, MAX_WEBHOOK_BYTES);
+    const result = await (options.creatorWebhook?.(body) ?? webhook.handle(body));
     sendJson(res, 200, { received: true, processed: result.settled === true });
   });
   return { router, webhook };

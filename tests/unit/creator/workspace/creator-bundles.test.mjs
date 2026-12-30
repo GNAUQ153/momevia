@@ -11,12 +11,13 @@ import { registerCommerce } from '../../../../src/modules/creator/commerce-route
 import { browse, decide, hide, interact, live, publish, resolveReport, submit } from '../../../../src/modules/creator/community.mjs';
 import { approveCost, statement } from '../../../../src/modules/creator/ledger.mjs';
 import { orderView, placeOrder, quote, settleOrder, useLicense } from '../../../../src/modules/creator/orders.mjs';
-import { reviewItems } from '../../../../src/modules/creator/public-routes.mjs';
+import { registerCommunity, reviewItems } from '../../../../src/modules/creator/public-routes.mjs';
 import { approveSeller, settleSubscription, subscribe } from '../../../../src/modules/creator/subscription.mjs';
 import { hash } from '../../../../src/modules/designs/document-hash.mjs';
 import { createCardDesign } from '../../../../web/js/shared/card-studio/index.js';
 import { createDocument, validateDocument } from '../../../../web/js/shared/canvas/index.js';
 
+const payos = { sub: 'payos', role: 'system' };
 const author = { sub: 'private-author', role: 'sender' };
 const reader = { sub: 'private-reader', role: 'sender' };
 const moderator = { sub: 'private-moderator', role: 'admin' };
@@ -25,7 +26,8 @@ const approve = ({ id }) => ({ id, decision: 'approve', reason: '' });
 
 function fixture() {
   const ownerId = author.sub;
-  const state = { flags: { simulation: true, sales: true, assets: true, publish: true, feeBps: 500 },
+  const state = { flags: { profiles: true, subscription: true, paymentReady: true, accepting: true, sales: true,
+    assets: true, publish: true, feeBps: 500 },
     profiles: [{ userId: ownerId, name: 'Mây', handle: 'may', status: 'active', avatar: 'cat', bio: '' }],
     works: [], versions: [], assets: [], stickers: [], artworks: [], audit: [], approvals: [], memberships: [], subscriptions: [],
     usage: [], saves: [], follows: [], reports: [], costs: [], orders: [], quotes: [], ledger: [], payouts: [] };
@@ -44,8 +46,8 @@ function fixture() {
     revision: 2, status: 'approved', effect: { frameDelays: [50, 100], frameSpeed: 1.5 } });
   approveSeller(state, moderator, { userId: ownerId, expectedRevision: 0, decision: 'approve', reason: 'QA' });
   const { order } = subscribe(state, author, { mutationId: randomUUID(), amountVnd: 100 }, 100);
-  settleSubscription(state, moderator, { orderId: order.id, eventId: randomUUID(), reference: order.reference,
-    amountVnd: 100, currency: 'VND', environment: 'simulation', status: 'paid' });
+  settleSubscription(state, payos, { orderId: order.id, eventId: randomUUID(), reference: order.reference,
+    amountVnd: 100, currency: 'VND', environment: 'payos', status: 'paid' });
   const items = bundleLibrary(state, author).candidates.map(reference);
   const input = { id: null, expectedRevision: 0, title: 'Gói Nắng', description: 'Một bộ thiệp', topic: 'Hè',
     style: 'Sáng', priceVnd: 20000, items, rights: true };
@@ -65,7 +67,7 @@ function fixture() {
   return { state, input, items, save, send, review, release, publishFirst };
 }
 
-test('S08 bundle drafts can be incomplete but require owner, simulation, seller rights and source consent', () => {
+test('S08 bundle drafts can be incomplete but require owner, enabled sales, seller rights and source consent', () => {
   const { state, save, send, input, items } = fixture();
   const empty = save({ items: [], priceVnd: 0 });
   assert.throws(() => send(empty), { status: 422 });
@@ -85,15 +87,46 @@ test('S08 bundle drafts can be incomplete but require owner, simulation, seller 
     assert.throws(() => save(), { status: 403 });
     state.assets[0] = original;
   }
-  for (const key of ['sales', 'simulation', 'assets', 'publish']) {
+  for (const key of ['sales', 'profiles', 'assets', 'publish', 'accepting', 'paymentReady']) {
     state.flags[key] = false;
     assert.throws(() => save(), { status: 403 });
+    if (key !== 'profiles') assert.equal(bundleLibrary(state, author).canEdit, false);
     state.flags[key] = true;
   }
+  assert.equal(bundleLibrary(state, author).canEdit, true);
   state.approvals[0].status = 'suspended';
   assert.throws(() => save(), { status: 403 });
+  assert.equal(bundleLibrary(state, author).canEdit, false);
   assert.equal(state.bundles.length, 1);
   assert.equal(state.orders.length, 0);
+});
+
+test('S08 Bundle endpoints use the current flags after toggling sales without restarting the server', async () => {
+  const { state, input } = fixture();
+  const routes = new Map();
+  const router = { on(method, path, action) { routes.set(method + path, action); } };
+  const post = (path, action) => router.on('POST', path, action);
+  state.flags.sales = false;
+  registerCommunity(router, { publicationRouter: router, store: { read: action => action(state) }, resolveUser: () => author,
+    post, publicationPost: post, publicationIntake: post, assetPublicationIntake: post });
+  const submit = () => routes.get('POST/creator/bundles')(state, author, input);
+  const library = async () => {
+    let data;
+    await routes.get('GET/creator/bundles')({ res: {
+      writeHead(code) { assert.equal(code, 200); }, end(body) { data = JSON.parse(body); },
+    } });
+    return data;
+  };
+  assert.throws(submit, { status: 403 });
+  assert.equal((await library()).canEdit, false);
+  state.flags.sales = true;
+  assert.equal((await library()).canEdit, true);
+  const { bundle } = submit();
+  state.flags.feeBps = null;
+  const paused = await library();
+  assert.equal(paused.canEdit, false);
+  assert.deepEqual(paused.candidates, []);
+  assert.equal(paused.bundles[0].id, bundle.id);
 });
 
 test('S09 mixed bundle needs a decision for each exact pin, whole approval, approved cost and explicit publication', () => {
@@ -186,8 +219,8 @@ function checkout(state, row) {
   const create = () => placeOrder(state, reader, { quoteId: offer.id, mutationId: randomUUID() }).order;
   const order = create();
   const event = { orderId: order.id, eventId: randomUUID(), reference: state.orders[0].reference,
-    amountVnd: offer.amountVnd, currency: 'VND', status: 'paid', environment: 'simulation' };
-  const settle = () => settleOrder(state, moderator, event, true).order;
+    amountVnd: offer.amountVnd, currency: 'VND', status: 'paid', environment: 'payos' };
+  const settle = () => settleOrder(state, payos, event, true).order;
   return { request, offer, create, order, event, settle };
 }
 
@@ -196,10 +229,108 @@ function refunds(state, order) {
   registerCommerce({ on() {} }, { flags: {}, post: (url, handler) => {
     if (url.endsWith('/refunds')) postRefund = handler;
   } });
-  return (amountVnd, eventId = randomUUID()) => postRefund(state, moderator, { orderId: order.id, amountVnd, eventId, reason: 'QA' });
+  return (amountVnd, eventId = randomUUID()) => postRefund(state, moderator,
+    { orderId: order.id, amountVnd, eventId, reason: 'QA', bankReference: 'bank-' + eventId });
 }
 
-test('S10 one simulated order, six grants, one 600 VND fee and idempotent partial and final refunds', async () => {
+test('S10 An unset fee or a paused feature blocks new orders without changing an existing order', () => {
+  const { state, publishFirst } = fixture();
+  const row = publishFirst();
+  const { create, request, order, settle } = checkout(state, row);
+  for (const feeBps of [null, undefined, '500', 500.1, -1, 501]) {
+    state.flags.feeBps = feeBps;
+    assert.throws(() => quote(state, reader, request), { status: 403 });
+    assert.throws(create, { status: 403 });
+    assert.equal(state.orders.length, 1);
+  }
+  state.flags.feeBps = 0;
+  assert.equal(quote(state, reader, request).quote.amountVnd, order.amountVnd);
+  assert.throws(create, { status: 409 });
+  Object.assign(state.flags, { profiles: false, assets: false, publish: false, sales: false, accepting: false, feeBps: null });
+  assert.equal(placeOrder(state, reader, state.orders[0].requests[0]).order.id, order.id);
+  assert.equal(settle().status, 'paid');
+  assert.equal(statement(state, author.sub).feeVnd, 600);
+});
+
+test('S10 A payOS transaction is posted once and cannot be reused for another order or subscription', () => {
+  const { state, publishFirst } = fixture();
+  const { event } = checkout(state, publishFirst());
+  const row = state.orders[0];
+  assert.equal(row.environment, 'payos');
+  row.providerPaymentId = 'private-id';
+  row.checkoutUrl = 'https://pay.payos.vn.invalid/web/id';
+  assert.equal(orderView(row).checkoutUrl, undefined);
+  row.checkoutUrl = 'https://pay.payos.vn/web/id';
+  assert.equal(orderView(row).checkoutUrl, row.checkoutUrl);
+  assert.equal(orderView(row).providerPaymentId, undefined);
+  assert.throws(() => settleOrder(state, moderator, event, true), { status: 403 });
+  assert.throws(() => settleOrder(state, reader, event, true), { status: 403 });
+  assert.throws(() => settleOrder(state, { ...payos, sub: 'other' }, event, true), { status: 403 });
+  for (const patch of [{ currency: 'USD' }, { environment: 'simulation' }, { amountVnd: String(event.amountVnd) },
+    { amountVnd: 0.5 }, { eventId: ' ' }, { eventId: ' leading' }, { providerPaymentId: 'fake' }])
+    assert.throws(() => settleOrder(state, payos, { ...event, ...patch }, true), { status: 422 });
+  for (const patch of [{ reference: randomUUID() }, { amountVnd: event.amountVnd - 1 },
+    { eventId: state.subscriptions[0].evidence.eventId }])
+    assert.throws(() => settleOrder(state, payos, { ...event, ...patch }, true), { status: 409 });
+  assert.equal(state.ledger.length, 0);
+  event.eventId = 'Bank/1234 +5678';
+  assert.equal(settleOrder(state, payos, event, true).order.status, 'paid');
+  assert.equal(settleOrder(state, payos, event, true).order.checkoutUrl, undefined);
+  const second = checkout(state, publishFirst());
+  assert.throws(() => settleOrder(state, payos, { ...second.event, eventId: event.eventId }, true), { status: 409 });
+  assert.equal(state.ledger.length, 1);
+  assert.equal(state.orders[0].status, 'pending');
+  state.audit.push({ type: 'ledger', decision: 'refund', bankReference: 'private-reference', reason: 'private-note' });
+  assert.doesNotMatch(JSON.stringify(reviewItems(state, state.flags).audit), /private-reference|private-note|Bank\/1234/);
+});
+
+test('S10 Late bank confirmations are kept for review without issuing any grant', () => {
+  const { state, publishFirst } = fixture();
+  const { settle } = checkout(state, publishFirst());
+  state.orders[0].expiresAt = new Date(Date.now() - 1).toISOString();
+  assert.equal(settle().status, 'review');
+  assert.equal(settle().status, 'review');
+  assert.equal(state.orders[0].evidence.status, 'paid');
+  assert.equal(state.orders[0].items.some(item => item.license), false);
+  assert.equal(state.ledger.length, 0);
+});
+
+test('S10 A single paid work retains its grant after sales close and the seller subscription expires', async () => {
+  const { state } = fixture();
+  const version = state.versions[0];
+  const { workId } = version;
+  version.priceVnd = 20000;
+  approveCost(state, moderator, { workId, costVnd: 8000, sourceId: randomUUID(), expectedRevision: 0, reason: 'Approved' });
+  assert.equal(browse(state, reader, { price: 'paid' }, new Set([author.sub])).total, 0);
+  const { quote: offer } = quote(state, reader, { workId, versionId: version.id });
+  const { order } = placeOrder(state, reader, { quoteId: offer.id, mutationId: randomUUID() });
+  const event = { orderId: order.id, eventId: 'Bank reference/001', reference: state.orders[0].reference,
+    amountVnd: order.amountVnd, currency: 'VND', status: 'paid', environment: 'payos' };
+  state.flags.sales = state.flags.accepting = false;
+  const { order: paid } = settleOrder(state, payos, event, true);
+  assert.equal(paid.status, 'paid');
+  assert.equal(statement(state, author.sub).feeVnd, 600);
+  state.memberships = [];
+  state.works[0].publishedVersionId = null;
+  let created = 0;
+  const designs = { create() { created++; return { design: { id: 'saved' } }; } };
+  const use = () => useLicense({ update: action => action(state) }, designs, reader, paid.id);
+  assert.deepEqual(await use(), { designId: 'saved' });
+  assert.deepEqual(await use(), { designId: 'saved' });
+  assert.equal(created, 1);
+});
+
+test('S10 Settlement leaves the pending order untouched if the ledger cannot accept the credit', () => {
+  const { state, publishFirst } = fixture();
+  checkout(state, publishFirst()).settle();
+  const { settle } = checkout(state, publishFirst());
+  state.ledger[0].creditedVnd++;
+  const snapshot = structuredClone(state);
+  assert.throws(settle, { status: 409, code: 'LEDGER_UNBALANCED' });
+  assert.deepEqual(state, snapshot);
+});
+
+test('S10 one payOS order, six grants, one 600 VND fee and idempotent partial and final refunds', async () => {
   const { state, publishFirst } = fixture();
   const row = publishFirst();
   const { request, create, offer, settle } = checkout(state, row);

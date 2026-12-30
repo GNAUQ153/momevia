@@ -8,16 +8,16 @@ const ownerId = 'qa-seller';
 const workId = 'qa-work';
 const actor = { sub: ownerId, role: 'sender' };
 const admin = { sub: 'qa-admin', role: 'admin' };
-const reason = 'Simulation';
+const reason = 'Bank confirmation';
 const cost = { workId, sourceId: 'proof-A', costVnd: 8000, expectedRevision: 0, reason };
 const settle = { ownerId, eventId: 'release-1', reason };
 const payout = { mutationId: 'withdraw-1', amountVnd: 19400 };
 const sale = (id, amountVnd = 20000, feeBps = 500, costRevision = 1) =>
-  ({ id, workId, ownerId, amountVnd, feeBps, costRevision, status: 'paid', buyerId: 'qa-buyer-' + id });
+  ({ id, workId, ownerId, amountVnd, feeBps, costRevision, status: 'paid', environment: 'payos', buyerId: 'qa-buyer-' + id });
 const reverse = (orderId, amountVnd = 20000, eventId = 'refund-1') => ({ orderId, amountVnd, eventId, reason });
 
 function fixture(approved = true) {
-  const state = { works: [{ id: workId, ownerId }], ledger: [], costs: [], payouts: [], orders: [], audit: [] };
+  const state = { flags: { payouts: true, accepting: true }, works: [{ id: workId, ownerId }], ledger: [], costs: [], payouts: [], orders: [], audit: [] };
   if (approved) approveCost(state, admin, cost);
   return state;
 }
@@ -51,6 +51,7 @@ test('Q21 VND rounding uses cumulative positive profit and rejects unsafe or out
     refused(state, () => recordSale(state, sale('bad', amount)), 422);
   refused(state, () => recordSale(state, { ...sale('bad'), status: 'pending' }), 422);
   refused(state, () => recordSale(state, { ...sale('bad'), environment: 'production' }), 403);
+  refused(state, () => recordSale(state, { ...sale('bad'), environment: undefined }), 403);
 });
 
 test('Q22 Two serialized buyer commits share cost and duplicate attempts cannot rewrite evidence', () => {
@@ -153,10 +154,35 @@ test('Q24 An unknown transfer predating a refund may be reconciled exactly once'
   const { payout: held } = requestPayout(state, actor, payout);
   decidePayout(state, admin, { id: held.id, decision: 'unknown', eventId: 'sent', reason });
   refund(state, admin, reverse('a'));
+  state.flags.payouts = state.flags.accepting = false;
   const paid = { id: held.id, decision: 'paid', eventId: 'confirmed', reason };
   decidePayout(state, admin, paid);
   decidePayout(state, admin, paid);
   check(state, { heldVnd: 0, deficitVnd: 19400, withdrawnVnd: 19400 });
+});
+
+test('Q24 A delayed provider failure releases the old hold once even after pausing payouts and refunding', () => {
+  const state = fixture();
+  recordSale(state, sale('a'));
+  release(state, admin, settle);
+  for (const flag of ['payouts', 'accepting']) {
+    state.flags[flag] = false;
+    refused(state, () => requestPayout(state, actor, payout), 403);
+    state.flags[flag] = true;
+  }
+  const { payout: held } = requestPayout(state, actor, payout);
+  const sent = { id: held.id, decision: 'unknown', eventId: 'sending', reason };
+  decidePayout(state, admin, sent);
+  refund(state, admin, reverse('a'));
+  state.flags.payouts = state.flags.accepting = false;
+  assert.equal(requestPayout(state, actor, payout).payout.status, 'unknown');
+  check(state, { heldVnd: 19400, deficitVnd: 19400 });
+  const failure = { id: held.id, decision: 'failed', eventId: 'failed', reason };
+  decidePayout(state, admin, failure);
+  decidePayout(state, admin, failure);
+  assert.equal(decidePayout(state, admin, sent).payout.status, 'failed');
+  refused(state, () => decidePayout(state, admin, { ...failure, decision: 'paid', eventId: 'paid' }), 409);
+  check(state, { heldVnd: 0, deficitVnd: 0, availableVnd: 0, withdrawnVnd: 0 });
 });
 
 test('Q24 A confirmed failure releases exactly one hold; unbalanced data blocks payout', () => {

@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { localizedError } from '../../shared/http.mjs';
 
-// Simulation only. The caller serializes the verified order, license and ledger in one transaction.
+// The caller serializes the verified order, license and ledger in one transaction.
 const money = (n, min = 1) => Number.isSafeInteger(n) && n >= min && n <= 999_999_999;
+const validRate = value => Number.isSafeInteger(value) && value >= 0 && value <= 500;
 const id = value => typeof value === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,190}$/.test(value);
 const now = () => new Date().toISOString();
 
@@ -95,6 +96,12 @@ export function costFor(state, workId) {
   return row ? { ...row } : null;
 }
 
+// A configured 0% is valid. An absent rate cannot be used to sell a product.
+export function salesConfigured(flags) {
+  return flags?.sales === true && flags.profiles === true && flags.publish === true &&
+    flags.paymentReady !== false && validRate(flags.feeBps);
+}
+
 // Apply cost once to the oldest remaining revenue. Preserve each sale's rate and floor only the final VND total.
 function feeCeiling(rows, costVnd) {
   const refunds = new Map();
@@ -106,7 +113,7 @@ function feeCeiling(rows, costVnd) {
   for (const row of rows) {
     if (row.type !== 'sale') continue;
     const net = BigInt(row.amountVnd) - BigInt(refunds.get(row.orderId) ?? 0);
-    if (net < 0n || !Number.isSafeInteger(row.feeBps) || row.feeBps < 0 || row.feeBps > 500) conflict();
+    if (net < 0n || !validRate(row.feeBps)) conflict();
     const applied = remaining < net ? remaining : net;
     remaining -= applied;
     weighted += (net - applied) * BigInt(row.feeBps);
@@ -125,10 +132,10 @@ export function approveCost(state, admin, input) {
   const { workId, costVnd, sourceId, expectedRevision, reason } = input;
   if (!id(workId) || !money(costVnd, 0) || !id(sourceId) ||
     !Number.isSafeInteger(expectedRevision) || expectedRevision < 0 || expectedRevision >= 0xFFFFFFFF) invalid();
-  // One approved cost per product in the simulation. A bundle never inherits
+  // One approved cost per product. A bundle never inherits
   // component costs, and evidence cannot be claimed by a second product.
   const work = state.works.find(item => item.id === workId) ??
-    (state.flags?.simulation && state.bundleVersions?.find(item => item.workId === workId));
+    state.bundleVersions?.find(item => item.workId === workId);
   if (!work) missing();
   const { ownerId } = work;
   if (admin.sub === ownerId) forbidden();
@@ -155,12 +162,12 @@ export function recordSale(state, order) {
   if (!order || typeof order !== 'object') invalid();
   const { id: orderId, workId, ownerId, amountVnd, feeBps, costRevision } = order;
   if (order.status !== 'paid' || ![orderId, workId, ownerId].every(id) || !money(amountVnd) ||
-    !Number.isSafeInteger(feeBps) || feeBps < 0 || feeBps > 500 || !Number.isSafeInteger(costRevision)) invalid();
-  if (order.buyerId === ownerId || (order.environment !== undefined && order.environment !== 'simulation')) forbidden();
+    !validRate(feeBps) || !Number.isSafeInteger(costRevision)) invalid();
+  if (!id(order.buyerId) || order.buyerId === ownerId || order.environment !== 'payos') forbidden();
   const sale = { type: 'sale', orderId, workId, ownerId, amountVnd, feeBps, costRevision };
   const bundle = order.kind === 'bundle';
   if (bundle) {
-    if (!state.flags?.simulation || !id(order.versionId) || order.environment !== 'simulation') forbidden();
+    if (!id(order.versionId)) forbidden();
     Object.assign(sale, { kind: 'bundle', versionId: order.versionId });
   }
   const prior = state.ledger.find(row => row.type === 'sale' && row.orderId === orderId);
@@ -175,7 +182,7 @@ export function recordSale(state, order) {
   // Only collect this sale's marginal fee. An earlier correction or waiver cannot be billed retroactively.
   const feeVnd = feeCeiling([...rows, sale], cost.costVnd) - feeCeiling(rows, cost.costVnd);
   const creditedVnd = amountVnd - feeVnd;
-  return append(state, { ...sale, feeVnd, creditedVnd, pendingVnd: creditedVnd }, null, 'verified_simulation');
+  return append(state, { ...sale, feeVnd, creditedVnd, pendingVnd: creditedVnd }, null, 'verified_payos');
 }
 
 export function refund(state, admin, input) {
@@ -227,6 +234,7 @@ export function requestPayout(state, actor, input) {
     if (prior.amountVnd !== amountVnd) conflict();
     return { payout: payoutView(prior) };
   }
+  if (!state.flags?.payouts || state.flags.accepting === false) forbidden();
   if (amountVnd > account(state, ownerId).availableVnd) fail(409, 'PAYOUT_INSUFFICIENT');
   const at = now();
   const payout = { id: randomUUID(), ownerId, mutationId, amountVnd, status: 'held', createdAt: at, updatedAt: at };

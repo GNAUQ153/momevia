@@ -5,9 +5,10 @@ import { createCardDesign, UPLOADED_STICKER } from '../../../web/js/shared/card-
 import { localizedError } from '../../shared/http.mjs';
 import { fields, uuid } from '../designs/errors.mjs';
 import { hash } from '../designs/document-hash.mjs';
+import { paymentReference } from '../payments/settlement-evidence.mjs';
 import { live } from './community.mjs';
-import { costFor, recordSale } from './ledger.mjs';
-import { seller } from './subscription.mjs';
+import { costFor, recordSale, salesConfigured } from './ledger.mjs';
+import { checkoutFields, seller } from './subscription.mjs';
 import { bundleMediaDir, intactBundle, liveBundle, publicBundle, validBundle } from './bundles.mjs';
 import { copyArtwork } from './media/attachments.mjs';
 
@@ -15,11 +16,13 @@ const invalid = () => { throw localizedError(422, 'errors.validation'); };
 const conflict = () => { throw localizedError(409, 'errors.validation'); };
 const denied = () => { throw localizedError(403, 'errors.forbidden'); };
 const missing = () => { throw localizedError(404, 'errors.notFound'); };
-const expired = row => Date.parse(row.expiresAt) <= Date.now();
+const expired = row => !(Date.now() < Date.parse(row.expiresAt));
+const amount = value => Number.isSafeInteger(value) && value > 0 && value <= 999_999_999;
 
 export function orderView(row) {
   const { id, title, status, amountVnd, expiresAt, refundedVnd } = row;
   const view = { id, title, amountVnd, refundedVnd, expiresAt, status: status === 'pending' && expired(row) ? 'expired' : status };
+  Object.assign(view, checkoutFields(row, view.status));
   if (row.kind === 'bundle') Object.assign(view, { kind: row.kind, scope: row.scope,
     items: row.items.map(({ kind, title, id, license }) => ({ kind, title, id, used: Boolean(license?.designId) })) });
   return view;
@@ -27,13 +30,13 @@ export function orderView(row) {
 
 export function purchase(state, actor, id) {
   if (actor.role !== 'sender') denied();
-  return state.orders.find(order => order.id === id && order.buyerId === actor.sub) ?? missing();
+  return state.orders.find(order => order.id === id && order.buyerId === actor.sub && order.environment === 'payos') ?? missing();
 }
 
 function bundleOffer(state, buyerId, version) {
   const owned = new Set();
   for (const row of state.orders) {
-    if (row.buyerId !== buyerId || row.status !== 'paid') continue;
+    if (row.buyerId !== buyerId || row.status !== 'paid' || row.environment !== 'payos') continue;
     if (row.kind === 'bundle') {
       const prior = state.bundleVersions.find(v => v.id === row.versionId && v.digest === row.bundleDigest);
       for (const item of prior?.items ?? []) owned.add(item.hash ?? item.id);
@@ -49,15 +52,16 @@ function bundleOffer(state, buyerId, version) {
 export function quote(state, actor, input) {
   const bundle = input && Object.hasOwn(input, 'bundleId');
   fields(input, [bundle ? 'bundleId' : 'workId', 'versionId']);
-  if (!state.flags.sales || actor.role !== 'sender') denied();
+  if (!salesConfigured(state.flags) || actor.role !== 'sender') denied();
   const version = bundle ? liveBundle(state, input.bundleId) : live(state, input.workId);
-  if (!version.priceVnd || version.ownerId === actor.sub || !seller(state, version.ownerId).canSell) denied();
-  const existing = state.orders.find(item => item.buyerId === actor.sub && item.versionId === version.id && item.status === 'paid');
+  if (!amount(version.priceVnd) || version.ownerId === actor.sub || !seller(state, version.ownerId).canSell) denied();
+  const existing = state.orders.find(item => item.buyerId === actor.sub && item.versionId === version.id &&
+    item.environment === 'payos' && item.status === 'paid');
   if (existing && version.id === input.versionId) return { existing: orderView(existing) };
   if (state.flags.accepting === false || state.flags.publicationIntake === false) throw localizedError(403, 'creator.settings.pausedError');
   if (bundle && !state.flags.assets) denied();
   const cost = costFor(state, version.workId);
-  if (version.id !== input.versionId || !cost) conflict();
+  if (version.id !== input.versionId || cost?.ownerId !== version.ownerId) conflict();
   const row = { id: randomUUID(), buyerId: actor.sub, ownerId: version.ownerId, versionId: version.id,
     title: version.title, workId: version.workId, amountVnd: version.priceVnd, feeBps: state.flags.feeBps,
     costRevision: cost.revision, expiresAt: new Date(Date.now() + 300000).toISOString() };
@@ -72,24 +76,27 @@ function matches(state, row) {
   const bundle = row.kind === 'bundle';
   const work = (bundle ? state.bundles : state.works)?.find(w => w.id === row.workId);
   const version = (bundle ? state.bundleVersions : state.versions)?.find(v => v.id === row.versionId);
-  return work?.publishedVersionId === row.versionId && version?.status === 'approved' &&
+  const cost = costFor(state, row.workId);
+  return work?.publishedVersionId === row.versionId && work.ownerId === row.ownerId && version?.status === 'approved' &&
+    amount(row.amountVnd) && row.ownerId !== row.buyerId &&
     version.ownerId === row.ownerId && version.workId === row.workId && version.priceVnd === row.amountVnd &&
-    (bundle ? state.flags.simulation && work.ownerId === row.ownerId && row.bundleDigest === version.digest &&
+    (bundle ? row.bundleDigest === version.digest &&
       row.scope === version.scope && validBundle(state, version) && row.items.length === version.items.length :
       validArtwork(state, version) && version.digest === hash(version.document)) && seller(state, row.ownerId).canSell &&
-    costFor(state, row.workId)?.revision === row.costRevision;
+    cost?.ownerId === row.ownerId && cost.revision === row.costRevision;
 }
 
 export function placeOrder(state, actor, input) {
   fields(input, ['quoteId', 'mutationId']);
-  if (actor.role !== 'sender' || !state.flags.sales) denied();
+  if (actor.role !== 'sender') denied();
   const mutationId = uuid(input.mutationId);
-  const own = state.orders.filter(row => row.buyerId === actor.sub);
+  const own = state.orders.filter(row => row.buyerId === actor.sub && row.environment === 'payos');
   const previous = own.find(row => row.requests.some(request => request.mutationId === mutationId));
   if (previous) {
     if (!previous.requests.some(request => request.mutationId === mutationId && request.quoteId === input.quoteId)) conflict();
     return { order: orderView(previous) };
   }
+  if (!salesConfigured(state.flags)) denied();
   if (state.flags.accepting === false || state.flags.publicationIntake === false) throw localizedError(403, 'creator.settings.pausedError');
   const offer = state.quotes.find(row => row.buyerId === actor.sub && row.id === input.quoteId);
   if (offer?.kind === 'bundle' && (!state.flags.assets || !state.flags.publish)) denied();
@@ -106,7 +113,7 @@ export function placeOrder(state, actor, input) {
     const version = state.bundleVersions.find(v => v.id === offer.versionId);
     if (hash(offer.items) !== hash(bundleOffer(state, actor.sub, version).items)) conflict();
   }
-  const row = { ...offer, id: randomUUID(), reference: randomUUID(), status: 'pending', environment: 'simulation',
+  const row = { ...offer, id: randomUUID(), reference: randomUUID(), status: 'pending', environment: 'payos', currency: 'VND',
     requests: [request], createdAt: new Date().toISOString(), refundedVnd: 0,
     expiresAt: new Date(Date.now() + 1800000).toISOString() };
   if (offer.kind === 'bundle') row.items = offer.items.map(item => ({ ...item, id: randomUUID() }));
@@ -116,33 +123,34 @@ export function placeOrder(state, actor, input) {
 }
 
 export function settleOrder(state, actor, input, accountsActive) {
-  if (actor.role !== 'admin') denied();
+  if (actor?.role !== 'system' || actor.sub !== 'payos') denied();
   fields(input, ['orderId','eventId','reference','amountVnd','status','currency','environment']);
   const order = state.orders.find(row => row.id === input.orderId);
   if (!order) missing();
-  if ([order.buyerId, order.ownerId].includes(actor.sub)) denied();
-  if (input.currency !== 'VND' || input.environment !== 'simulation' || !['paid','failed'].includes(input.status)) invalid();
-  uuid(input.eventId);
-  if (order.reference !== input.reference || order.amountVnd !== input.amountVnd || order.environment !== 'simulation') conflict();
+  if (input.currency !== 'VND' || input.environment !== 'payos' || !['paid','failed'].includes(input.status) ||
+      !amount(input.amountVnd) || !paymentReference(input.eventId)) invalid();
+  uuid(input.reference, 'reference');
+  if (order.reference !== input.reference || order.amountVnd !== input.amountVnd ||
+      order.environment !== 'payos' || order.currency !== 'VND') conflict();
   if (state.subscriptions.some(row => row.reference === input.reference || row.evidence?.eventId === input.eventId)) conflict();
   if (order.evidence && hash(order.evidence) === hash(input)) return { order: orderView(order) };
-  if (order.status !== 'pending' || state.orders.some(row => row.evidence?.eventId === input.eventId)) conflict();
-  order.evidence = { ...input };
-  order.settledAt = new Date().toISOString();
-  order.status = input.status;
+  if (!['pending', 'expired', 'review'].includes(order.status) || order.evidence || order.reconciliation ||
+      state.orders.some(row => row.evidence?.eventId === input.eventId)) conflict();
+  const settlement = { evidence: { ...input }, settledAt: new Date().toISOString(), status: input.status };
   if (input.status === 'paid') {
-    if (!accountsActive || expired(order) || !matches(state, order)) order.status = 'review';
+    if (order.status !== 'pending' || accountsActive !== true || expired(order) || !matches(state, order)) settlement.status = 'review';
     else {
-      recordSale(state, order);
-      const grant = () => ({ mutationId: randomUUID(), grantedAt: order.settledAt, designId: null });
+      const grant = () => ({ mutationId: randomUUID(), grantedAt: settlement.settledAt, designId: null });
       if (order.kind === 'bundle') {
         // The aggregate transaction commits the single ledger entry and all grants together.
         const version = state.bundleVersions.find(v => v.id === order.versionId);
-        order.items = order.items.map((item, index) => ({ ...item,
+        settlement.items = order.items.map((item, index) => ({ ...item,
           license: { ...grant(), pinId: version.items[index].id } }));
-      } else order.license = grant();
+      } else settlement.license = grant();
+      recordSale(state, { ...order, ...settlement });
     }
   }
+  Object.assign(order, settlement);
   state.audit.push({ type: 'purchase', actorId: actor.sub, orderId: order.id, decision: order.status, at: order.settledAt });
   return { order: orderView(order) };
 }
@@ -153,8 +161,8 @@ function grantFor(order, itemId) {
   return order.license;
 }
 
-// The simulation starts one personal draft per purchased item. It never imports
-// the Creator's file into the buyer's library or exposes the source identifier.
+// Start one personal draft per purchased item. Never import
+// the Creator's file into the buyer's library or expose the source identifier.
 function elementDraft(pin) {
   const document = createDocument({ presetId: 'envelope-basic' });
   const studio = document.cardStudio = createCardDesign();
@@ -175,7 +183,7 @@ function licensedSource(state, order, license) {
   let pin;
   if (order.kind === 'bundle') {
     const version = state.bundleVersions?.find(v => v.id === order.versionId && v.workId === order.workId && v.ownerId === order.ownerId);
-    if (!state.flags.simulation || !intactBundle(version) || version.digest !== order.bundleDigest ||
+    if (!intactBundle(version) || version.digest !== order.bundleDigest ||
         version.scope !== order.scope || version.items.length !== order.items.length) conflict();
     pin = version.items.find(item => item.id === license.pinId);
     if (!pin) conflict();

@@ -8,7 +8,7 @@ import { registerCommerce } from '../../../../src/modules/creator/commerce-route
 test('D06 a quota denial releases only its own attempt, preserving concurrent or unknown reservations', async () => {
   const actor = { role: 'sender', sub: 'buyer' };
   const order = { id: 'order', ownerId: 'author', buyerId: actor.sub, versionId: 'v1', workId: 'work',
-    status: 'paid', license: { mutationId: randomUUID() } };
+    status: 'paid', environment: 'payos', license: { mutationId: randomUUID() } };
   const version = { id: 'v1', ownerId: 'author', workId: 'work', artwork: [{ id: randomUUID() }], document: {}, digest: hash({}) };
   const state = { versions: [version], orders: [order], usage: [], audit: [] };
   const store = { update: task => task(state) };
@@ -29,7 +29,7 @@ test('D06 a quota denial releases only its own attempt, preserving concurrent or
 test('A lost Designs response retains the reservation, blocks refunds and recovers the original mutation', async () => {
   const actor = { role: 'sender', sub: 'buyer' };
   const order = { id: 'order', ownerId: 'author', buyerId: actor.sub, versionId: 'v1', workId: 'work',
-    status: 'paid', license: { mutationId: randomUUID() } };
+    status: 'paid', environment: 'payos', license: { mutationId: randomUUID() } };
   const version = { id: 'v1', ownerId: 'author', workId: 'work', document: {}, digest: hash({}) };
   const state = { versions: [version], orders: [order], usage: [], audit: [] };
   const store = { update: task => task(state) };
@@ -46,7 +46,9 @@ test('A lost Designs response retains the reservation, blocks refunds and recove
   const issue = () => useLicense(store, designs, actor, order.id);
   await assert.rejects(issue(), /lost response/);
   assert(order.license.reservedAt);
-  assert.throws(() => reverse(state, { role: 'admin', sub: 'admin' }, { orderId: order.id }), { status: 409 });
+  assert.throws(() => reverse(state, { role: 'admin', sub: 'admin' }, {
+    orderId: order.id, eventId: randomUUID(), reason: 'Refund', amountVnd: 100, bankReference: 'bank-ref-123',
+  }), { status: 409 });
   assert.deepEqual(await issue(), { designId: 'saved' });
   assert.deepEqual(await issue(), { designId: 'saved' });
   assert.deepEqual(calls, [order.license.mutationId, order.license.mutationId]);

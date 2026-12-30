@@ -9,7 +9,8 @@ import { prepareAsset, saveAsset, listAssets, readAsset, archiveAsset, downloadA
 import { prepareAvatar, readAvatar, saveCreatorProfile } from './media/avatars.mjs';
 import { originalDraft, requireCreator, saveWork, workSummary } from './works.mjs';
 import { registerCommerce } from './commerce-routes.mjs';
-import { registerMembership, simulationFlags } from './membership-routes.mjs';
+import { billingConfig } from './payment-settings.mjs';
+import { registerMembership } from './membership-routes.mjs';
 import { seller } from './subscription.mjs';
 import { registerCommunity, reviewItems } from './public-routes.mjs';
 import { creatorStore } from './store.mjs';
@@ -26,21 +27,18 @@ function sendDownload(res, { bytes, name, mime, playback }) {
   res.end(bytes);
 }
 
-export function registerCreatorRoutes(router, { resolveUser, currentAccount, activeSender, designs, supported, mode, mysqlClient, env = process.env }) {
-  const flags = { profiles: supported && env.CREATOR_PROFILES === 'true', assets: supported && env.CREATOR_ASSETS === 'true',
-    publish: supported && env.COMMUNITY_PUBLISH === 'true' };
-  Object.assign(flags, supported ? simulationFlags(env) : { simulation: false, subscription: false });
-  const feeBps = Number(env.CREATOR_QA_FEE_BPS);
-  flags.sales = flags.simulation && flags.profiles && flags.publish && env.COMMUNITY_SALES === 'true' && !!env.CREATOR_QA_FEE_BPS &&
-    Number.isInteger(feeBps) && feeBps >= 0 && feeBps <= 500;
-  flags.payouts = flags.simulation && env.CREATOR_PAYOUTS === 'true';
-  if (flags.sales) flags.feeBps = feeBps;
+export function registerCreatorRoutes(router, { resolveUser, currentAccount, activeSender, designs, supported, mode, mysqlClient,
+  env = process.env, secret = env.INTERNAL_SERVICE_KEY, baseUrl = env.PUBLIC_BASE_URL || 'http://localhost:4100',
+  providerFactory, payoutFactory }) {
   if (!supported) {
-    router.on('GET', '/creator/features', ({ res }) => sendJson(res, 200, flags));
+    router.on('GET', '/creator/features', ({ res }) => sendJson(res, 200, {
+      profiles: false, assets: false, publish: false, subscription: false, sales: false, payouts: false,
+    }));
     return;
   }
-  const store = creatorStore({ mode, mysqlClient, flags: state => creatorFeatures(state, flags) });
-  const featureFlags = async () => creatorFeatures({ creatorSettings: await store.readSettings() }, flags);
+  const config = billingConfig({ env, secret, baseUrl });
+  const store = creatorStore({ mode, mysqlClient, flags: state => creatorFeatures(state, config) });
+  const featureFlags = async () => creatorFeatures({ creatorSettings: await store.readSettings() }, config);
   router.on('GET', '/creator/features', async ({ res }) => {
     res.setHeader('cache-control', 'no-store');
     sendJson(res, 200, await featureFlags());
@@ -80,7 +78,8 @@ export function registerCreatorRoutes(router, { resolveUser, currentAccount, act
       requireFeature(state.flags, feature, intake);
       return handler(state, current, input, { ...context, user, prepared, tx });
     });
-    sendJson(res, 200, result);
+    // Provider I/O starts only after reservation and authorization have committed.
+    sendJson(res, 200, typeof result === 'function' ? await result() : result);
   });
   const post = registerPost(null, false);
   const workIntake = registerPost(['profiles', 'assets'], true);
@@ -88,15 +87,14 @@ export function registerCreatorRoutes(router, { resolveUser, currentAccount, act
     const actor = requireAdminPermission(await principal(req), 'operations');
     const state = { creatorSettings: await store.readSettings() };
     res.setHeader('cache-control', 'private, no-store');
-    sendJson(res, 200, { viewerId: actor.sub, settings: creatorSettings(state, flags), flags: creatorFeatures(state, flags) });
+    sendJson(res, 200, { viewerId: actor.sub, settings: creatorSettings(state, config), flags: creatorFeatures(state, config) });
   });
   post('/admin/community/settings', (state, actor, input) => ({
-    viewerId: actor.sub, ...updateCreatorSettings(state, actor, input, flags),
+    viewerId: actor.sub, ...updateCreatorSettings(state, actor, input, config),
   }), 'operations');
-  if (flags.simulation) {
-    registerMembership(router, { post, workIntake, store, flags, activeSender, principal, env });
-    registerCommerce(router, { post, store, flags, activeSender, principal, designs, limit, currentAccount });
-  }
+  const payments = registerCommerce(router, { post, store, config, activeSender, principal, designs, limit, currentAccount,
+    mysqlClient: mode === 'mysql' ? mysqlClient : null, providerFactory, payoutFactory });
+  registerMembership(router, { post, workIntake, store, payments, activeSender, principal });
   const profileRouter = scopedRouter('profiles');
   const publicationRouter = scopedRouter('publish');
   const assetRouter = scopedRouter('assets');
@@ -121,7 +119,7 @@ export function registerCreatorRoutes(router, { resolveUser, currentAccount, act
     });
   } };
   registerGet(identityRouter)('/creator/me', actor => store.read(state => ({
-    ...me(state, actor), ...(state.flags.profiles && flags.simulation ? seller(state, actor.sub) : {}), flags: state.flags,
+    ...me(state, actor), ...(state.flags.profiles ? seller(state, actor.sub) : {}), flags: state.flags,
   })));
   {
     const dir = dataPath('designs', 'creator-assets');
@@ -256,12 +254,12 @@ export function registerCreatorRoutes(router, { resolveUser, currentAccount, act
     workIntake('/creator/works', (state, actor, input, { prepared }) => saveWork(state, actor, input, prepared),
       null, async (actor, input) => { await creator(actor); return designs.get(actor, input.designId); });
   }
-  registerCommunity(profileRouter, { publicationRouter, store, flags, post: profilePost, publicationPost,
+  registerCommunity(profileRouter, { publicationRouter, store, post: profilePost, publicationPost,
     publicationIntake, assetPublicationIntake, designs, resolveUser, limit, activeSender, currentAccount });
   profileRouter.on('GET', '/admin/community/reviews', async ({ req, res }) => {
     const actor = requireAdminPermission(await principal(req), 'moderation');
     sendJson(res, 200, await store.read(state => ({ viewerId: actor.sub, profiles: state.profiles, ...reviewItems(state, state.flags) })));
   });
   profilePost('/admin/community/profile', reviewProfile, 'moderation');
-  return { close: () => limit.close() };
+  return { close: () => limit.close(), sharedWebhook: payments.sharedWebhook };
 }

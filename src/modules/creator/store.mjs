@@ -2,8 +2,25 @@ import { JsonRepository } from '../../shared/storage.mjs';
 import { dataPath } from '../../shared/paths.mjs';
 import { localizedError } from '../../shared/http.mjs';
 
-// Pilot only. Never share this JSON writer between processes. Media lives outside the manifest.
+// Never share this JSON writer between processes. Media lives outside the manifest.
 const empty = () => ({ quotes: [], orders: [], costs: [], ledger: [], payouts: [], memberships: [], subscriptions: [], approvals: [], profiles: [], audit: [], assets: [], artworks: [], stickers: [], works: [], versions: [], reports: [], follows: [], saves: [], usage: [] });
+
+// Earlier financial rows came exclusively from test runs. Preserve them verbatim
+// without letting old balances, grants, quotes or approvals authorize live payments.
+function restore(payload) {
+  const state = { ...empty(), ...payload };
+  if (state.commerceVersion === undefined) {
+    const legacy = {};
+    for (const name of ['quotes', 'orders', 'costs', 'ledger', 'payouts', 'memberships', 'subscriptions', 'approvals']) {
+      if (state[name].length) legacy[name] = state[name];
+      state[name] = [];
+    }
+    if (Object.keys(legacy).length) state.archivedPilotCommerce = legacy;
+    state.commerceVersion = 1;
+  }
+  if (state.commerceVersion !== 1) throw localizedError(503, 'errors.unavailable');
+  return state;
+}
 
 export function creatorStore({ mode, mysqlClient, flags = {} }) {
   const runtime = state => Object.defineProperty(state, 'flags', {
@@ -16,7 +33,7 @@ export function creatorStore({ mode, mysqlClient, flags = {} }) {
       return mysqlClient.withTransaction(async connection => {
         const [[row]] = await connection.execute('SELECT payload FROM creator_community_state WHERE id=1' + (write ? ' FOR UPDATE' : ''));
         if (!row) throw localizedError(503, 'errors.unavailable');
-        const state = { ...empty(), ...parsePayload(row.payload) };
+        const state = restore(parsePayload(row.payload));
         const result = await task(runtime(state), connection);
         if (write) await connection.execute('UPDATE creator_community_state SET payload=? WHERE id=1', [JSON.stringify(state)]);
         return result;
@@ -24,7 +41,7 @@ export function creatorStore({ mode, mysqlClient, flags = {} }) {
     }
     if (mode !== 'json') throw localizedError(503, 'errors.unavailable');
     json ??= new JsonRepository(dataPath('designs', 'creator-community.json'), empty());
-    const state = { ...empty(), ...json.read() };
+    const state = restore(json.read());
     const result = await task(runtime(state));
     if (write) json.write(state);
     return result;

@@ -126,6 +126,8 @@ async function assembleHttpApp(
   const designs = (modules.designs = await designsApp(config, { resolveUser, mysqlClient }));
   modules.creator =
     registerCreatorRoutes(designs.router, {
+      secret: config.internalKey,
+      baseUrl: config.baseUrl,
       resolveUser,
       designs: designs.service,
       mode: designs.profile.mode,
@@ -219,8 +221,9 @@ async function assembleHttpApp(
   // Đơn payOS quá hạn thanh toán (10 phút) được đối soát và đóng tự động mỗi phút.
   if (cardPlans.service.paymentMethod() === 'payos') cardPlans.service.startExpirySweep();
   designs.service.cardPlans = gifts.service.cardPlans = cardPlans.service;
-  // payOS chỉ còn phục vụ Gói thiệp: webhook đã ký được giao thẳng cho dịch vụ gói.
+  // Shared payOS endpoint. Creator codes are independent of Card Plan orders.
   modules.payments = createPayOsWebhookApp({
+    creatorWebhook: modules.creator.sharedWebhook,
     settle: (event) => cardPlans.service.settleWebhook(event),
     env: paymentEnv ?? process.env,
     provider: paymentProviders?.payos,

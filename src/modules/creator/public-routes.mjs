@@ -43,8 +43,14 @@ export function reviewItems(state, flags) {
     id: row.id, status: row.status, revision: row.revision, effect: row.effect,
     handle: state.profiles.find(p => p.userId === row.ownerId)?.handle,
   })) : [];
-  const audit = state.audit.slice(-100).map(entry => ({ ...entry, preview: auditPreview(state, flags, entry) }));
-  const bundles = flags.simulation ? (state.bundleVersions ?? []).filter(row => ['pending', 'approved'].includes(row.status))
+  // Moderation history must not expose payment evidence, private bank details or finance notes.
+  const audit = state.audit.slice(-100).map(entry => {
+    const { type, decision, at } = entry;
+    if (['cost', 'ledger', 'purchase', 'subscription', 'reconciliation', 'payout', 'refund'].includes(type))
+      return { type, decision, at };
+    return { ...entry, preview: auditPreview(state, flags, entry) };
+  });
+  const bundles = flags.publish ? (state.bundleVersions ?? []).filter(row => ['pending', 'approved'].includes(row.status))
     .map(row => ({ ...bundleView(row), handle: state.profiles.find(p => p.userId === row.ownerId)?.handle })) : [];
   return { versions, stickers, artwork, bundles, reports: state.reports.filter(r => r.status === 'pending'), audit };
 }
@@ -65,7 +71,7 @@ function sendImage(res, bytes) {
   res.end(bytes);
 }
 
-function registerBundles(router, { store, flags, post, intakePost, designs, resolveUser, activeSender }) {
+function registerBundles(router, { store, post, intakePost, designs, resolveUser, activeSender }) {
   const check = (state, version, tx) => checkBundleMedia(state, version, document => checkResources(designs, document, tx));
   router.on('GET', '/creator/bundles', async ({ req, res }) => {
     const actor = await resolveUser(req);
@@ -92,7 +98,6 @@ function registerBundles(router, { store, flags, post, intakePost, designs, reso
     }
     return result;
   }, 'moderation', null, 262144);
-  if (!flags.sales) return;
   intakePost('/creator/bundles', saveBundle, null, null, 262144);
   intakePost('/creator/bundles/:id/submit', async (state, actor, input, { params, tx }) => {
     const result = submit(state, actor, params.id, input, true);
@@ -106,9 +111,9 @@ function registerBundles(router, { store, flags, post, intakePost, designs, reso
   });
 }
 
-export function registerCommunity(router, { publicationRouter, store, flags, post, publicationPost,
+export function registerCommunity(router, { publicationRouter, store, post, publicationPost,
   publicationIntake, assetPublicationIntake, designs, resolveUser, limit, activeSender, currentAccount }) {
-  if (flags.simulation) registerBundles(router, { store, flags, post, intakePost: assetPublicationIntake, designs, resolveUser, activeSender });
+  registerBundles(router, { store, post, intakePost: assetPublicationIntake, designs, resolveUser, activeSender });
   post('/admin/community/reports/:id', (state, actor, input, { params }) =>
     resolveReport(state, actor, params.id, input), 'moderation');
   post('/creator/works/:id/hide', (state, actor, input, { params }) => hide(state, actor, params.id, input));
@@ -117,7 +122,6 @@ export function registerCommunity(router, { publicationRouter, store, flags, pos
     requireAdminPermission(await resolveUser(req), 'moderation');
     const snapshot = await store.read(state => state.versions.find(v => v.id === params.id));
     if (snapshot) return cover(res, snapshot);
-    if (!flags.simulation) throw missing();
     sendImage(res, await store.read(state => bundleItemPreview(state,
       state.bundleVersions?.find(v => v.id === params.id)?.items[0], true)));
   });
@@ -160,8 +164,10 @@ export function registerCommunity(router, { publicationRouter, store, flags, pos
     const query = Object.fromEntries(url.searchParams);
     sendJson(res, 200, await store.read(async (state, tx) => {
       const inactive = new Set();
-      if (flags.sales && state.bundles?.length) {
-        const owners = new Set(state.bundles.filter(row => row.publishedVersionId).map(row => row.ownerId));
+      if (state.flags.sales) {
+        const paid = new Set(state.versions.filter(row => row.priceVnd > 0).map(row => row.id));
+        const owners = new Set(state.works.filter(row => paid.has(row.publishedVersionId)).map(row => row.ownerId));
+        for (const bundle of state.bundles ?? []) if (bundle.publishedVersionId) owners.add(bundle.ownerId);
         for (const id of owners) if (!await activeSender(id, tx)) inactive.add(id);
       }
       return { ...browse(state, actor, query, inactive), viewerId: actor?.sub ?? null };
@@ -170,7 +176,11 @@ export function registerCommunity(router, { publicationRouter, store, flags, pos
   publicationRouter.on('GET', '/community/works/:id/cover', async ({ res, url, params }) => {
     const versionId = url.searchParams.get('versionId');
     const result = await store.read(async (state, tx) => {
-      if (!state.bundles?.some(row => row.id === params.id)) return live(state, params.id);
+      if (!state.bundles?.some(row => row.id === params.id)) {
+        const version = live(state, params.id);
+        if (version.priceVnd && !await activeSender(version.ownerId, tx)) throw missing();
+        return version;
+      }
       const bundle = liveBundle(state, params.id);
       if (bundle.id !== versionId || !await activeSender(bundle.ownerId, tx)) throw missing();
       return bundleItemPreview(state, bundle.items[0], true);

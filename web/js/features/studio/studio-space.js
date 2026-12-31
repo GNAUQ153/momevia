@@ -3,6 +3,9 @@ import { buttonMarkup, inputMarkup } from '../../ui/controls.js';
 import { attr, message, onLocaleChange, setText, t, text } from '../../core/i18n.js';
 import { mountDraftThumbnails } from './draft-thumbnails.js';
 
+// Chế độ Tất cả (không tìm kiếm) chỉ xem trước vài mục đầu của mỗi nhóm; CSS ẩn phần còn lại theo data-studio-view.
+export const STUDIO_OVERVIEW_ITEMS = 3;
+
 export const studioSpaceFilters = Object.freeze([
   { id: 'all', key: 'studio.space.filter.all', symbol: 'layers' },
   { id: 'drafts', endpoint: 'drafts', key: 'studio.space.filter.drafts', symbol: 'pencil' },
@@ -92,9 +95,15 @@ export function mountStudioSpace(root, { get, views, ownerId, recoverDraft }) {
   const sections = studioSpaceFilters.slice(1).map(type => {
     const data = root.querySelector('#studio-' + type.id + '-section');
     const wrapper = data.closest('section');
-    return { ...type, data, wrapper, heading: wrapper.querySelector('h2'), status: 'loading', page: 1 };
+    return { ...type, data, wrapper, heading: wrapper.querySelector('h2'), status: 'loading', page: 1,
+      count: wrapper.querySelector('[data-studio-section-count]'), seeAll: wrapper.querySelector('[data-studio-show]') };
   });
   const drafts = sections[0];
+  const plans = sections.find(section => section.id === 'plans');
+  // Bộ lọc đơn (trạng thái, thứ tự) chỉ áp dụng khi xem riêng nhóm Đơn Gói thiệp; về Tất cả thì trả về mặc định.
+  const planFilter = { status: '', sort: 'newest' };
+  const planTools = plans.wrapper.querySelector('[data-plan-tools]');
+  const planSort = planTools.querySelector('[data-plan-sort]');
   const lifetime = new AbortController();
   const { signal } = lifetime;
   let currentType = 'all';
@@ -113,21 +122,29 @@ export function mountStudioSpace(root, { get, views, ownerId, recoverDraft }) {
 
   function updateControls() {
     const included = sections.filter(section => currentType === 'all' ? section.id !== 'trash' : currentType === section.id);
+    const overview = currentType === 'all' && !query;
+    results.dataset.studioView = overview ? 'overview' : 'list';
     for (const section of sections) {
       section.wrapper.hidden = !included.includes(section) ||
         Boolean(query && section.status === 'ready' && section.payload.pagination.total === 0);
+      const sectionTotal = section.payload?.pagination?.total;
+      section.count.hidden = sectionTotal === undefined;
+      section.count.textContent = sectionTotal ?? '';
+      section.seeAll.hidden = !(overview && sectionTotal > STUDIO_OVERVIEW_ITEMS);
     }
     const pending = included.some(section => section.status === 'loading');
     const failed = included.some(section => section.status === 'error');
     const total = included.reduce((sum, section) => sum + (section.payload?.pagination?.total || 0), 0);
+    // Số ở cột trái không đổi theo bộ lọc trạng thái đơn: dùng tổng lần tải gần nhất chưa lọc.
+    const navTotal = section => section === plans && planFilter.status ? plans.allTotal : section.payload?.pagination?.total;
     for (const button of buttons) {
       const type = button.dataset.studioFilter;
       button.setAttribute('aria-pressed', String(type === currentType));
       // "Tất cả" hiện tổng số mục (không tính Thùng rác) khi các khu vực đó đã tải xong.
       const listed = sections.filter(section => section.id !== 'trash');
       const count = type === 'all'
-        ? (listed.every(section => section.payload) ? listed.reduce((sum, section) => sum + section.payload.pagination.total, 0) : undefined)
-        : sections.find(section => section.id === type)?.payload?.pagination?.total;
+        ? (listed.every(section => navTotal(section) !== undefined) ? listed.reduce((sum, section) => sum + navTotal(section), 0) : undefined)
+        : navTotal(sections.find(section => section.id === type));
       const badge = button.querySelector('[data-studio-count]');
       badge.hidden = count === undefined;
       badge.textContent = count ?? '';
@@ -142,10 +159,12 @@ export function mountStudioSpace(root, { get, views, ownerId, recoverDraft }) {
     updateRecentDraft();
   }
 
+  // Khung chờ: vài dòng xám cùng nhịp với dòng thật để trang không nhảy khi dữ liệu về; câu trạng thái chỉ dành cho trình đọc màn hình.
   function showLoading(section) {
     section.status = 'loading';
     section.data.setAttribute('aria-busy', 'true');
-    section.data.innerHTML = `<p role="status">${text('studio.loading', section.label)}</p>`;
+    section.data.innerHTML = `<p role="status" class="visually-hidden">${text('studio.loading', section.label)}</p>
+      <div class="studio-skeleton" aria-hidden="true">${'<span class="studio-skeleton__row"><span></span><span></span></span>'.repeat(STUDIO_OVERVIEW_ITEMS)}</div>`;
   }
 
   async function load(section, page, focus = false) {
@@ -157,11 +176,16 @@ export function mountStudioSpace(root, { get, views, ownerId, recoverDraft }) {
     try {
       const params = new URLSearchParams({ page: String(page) });
       if (query) params.set('q', query);
+      if (section === plans) {
+        if (planFilter.status) params.set('status', planFilter.status);
+        if (planFilter.sort !== 'newest') params.set('sort', planFilter.sort);
+      }
       const payload = await get('/studio/' + section.endpoint + '?' + params, { signal: request.signal });
       if (request.signal.aborted) return;
-      const list = views[section.id](payload, { searching: Boolean(query) });
+      const list = views[section.id](payload, { searching: Boolean(query), filtered: section === plans && Boolean(planFilter.status) });
       section.data.innerHTML = list + paginationMarkup(section, payload.pagination);
       section.payload = payload;
+      if (section === plans && !planFilter.status) plans.allTotal = payload.pagination.total;
       if (section === drafts) {
         latestDraft = payload.latestDraft;
         showThumbnails(section.data);
@@ -190,6 +214,15 @@ export function mountStudioSpace(root, { get, views, ownerId, recoverDraft }) {
       .map(section => load(section, section.page)));
   }
 
+  function changePlanFilter(next) {
+    if (next.status === planFilter.status && next.sort === planFilter.sort) return;
+    Object.assign(planFilter, next);
+    for (const chip of planTools.querySelectorAll('[data-plan-status]'))
+      chip.setAttribute('aria-pressed', String(chip.dataset.planStatus === planFilter.status));
+    planSort.value = planFilter.sort;
+    void load(plans, 1);
+  }
+
   function changeQuery(immediate = false) {
     const term = search.value.trim();
     if (term === query) return;
@@ -201,6 +234,7 @@ export function mountStudioSpace(root, { get, views, ownerId, recoverDraft }) {
       section.payload = undefined;
       showLoading(section);
     }
+    plans.allTotal = undefined;
     updateControls();
     if (immediate) void refresh();
     else searchTimer = setTimeout(refresh, 280);
@@ -229,7 +263,9 @@ export function mountStudioSpace(root, { get, views, ownerId, recoverDraft }) {
     }
     const summary = section.querySelector('[data-draft-selected]');
     if (summary) setText(summary, count ? message('studio.drafts.selected', { count }) : '');
-    const remove = section.querySelector('[data-draft-bulk] button');
+    const bulk = section.querySelector('[data-draft-bulk]');
+    if (bulk) bulk.hidden = count === 0;
+    const remove = bulk?.querySelector('button');
     if (remove) remove.disabled = count === 0;
     for (const box of boxes) box.closest('.studio-row')?.classList.toggle('is-selected', box.checked);
   }, { signal });
@@ -263,11 +299,31 @@ export function mountStudioSpace(root, { get, views, ownerId, recoverDraft }) {
     const button = event.target.closest('[data-studio-filter]');
     if (!button) return;
     currentType = button.dataset.studioFilter;
+    if (currentType !== 'plans') changePlanFilter({ status: '', sort: 'newest' });
     updateControls();
+  }, { signal });
+  plans.wrapper.addEventListener('click', event => {
+    const chip = event.target.closest('[data-plan-status]');
+    if (!chip) return;
+    changePlanFilter({ status: chip.dataset.planStatus, sort: planFilter.sort });
+    // Nút "Xem tất cả đơn" trong khung trống sẽ biến mất khi tải lại, nên chuyển focus về chip Tất cả.
+    if (!planTools.contains(chip)) planTools.querySelector('[data-plan-status=""]').focus();
+  }, { signal });
+  planSort.addEventListener('change', () => changePlanFilter({ status: planFilter.status, sort: planSort.value }), { signal });
+  // "Xem tất cả" ở một nhóm: chuyển sang riêng nhóm đó (như bấm mục bên trái) rồi đưa tiêu đề nhóm vào tầm nhìn.
+  results.addEventListener('click', event => {
+    const button = event.target.closest('[data-studio-show]');
+    if (!button) return;
+    const section = sections.find(item => item.id === button.dataset.studioShow);
+    currentType = section.id;
+    updateControls();
+    section.heading.focus({ preventScroll: true });
+    section.wrapper.scrollIntoView({ block: 'start' });
   }, { signal });
   reset.addEventListener('click', () => {
     search.value = '';
     if (currentType !== 'trash') currentType = 'all';
+    if (currentType === 'all') changePlanFilter({ status: '', sort: 'newest' });
     changeQuery(true);
     search.focus();
   }, { signal });

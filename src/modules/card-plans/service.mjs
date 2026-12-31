@@ -315,8 +315,13 @@ export class CardPlanService {
   async ownerHistory(user, query) {
     if (!(await this.store.available())) return { items: [], pagination: { page: 1, pageSize: 10, total: 0, totalPages: 1 } };
     const { items, pagination } = await this.store.ownerHistory(user.sub, query);
-    return { pagination, items: items.map(({ id, code, status, amountVnd, createdAt, refundVnd }) =>
-      ({ id, code: String(code), status: status === 'cancelled' ? 'review' : status, amountVnd: Number(amountVnd), refundVnd: Number(refundVnd ?? 0), createdAt })) };
+    // Tên thiệp giúp nhận ra đơn thuộc thiệp nào; thiếu dịch vụ thiết kế thì để trống.
+    const titles = new Map((this.designs?.titles ? await this.designs.titles(user, items.map(order => order.designId)) : [])
+      .map(design => [design.id, design.title]));
+    return { pagination, items: items.map(({ id, code, status, amountVnd, createdAt, refundVnd, designId, base, recipients, provider }) =>
+      ({ id, code: String(code), status: status === 'cancelled' ? 'review' : status, amountVnd: Number(amountVnd), refundVnd: Number(refundVnd ?? 0), createdAt,
+        product: { kind: provider === 'grant' ? 'grant' : Number(base) ? 'base' : 'addon', recipients: Number(recipients ?? 0) },
+        designTitle: titles.get(designId) ?? null })) };
   }
   async orderStatus(user, orderId) {
     if (typeof orderId !== 'string' || !uuidPattern.test(orderId) || !(await this.store.available())) throw localizedError(404, 'errors.payment.notFound');

@@ -1,35 +1,7 @@
 import { attr, t, text } from '../../core/i18n.js';
+import { renderOccasions as markup } from '../../shared/marketing/home-sections.js';
 
-const occasions = [
-  { id: 'birthday', filter: 'birthday' },
-  { id: 'graduation', filter: 'graduation' },
-  { id: 'christmas', filter: 'christmas' },
-  { id: 'meetup', filter: 'meetup' },
-  { id: 'anniversary', filter: 'wedding,vintage' },
-  { id: 'other', filter: '' },
-];
-
-const occasionPath = filter => filter ? '/explore?style=' + filter : '/explore';
-
-export function renderOccasions() {
-  return `<section class="landing-section landing-occasions" aria-labelledby="home-occasions" data-occasions>
-    <div class="container wrap">
-      <div class="landing-heading landing-occasions__heading">
-        <h2 id="home-occasions">${text('home.landing.occasions')}</h2>
-        <p>${text('home.landing.occasionsLead')}</p>
-      </div>
-      <ul class="landing-occasions__list" role="list">${occasions.map(({ id, filter }, index) => `<li class="landing-occasions__item" data-occasion="${id}" data-mkt-reveal>
-        <a class="landing-occasion" href="${occasionPath(filter)}" data-link><span>${text(`home.landing.occasion.${id}`)}</span></a>
-        <button type="button" class="landing-occasion__preview" aria-pressed="${index === 0}"
-          ${attr('aria-label', 'home.landing.occasionPreview', { occasion: t(`home.landing.occasion.${id}`) })}>
-          ${text(`home.landing.occasion.${id}`)}
-        </button>
-        <span class="landing-occasion__art" aria-hidden="true"></span>
-      </li>`).join('')}</ul>
-      <a class="landing-occasions__browse" href="${occasionPath(occasions[0].filter)}" data-link>${text('shell.nav.explore')}</a>
-    </div>
-  </section>`;
-}
+export const renderOccasions = () => markup({ text, attr, translate: t });
 
 export function mountOccasions(root, signal) {
   const section = root.querySelector('[data-occasions]');

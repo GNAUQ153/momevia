@@ -1,28 +1,9 @@
 import { escapeHtml } from '../../core/api.js';
 import { designSetUrl } from '../../core/design-set-url.js';
 import { attr, currentLocale, onLocaleChange, text } from '../../core/i18n.js';
-import { icon } from '../../ui/icons.js';
 
 const gallerySize = 8;
 const tetSetIds = ['60a4e904-6d3f-4e25-9e3b-0805407fe943', 'tet-homecoming'];
-
-export function renderTetCollection() {
-  return `<section class="tet-collection" aria-labelledby="tet-collection-title" data-tet-collection hidden>
-    <div class="container wrap">
-      <div class="tet-collection__header">
-        <div>
-          <h2 id="tet-collection-title">${text('home.tet.collection.title')}</h2>
-          <p>${text('home.tet.collection.lead')}</p>
-        </div>
-      </div>
-      <div class="tet-collection__carousel">
-        <button type="button" data-tet-previous aria-controls="tet-collection-track" ${attr('aria-label', 'home.tet.collection.previous')}>${icon('material-chevron-left', 22)}</button>
-        <div class="tet-collection__track" id="tet-collection-track"></div>
-        <button type="button" data-tet-next aria-controls="tet-collection-track" ${attr('aria-label', 'home.tet.collection.next')}>${icon('material-chevron-right', 22)}</button>
-      </div>
-    </div>
-  </section>`;
-}
 
 export async function mountTetCollection(section, catalog, signal) {
   if (!section) return;

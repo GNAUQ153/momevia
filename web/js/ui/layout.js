@@ -3,6 +3,7 @@ import { icon } from "../ui/icons.js";
 import { attr, localeSelection, message, text } from "../core/i18n.js";
 import { selectMarkup } from "./select.js";
 import { isDarkMode } from '../core/color-mode.js';
+import { exploreUrl } from '../core/design-set-url.js';
 
 function localeControl() {
   const selected = localeSelection();
@@ -53,7 +54,7 @@ function exploreMenu(id, { chevron = true, currentType } = {}) {
             <ul class="nav-explore__occasions" role="list">
               ${occasions.map(occasion => {
                 const [symbol, label] = EXPLORE_OCCASIONS[occasion];
-                return `<li><a href="/explore?style=${occasion}&amp;cardType=${type}" data-link>
+                return `<li><a href="${e(exploreUrl({ style: occasion, cardType: type }))}" data-link>
                   ${icon(symbol, 19)}<span>${text(label)}</span>
                 </a></li>`;
               }).join('')}

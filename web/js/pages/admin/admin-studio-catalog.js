@@ -2,7 +2,7 @@ import { selectMarkup } from '../../ui/select.js';
 import { buttonMarkup, fieldMarkup as field, inputMarkup, textareaMarkup } from '../../ui/controls.js';
 import { errorCopy, escapeHtml as e } from '../../core/api.js';
 import { editDesignSetUrl } from '../../core/design-set-url.js';
-import { attr, currentLocale, message, priceText, t, text } from '../../core/i18n.js';
+import { attr, currentLocale, isMessage, message, priceText, t, text } from '../../core/i18n.js';
 import { renderSetPreview } from '../../features/card-studio/preview.js';
 import { EnvelopeView } from '../../features/card-studio/render/envelope.js';
 import { renderSticker } from '../../features/card-studio/render/sticker.js';
@@ -340,6 +340,8 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       </details>
       ${btn('submit', 'btn--outline', label('search'))}
       <button class="btn btn--dark" type="button" data-catalog-new hidden>${label('new')}</button>
+      <button class="btn btn--outline" type="button" data-catalog-import hidden>${label('importFile')}</button>
+      <input type="file" accept="application/json,.json" data-catalog-import-file hidden>
     </form>
     <p role="status" data-catalog-storage></p>
     <div aria-live="polite" data-catalog-notice></div>
@@ -362,6 +364,17 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
         <div data-catalog-command-error aria-live="polite"></div>
       </form>
     </dialog>
+    <dialog class="catalog-command-dialog" aria-labelledby="catalog-import-title" data-catalog-import-dialog>
+      <form method="dialog" data-catalog-import-choose>
+        <h2 id="catalog-import-title">${label('importChoose')}</h2>
+        <p data-catalog-import-lead></p>
+        ${selectMarkup({ name: 'set', required: true, 'aria-labelledby': 'catalog-import-title' })}
+        <div class="catalog-entry-actions">
+          <button class="btn btn--outline" type="button" data-catalog-import-cancel>${text('common.actions.close')}</button>
+          <button class="btn btn--dark" type="submit" value="add">${label('importAction')}</button>
+        </div>
+      </form>
+    </dialog>
   </div></section>`;
   const filters = main.querySelector('[data-catalog-filter]');
   const list = main.querySelector('[data-catalog-list]');
@@ -371,6 +384,9 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
   const back = main.querySelector('[data-catalog-back]');
   const detail = main.querySelector('[data-catalog-detail]');
   const creation = main.querySelector('[data-catalog-new]');
+  const importButton = main.querySelector('[data-catalog-import]');
+  const importFile = main.querySelector('[data-catalog-import-file]');
+  const importDialog = main.querySelector('[data-catalog-import-dialog]');
   const pricingFilter = main.querySelector('.catalog-pricing-filter');
   pricingFilter.hidden = !catalogPricingVisible;
   const notice = main.querySelector('[data-catalog-notice]');
@@ -382,7 +398,11 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
   const cancel = command.querySelector('[data-catalog-command-cancel]');
   const commandError = command.querySelector('[data-catalog-command-error]');
   const kindValue = () => filters.elements.kind.value;
-  const failure = error => `<p role="alert">${e(errorCopy(error, ''))}</p>`;
+  // Lỗi từ máy chủ mang khóa câu báo (để đổi ngôn ngữ tại chỗ); lỗi tại trình duyệt là chuỗi thường.
+  const failure = error => {
+    const copy = errorCopy(error, '');
+    return `<p role="alert">${isMessage(copy) ? text(copy.key, copy.params) : e(copy)}</p>`;
+  };
   const itemPath = (kind, id) => route + '/' + kind + '/' + encodeURIComponent(id);
   const initialStatus = initial.get('status');
   const initialPricing = initial.get('pricing');
@@ -413,6 +433,7 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       }
       rows = new Map(result.items.map(item => [item.id, item]));
       creation.hidden = !canWrite;
+      importButton.hidden = !canWrite || kindValue() !== 'set';
       creation.innerHTML = label({ set: 'createTemplate', sticker: 'addSticker', resource: 'addResource', topic: 'addTopic' }[kindValue()]);
       storage.innerHTML = canWrite ? '' : label('unavailable');
       list.innerHTML = listMarkup(result.items, result.pagination, canWrite, canWrite && reasons.length > 0, filters.elements.sort.value);
@@ -678,7 +699,7 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       pricing: filters.elements.pricing.value, page: currentPage });
     const state = kindStates.get(kind);
     activeKind = kind;
-    creation.hidden = true;
+    creation.hidden = importButton.hidden = true;
     filters.elements.kind.value = kind;
     filters.elements.q.value = state?.q ?? '';
     filters.elements.status.value = state?.status ?? '';
@@ -715,6 +736,57 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       if (kindValue() !== tabs[target].dataset.catalogKind) activateKind(tabs[target].dataset.catalogKind);
     }, { signal: life.signal });
   }
+  // Nhập mẫu từ file JSON: file danh mục mẫu (nhiều bộ trong `sets`) thì hỏi bộ nào; máy chủ kiểm tra nội dung.
+  function chooseImportSet(parsed) {
+    if (!Array.isArray(parsed?.sets)) return Promise.resolve(parsed);
+    const candidates = parsed.sets.filter(set => set?.definition?.authored === true);
+    if (!candidates.length) return Promise.reject(new Error(t(link('importNoSet'))));
+    if (candidates.length === 1) return Promise.resolve(candidates[0]);
+    const form = importDialog.querySelector('form');
+    importDialog.querySelector('[data-catalog-import-lead]').textContent = t(link('importChooseLead'), { count: candidates.length });
+    form.elements.set.innerHTML = candidates.map((set, index) =>
+      option(String(index), e(localized(set.name) || set.id || t(link('untitled'))) + (set.id ? ' · ' + e(set.id) : ''), '0')).join('');
+    importDialog.returnValue = '';
+    importDialog.showModal();
+    form.elements.set.focus();
+    return new Promise(resolve => importDialog.addEventListener('close', () =>
+      resolve(importDialog.returnValue === 'add' ? candidates[Number(form.elements.set.value)] : null), { once: true }));
+  }
+  importDialog.querySelector('[data-catalog-import-cancel]').addEventListener('click', () => importDialog.close(), { signal: life.signal });
+  importButton.addEventListener('click', () => importFile.click(), { signal: life.signal });
+  importFile.addEventListener('change', async () => {
+    const file = importFile.files[0];
+    importFile.value = '';
+    if (!file) return;
+    notice.replaceChildren();
+    try {
+      if (file.size > 600_000) throw new Error(t(link('importTooLarge')));
+      let parsed;
+      try {
+        parsed = JSON.parse(await file.text());
+      } catch {
+        throw new Error(t(link('importInvalid')));
+      }
+      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error(t('errors.catalog.importUnsupported'));
+      const source = await chooseImportSet(parsed);
+      if (!source || life.signal.aborted) return;
+      importButton.disabled = true;
+      const result = await api.post(route + '/import-set', { source }, { signal: life.signal });
+      const entry = source.item ?? source;
+      const name = localized(entry.draft?.name ?? entry.name) || entry.title || t(link('untitled'));
+      // Báo mã khi file có mã bộ gốc: giữ được mã đó, hoặc máy chủ đã có nên cấp mã khác.
+      const sourceId = typeof entry.id === 'string' ? entry.id : '';
+      const idNote = result.keptId ? label('importKeptId', { id: result.id }) : sourceId ? label('importNewId', { id: sourceId }) : '';
+      notice.innerHTML = `<p role="status">${label('importDone', { name })} ${idNote}
+        <a href="${editDesignSetUrl(result.id)}" data-link>${label('editDesign')}</a></p>`;
+      await load(1);
+    } catch (error) {
+      if (!life.signal.aborted) notice.innerHTML = failure(error);
+    } finally {
+      importButton.disabled = false;
+      importButton.focus({ preventScroll: true });
+    }
+  }, { signal: life.signal });
   creation.addEventListener('click', () => {
     const kind = kindValue();
     if (kind === 'set') {

@@ -19,6 +19,11 @@ if ($path === '/api/auth/admin/marketing/action' && !empty($_SERVER['HTTP_CONTEN
 }
 if (!$marketingDocument && (!is_string($path) || !preg_match('~^/api/(auth|catalog|checkout|gifts|support|designs|studio)(?:/|$)~D', $path))) {
     http_response_code(404);
+    if (($method === 'GET' || $method === 'HEAD') && is_string($path) &&
+        ($path === '/api' || str_starts_with($path, '/api/'))) {
+        header('Content-Type: application/json; charset=utf-8');
+        if ($method === 'GET') echo '{"error":"Không tìm thấy tài nguyên."}';
+    }
     exit;
 }
 if (!in_array($method, ['GET', 'HEAD', 'POST'], true)) {

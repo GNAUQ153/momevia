@@ -86,6 +86,66 @@ html body.is-about :is(.about-hero, .about-cta) .btn--dark:hover {
   border-bottom: 1px solid #e6d4e9;
 }
 
+/* Keep the footer outside the viewport while the catalog mounts. */
+[data-explore-content][aria-busy="true"] {
+  min-block-size: 100svh;
+}
+
+.seo-occasion-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem 1.5rem;
+  margin-block-start: 1rem;
+}
+
+.seo-occasion__breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  padding: .75rem 0;
+  margin: 0;
+  list-style: none;
+}
+
+.seo-occasion__breadcrumb li + li::before {
+  content: '/';
+  margin-inline-end: .5rem;
+  color: var(--muted);
+}
+
+.seo-occasion__breadcrumb a {
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.seo-occasion .about-hero h1 {
+  font-size: clamp(2rem, 4.5vw, 4rem);
+}
+
+.seo-occasion__image {
+  width: min(100%, 28rem);
+  height: auto;
+  justify-self: center;
+}
+
+.seo-occasion__copy {
+  max-width: 48rem;
+}
+
+.seo-article .seo-occasion__copy > section {
+  margin-block-start: 2rem;
+}
+
+.seo-occasion__copy ol {
+  padding-inline-start: 1.25rem;
+}
+
+.seo-occasion__copy blockquote {
+  margin: 1rem 0;
+  padding-inline-start: 1rem;
+  border-inline-start: 3px solid var(--app-accent);
+}
+
 html[data-festival] body:not(.is-designing) .design-set {
   border-color: #e8d8e9;
 }

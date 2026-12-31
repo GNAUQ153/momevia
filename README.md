@@ -40,19 +40,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `private-con
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Gỡ khoảng 300 dòng CSS trên 19 file: 50 biến CSS khai báo mà không nơi nào đọc (nhóm `--hz-*` của hero cũ, alias cũ như `--yellow`, `--peach`, `--cream-deep`, `--layout-hero-*`, `--layout-card-gap*`, `--editor-ux-*`, `--resource-*`), `@keyframes gentle-float` và `gift-image-loading`.
-- Gỡ CSS cho class mà code chỉ tìm (`querySelector`, `closest`) chứ không bao giờ gán: runtime thiệp cũ (`gift-runtime-interaction`, `gift-runtime-photo-frame`, `gift-candle-flame`, `gift-control-illustration`, `gift-scene-body`) và hộp hồi âm cũ `cs-reply-dialog`. Gỡ rule `[data-event-equivalent]` vì không còn phần tử nào mang thuộc tính này.
-- Xóa `role-workspace.css` (chỉ còn khai báo hai biến không ai đọc), cùng link trong `index.html`, tên trong danh sách gói CSS và test chỉ đọc một đoạn đã không còn trong file đó. Class `.role-workspace` vẫn được các file khác dùng.
-- Giữ các token thuộc thang của hệ thiết kế dù chưa trang nào dùng (`--color-pink`, `--color-peach`, `--type-caption`, `--type-line-display`, `--radius-xl`, `--space-16`, `--space-18`) vì test hệ token khóa chúng.
+- Trang SEO cố định ngôn ngữ (`/thiep-sinh-nhat`, `/en/birthday-cards`) không còn kéo cả app theo: rời trang đó (bấm logo, Khám phá, Studio) thì giao diện về lại ngôn ngữ người dùng đã chọn. Trước đây người đang dùng tiếng Việt mở trang tiếng Anh thì các trang sau vẫn tiếng Anh tới khi tải lại. Khách mới vào thẳng trang tiếng Anh (chưa từng chọn ngôn ngữ) vẫn giữ tiếng Anh trong phiên; bấm liên kết "English" / "Tiếng Việt" trên trang được tính là chọn ngôn ngữ, như ô ngôn ngữ trên header.
+- Đang xem tiếng Anh thì liên kết trang sinh nhật (trang chủ, đầu trang Khám phá, các trang dịp và bài viết) mở `/en/birthday-cards` thay vì trang tiếng Việt. HTML dựng sẵn vẫn trỏ bản tiếng Việt; đổi đích khi bấm trong app.
+- Hai nút Tạo thiệp ở trang chủ chỉ chờ kiểm tra đăng nhập tối đa 2 giây (trước đây chờ tới khi `/api/auth/me` trả về, có thể tới 45 giây khi Railway chậm qua relay Hostinger), và không còn bị khóa mãi nếu yêu cầu đó lỗi. Phiên đăng nhập chỉ quyết định admin có thêm lựa chọn tạo mẫu trong popup.
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
 
 **Các commit gần nhất trên `main`:**
 
-- `0520b39` - chore(css): remove unread custom properties, query-only classes and a flaky asset audit race (2026-12-29)
-- `494e42a` - test(session): leave the page instead of closing the tab when discarding offline edits (2026-12-29)
-- `063197f` - test(session): block the designs API at the network while a confirmed dirty tab closes (2026-12-29)
-- `5afa01f` - chore(css): remove styles for the old editor, login modal and variants no code creates (2026-12-29)
-- `0735e79` - Merge pull request #108 from GNAUQ153:feat/marketing-admin-cleanup-20261229 (2026-12-29)
-- `d6e69b2` - test(session): read the server while offline before reconnecting after a confirmed tab close (2026-12-29)
+- `24821cb` - fix(seo): restore the chosen locale off pinned pages and keep home create buttons responsive (2026-12-31)
+- `a64bd39` - Merge pull request #112 from GNAUQ153:feat/momevia-seo-wave-a (2026-12-31)
+- `e3d57aa` - feat(studio): filter and sort card plan orders with plan and card names (2026-12-31)
+- `0d91469` - feat(studio): compact the dashboard header and flatten lists with an overview for All (2026-12-31)
+- `4c8b594` - feat(home): replace the Tet hero branch with a kumquat pot and gold ingots (2026-12-30)
+- `62fefd3` - feat(home): refine the Tet hero and header for a minimal festive look (2026-12-30)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

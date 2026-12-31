@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import test from 'node:test';
+import { JSDOM } from 'jsdom';
+import sharp from 'sharp';
+import { renderAppDocument, renderSeoDocument } from '../../../../web/js/shared/seo-document.js';
+import { SEO_ORIGIN, SEO_PAGES, localizedSeoPath, seoAlternates } from '../../../../web/js/shared/seo-routes.js';
+
+const web = new URL('../../../../web/', import.meta.url);
+const shell = fs.readFileSync(new URL('index.html', web), 'utf8');
+
+test('Public HTML renders distinct heads, real links, and verified public social images without JS', async () => {
+  const titles = new Set();
+  const descriptions = new Set();
+  for (const page of SEO_PAGES) {
+    const html = renderSeoDocument(shell, page.path);
+    assert.doesNotMatch(html, /gift-share-meta|\{\{GIFT_(?:URL_META|IMAGE_URL)\}\}/);
+    const { window } = new JSDOM(html);
+    const { document } = window;
+    const canonical = new URL(page.path, SEO_ORIGIN).href;
+    assert.equal(document.documentElement.lang, page.locale ?? 'vi');
+    assert.equal(document.querySelectorAll('h1').length, 1);
+    assert.equal(document.querySelectorAll('head title').length, 1);
+    assert.equal(document.querySelectorAll('meta[name="description"]').length, 1);
+    assert.equal(document.querySelectorAll('link[rel="canonical"]').length, 1);
+    assert.equal(document.querySelector('link[rel="canonical"]').href, canonical);
+    assert.deepEqual([...document.querySelectorAll('link[rel="alternate"][hreflang]')].map(link => [link.hreflang, link.href]),
+      seoAlternates(page).map(alternate => [alternate.locale, new URL(alternate.path, SEO_ORIGIN).href]));
+    assert.ok(document.querySelector('main a[href]'));
+    assert.equal(document.querySelector('meta[name="robots"]'), null);
+    assert.doesNotMatch(document.querySelector('main').innerHTML, /data-design-sets-count|data-home-sale[^>]*>\s*[^<]+|\/api\/gifts\/gifts\//);
+    const og = name => document.querySelector(`meta[property="og:${name}"]`).content;
+    assert.equal(og('url'), canonical);
+    assert.equal(document.querySelector('meta[name="twitter:image"]').content, og('image'));
+    const imageUrl = new URL(og('image'));
+    assert.equal(imageUrl.origin, SEO_ORIGIN);
+    assert.ok(imageUrl.pathname.startsWith('/assets/'));
+    const { width, height, format } = await sharp(fs.readFileSync(new URL(`.${imageUrl.pathname}`, web))).metadata();
+    assert.equal(og('image:width'), String(width));
+    assert.equal(og('image:height'), String(height));
+    assert.equal(og('image:type'), `image/${format}`);
+    assert.ok(og('image:alt'));
+    titles.add(document.title);
+    descriptions.add(document.querySelector('meta[name="description"]').content);
+    const script = document.querySelector('script[type="application/ld+json"]');
+    if (page.path === '/') {
+      assert.equal(JSON.parse(script.textContent)['@type'], 'WebSite');
+      const hero = document.querySelector('.tet-hero__drum');
+      const goat = document.querySelector('.tet-hero__goat');
+      const preload = document.querySelector('link[rel="preload"][as="image"]');
+      assert.equal(hero.getAttribute('fetchpriority'), 'high');
+      assert.equal(preload.getAttribute('href'), hero.getAttribute('src'));
+      assert.equal(goat.hidden, true);
+      assert.match(goat.getAttribute('srcset'), /tet-hero-goat-360.webp 360w/);
+      assert.equal((await sharp(fs.readFileSync(new URL('assets/tet-hero-goat-360.webp', web))).metadata()).width, 360);
+      assert.equal(document.querySelectorAll('[data-home-create][disabled]').length, 2);
+      assert.equal(document.querySelectorAll('.tet-hero__cloud').length, 6);
+      assert.ok(document.querySelector('[data-tet-collection]'));
+    }
+    if (page.style || page.article) {
+      const data = JSON.parse(script.textContent);
+      assert.equal(data['@type'], 'BreadcrumbList');
+      assert.equal(data.itemListElement.at(-1).item, canonical);
+      assert.equal(document.querySelector('[aria-current="page"]').textContent, data.itemListElement.at(-1).name);
+    }
+    if (page.style) {
+      assert.equal(document.querySelector('[data-seo-cta]').getAttribute('href'),
+        `/explore?style=${page.style}&cardType=${page.cardType}`);
+      assert.equal(document.querySelectorAll('main blockquote').length, 2);
+      assert.equal(document.querySelectorAll('main details').length, 2);
+    }
+    window.close();
+  }
+  assert.equal(titles.size, SEO_PAGES.length);
+  assert.equal(descriptions.size, SEO_PAGES.length);
+});
+
+test('Birthday variants have independent localized documents and a bidirectional language link', () => {
+  const pages = [
+    ['/thiep-sinh-nhat', 'vi', 'Tạo thiệp chúc mừng sinh nhật online', '/en/birthday-cards'],
+    ['/en/birthday-cards', 'en', 'Create a birthday greeting card online', '/thiep-sinh-nhat'],
+  ];
+  for (const [pathname, locale, heading, alternate] of pages) {
+    const { window } = new JSDOM(renderSeoDocument(shell, pathname));
+    const { document } = window;
+    assert.equal(document.documentElement.lang, locale);
+    assert.equal(document.querySelector('h1').textContent, heading);
+    assert.equal(document.querySelector('main a[hreflang]').getAttribute('href'), alternate);
+    assert.equal(document.querySelectorAll('link[rel="alternate"]').length, 2);
+    window.close();
+  }
+});
+
+test('The two editorial pages have distinct tasks, actionable links, and no sample account data', () => {
+  for (const [pathname, target, sections, quotes] of [
+    ['/huong-dan-tao-thiep-online', '/explore', 5, 0],
+    ['/loi-chuc-sinh-nhat', '/explore?style=birthday&cardType=greeting', 4, 8],
+  ]) {
+    const { window } = new JSDOM(renderSeoDocument(shell, pathname));
+    const { document } = window;
+    assert.equal(document.querySelector('.seo-article [data-seo-cta]').getAttribute('href'), target);
+    assert.equal(document.querySelectorAll('.seo-article h2').length, sections);
+    assert.equal(document.querySelectorAll('.seo-article blockquote').length, quotes);
+    assert.ok(document.querySelector('.seo-article a[href="/thiep-sinh-nhat"]'));
+    assert.equal(document.querySelectorAll('link[rel="alternate"]').length, 0);
+    window.close();
+  }
+});
+
+test('Filtered catalog, 404 and neutral app shell have independent indexing policy', () => {
+  const filtered = new JSDOM(renderSeoDocument(shell, '/explore', { filtered: true }));
+  assert.equal(filtered.window.document.querySelector('meta[name="robots"]').content, 'noindex');
+  assert.equal(filtered.window.document.querySelector('link[rel="canonical"], meta[property="og:url"]'), null);
+  assert.equal(filtered.window.document.querySelectorAll('h1').length, 1);
+  filtered.window.close();
+
+  const notFoundHtml = renderSeoDocument(shell, '/explore/missing');
+  assert.doesNotMatch(notFoundHtml, /gift-share-meta|\{\{GIFT_(?:URL_META|IMAGE_URL)\}\}/);
+  const notFound = new JSDOM(notFoundHtml);
+  assert.equal(notFound.window.document.querySelector('meta[name="robots"]').content, 'noindex');
+  assert.equal(notFound.window.document.querySelector('link[rel="canonical"], meta[property="og:image"]'), null);
+  assert.equal(notFound.window.document.querySelector('main a').getAttribute('href'), '/');
+  notFound.window.close();
+
+  const app = new JSDOM(renderAppDocument(shell, { noindex: true }));
+  assert.equal(app.window.document.title, 'Momevia');
+  assert.equal(app.window.document.querySelector('main').children.length, 0);
+  assert.equal(app.window.document.querySelector('link[rel="canonical"], meta[property="og:image"]'), null);
+  assert.match(renderAppDocument(shell), /<!-- gift-share-meta/);
+  app.window.close();
+});
+
+test('Links to a language-pinned page open the version in the reader language', () => {
+  assert.equal(localizedSeoPath('/thiep-sinh-nhat', 'en'), '/en/birthday-cards');
+  assert.equal(localizedSeoPath('/thiep-sinh-nhat/', 'en'), '/en/birthday-cards');
+  assert.equal(localizedSeoPath('/en/birthday-cards', 'vi'), '/thiep-sinh-nhat');
+  assert.equal(localizedSeoPath('/thiep-sinh-nhat', 'vi'), '/thiep-sinh-nhat');
+  // Trang không cố định ngôn ngữ hoặc không có bản dịch giữ nguyên đường dẫn.
+  for (const path of ['/thiep-cuoi', '/loi-chuc-sinh-nhat', '/explore', '/studio']) assert.equal(localizedSeoPath(path, 'en'), path);
+});

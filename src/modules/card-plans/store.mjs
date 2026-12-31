@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { replaceFileWithRetry } from '../../shared/runtime/atomic-file.mjs';
-import { pageInfo, pageStudioItems, sqlStudioPage, studioSearchSql } from '../../shared/studio-page.mjs';
+import { buyerOrderStatus, pageInfo, pageStudioItems, sqlStudioPage, studioSearchSql } from '../../shared/studio-page.mjs';
 import { localizedError } from '../../shared/http.mjs';
 import { mysqlDate, mysqlTimestampToIso } from '../../infrastructure/mysql/datetime.mjs';
 import { JsonVoucherStore, MySqlVoucherStore, countVoucherUse, lockVoucherSql, voucherUseSql } from './voucher-store.mjs';
@@ -246,9 +246,12 @@ export class JsonCardPlanStore {
     const offset = (pagination.page - 1) * pageSize;
     return { pagination, items: exportAll ? rows : rows.slice(offset, offset + pageSize) };
   }
-  async ownerHistory(ownerId, query) {
-    const orders = Object.values(this.read().orders).filter(order => order.ownerId === ownerId)
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
+  // JSON không có hồ sơ hoàn tiền nên không đơn nào ở trạng thái 'refunded'.
+  async ownerHistory(ownerId, { status = '', sort = 'newest', ...query }) {
+    const direction = sort === 'oldest' ? -1 : 1;
+    const orders = Object.values(this.read().orders)
+      .filter(order => order.ownerId === ownerId && (!status || buyerOrderStatus(order) === status))
+      .sort((a, b) => direction * (b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id)));
     return pageStudioItems(orders, query, order => [order.code, order.designId].join(' '));
   }
   async allOrders() { return Object.values(this.read().orders); }
@@ -258,6 +261,16 @@ export class JsonCardPlanStore {
     return Object.values(this.read().orders).filter(order => order.provider !== 'grant' && order.createdAt >= from && order.createdAt < to)
       .map(order => ({ ...order, refundVnd: 0 }));
   }
+}
+
+// Lọc đơn theo trạng thái người mua thấy (buyerOrderStatus): đơn hoàn đủ tiền chỉ thuộc nhóm 'refunded'.
+const ownerFullRefund = `EXISTS (SELECT 1 FROM card_plan_refund_cases f WHERE f.order_id=card_plan_orders.id
+  AND f.decision='refunded' AND f.refund_vnd=card_plan_orders.amount_vnd AND card_plan_orders.amount_vnd>0)`;
+export function ownerOrderFilter(status) {
+  if (!status) return { clause: '', values: [] };
+  if (status === 'refunded') return { clause: ` AND ${ownerFullRefund}`, values: [] };
+  const statuses = status === 'review' ? ['review', 'cancelled'] : [status];
+  return { clause: ` AND status IN (${statuses.map(() => '?').join(',')}) AND NOT ${ownerFullRefund}`, values: statuses };
 }
 
 export class MySqlCardPlanStore {
@@ -360,13 +373,16 @@ export class MySqlCardPlanStore {
     await this.client.execute(`UPDATE card_plans SET recipients_used=recipients_used-?,updated_at=?
       WHERE design_id=? AND recipients_used>=?`, [count, mysqlDate(now), designId, count]);
   }
-  async ownerHistory(ownerId, { page, terms }) {
+  async ownerHistory(ownerId, { page, terms, status = '', sort = 'newest' }) {
     const search = studioSearchSql(terms, "CONCAT_WS(' ',code,design_id)");
+    const filter = ownerOrderFilter(status);
     const { items, pagination } = await sqlStudioPage(this.client, {
-      page, select: `id,code,status,amount_vnd AS amountVnd,created_at AS createdAt,
+      page, select: `id,code,status,amount_vnd AS amountVnd,created_at AS createdAt,design_id AS designId,
+        base_included AS base,addon_blocks AS blocks,recipients_added AS recipients,provider,
         COALESCE((SELECT f.refund_vnd FROM card_plan_refund_cases f WHERE f.order_id=card_plan_orders.id AND f.decision='refunded'),0) AS refundVnd`,
-      scope: 'FROM card_plan_orders WHERE owner_id=?' + search.clause,
-      values: [ownerId, ...search.values], order: 'created_at DESC,id DESC',
+      scope: 'FROM card_plan_orders WHERE owner_id=?' + filter.clause + search.clause,
+      values: [ownerId, ...filter.values, ...search.values],
+      order: sort === 'oldest' ? 'created_at ASC,id ASC' : 'created_at DESC,id DESC',
     });
     return { items, pagination };
   }

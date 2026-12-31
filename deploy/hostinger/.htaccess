@@ -1,5 +1,5 @@
 # Momevia: Hostinger Premium - static frontend + temporary same-origin API relay.
-# Only upload this file to the intended Momevia site's public_html.
+# Publish the generated .htaccess from dist/hostinger-public with the bundle.
 Options -MultiViews
 DirectoryIndex index.html
 
@@ -7,17 +7,13 @@ DirectoryIndex index.html
 # (Fabric Studio, đọc file Excel danh sách người nhận). Khai báo đúng kiểu JavaScript.
 <IfModule mod_mime.c>
   AddType text/javascript .mjs
+  AddType text/plain .txt
+  AddCharset UTF-8 .txt
+  AddType application/xml .xml
 </IfModule>
 RewriteEngine On
 
-# One canonical origin is important for session cookies and shared links.
-RewriteCond %{HTTP_HOST} ^www\.momevia\.io\.vn(:443)?$ [NC]
-RewriteRule ^ https://momevia.io.vn%{REQUEST_URI} [R=301,L]
-
-# Let Hostinger handle SSL certificates; enforce HTTPS for the production hostname.
-RewriteCond %{HTTP_HOST} ^momevia\.io\.vn(:443)?$ [NC]
-RewriteCond %{HTTPS} !=on
-RewriteRule ^ https://momevia.io.vn%{REQUEST_URI} [R=301,L]
+# MOMEVIA_CANONICAL_RULES
 
 # Only the authenticated backend can serve the Marketing document.
 RewriteRule ^admin/marketing$ api-relay.php [L]
@@ -27,10 +23,13 @@ RewriteRule ^admin/+mar[k]eting(?:[/.;]|$) - [R=404,L,NC]
 RewriteRule ^api(?:/|$) api-relay.php [QSA,L]
 
 # Share previews need Open Graph tags in the first HTML response.
+RewriteRule ^(?:g|success)(?:/|$) - [E=MOMEVIA_PRIVATE:1]
 RewriteRule ^g/[A-Za-z0-9_-]{18,48}/?$ gift-share.php [L]
 
 # Relay email tài khoản: backend gửi Bearer token; LiteSpeed/Apache không tự chuyển header Authorization vào PHP.
 RewriteRule ^mail-relay\.php$ - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization},L]
+
+# MOMEVIA_INTERNAL_DOCUMENT_RULES
 
 # Serve real files (assets, JS, CSS, app bundles, fonts, music).
 RewriteCond %{REQUEST_FILENAME} -f
@@ -39,27 +38,38 @@ RewriteRule ^ - [L]
 # Missing application assets are 404 responses, not HTML loaded as JavaScript.
 RewriteRule ^(?:assets|css|js)(?:/|$) - [R=404,L,NC]
 
-# Support client-side routes /login, /register, /g/<slug>, /explore, etc.
-RewriteRule ^ index.html [L]
+# MOMEVIA_PAGE_RULES
 
 <IfModule mod_setenvif.c>
   SetEnvIfNoCase Request_URI "^/+admin/+mar[k]eting([/.;]|$)" MOMEVIA_PRIVATE=1
-  SetEnvIf Request_URI "^/(g|success)(/|$)" MOMEVIA_PRIVATE=1
+  SetEnvIf Request_URI "^/+(g|success)(/|$)" MOMEVIA_PRIVATE=1
 </IfModule>
 
 <IfModule mod_headers.c>
+  # Some PHP handlers use the default header table. Keep one authoritative private policy.
+  Header onsuccess unset X-Robots-Tag env=MOMEVIA_PRIVATE
+  Header onsuccess unset Cache-Control env=MOMEVIA_PRIVATE
+  Header onsuccess unset X-Robots-Tag env=REDIRECT_MOMEVIA_PRIVATE
+  Header onsuccess unset Cache-Control env=REDIRECT_MOMEVIA_PRIVATE
   Header always set X-Robots-Tag "noindex, nofollow, noarchive" env=MOMEVIA_PRIVATE
   Header always set Cache-Control "private, no-store" env=MOMEVIA_PRIVATE
+  Header always set X-Robots-Tag "noindex, nofollow, noarchive" env=REDIRECT_MOMEVIA_PRIVATE
+  Header always set Cache-Control "private, no-store" env=REDIRECT_MOMEVIA_PRIVATE
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "no-referrer"
   Header always set X-Frame-Options "DENY"
   # HSTS: buộc HTTPS 1 năm cho momevia.io.vn (chưa includeSubDomains/preload). Giống src/shared/csp.mjs.
   Header always set Strict-Transport-Security "max-age=31536000"
-  # CSP đang ở chế độ chỉ báo cáo; vi phạm gửi về /api/designs/csp-report. Giống src/shared/csp.mjs.
+  # CSP chặn thật, riêng thuộc tính style tạm cho phép (Safari iOS). Giống src/shared/csp.mjs.
+  Header always set Content-Security-Policy "default-src 'self'; script-src 'self' 'report-sample'; style-src 'self' 'report-sample'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-src https://www.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; style-src-attr 'unsafe-inline'"
+  # Chỉ báo cáo với chính sách đầy đủ, không có ngoại lệ; vi phạm gửi về /api/designs/csp-report.
   Header always set Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'report-sample'; style-src 'self' 'report-sample'; font-src 'self' data:; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-src https://www.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/designs/csp-report"
   <FilesMatch "\.(html)$">
     Header always set Cache-Control "no-store"
+    Header always set Cache-Control "private, no-store" env=MOMEVIA_PRIVATE
+    Header always set Cache-Control "private, no-store" env=REDIRECT_MOMEVIA_PRIVATE
   </FilesMatch>
+  # MOMEVIA_NOINDEX_HEADERS
   # api-relay.php sets private, no-store by default and permits authenticated
   # browser revalidation only for the recipient reader representation.
 </IfModule>

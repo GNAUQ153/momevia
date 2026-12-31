@@ -29,8 +29,7 @@ body:not(.is-playing-gift):not(.is-designing):not(.is-auth-entry),
 
 .section--white,
 .about-value,
-.account-menu,
-.studio-space__section {
+.account-menu {
   background-color: var(--paper);
   border-color: var(--line);
 }

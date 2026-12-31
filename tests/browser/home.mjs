@@ -35,24 +35,30 @@ export async function runHomeBrowser(base) {
           await page.setViewportSize({ width, height });
           await page.goto(base);
           const hero = page.locator('main > .landing-hero');
-          await hero.getByRole('heading', { level: 1 }).waitFor();
+          const heading = hero.getByRole('heading', {
+            level: 1,
+            name: messages['home.tet.title'].replace(/\s+/g, ' '),
+          });
+          // The Vietnamese HTML can paint before the client mounts the header and applies the selected locale.
+          await headerAuth.waitFor();
+          await heading.waitFor();
           const primary = hero.locator('[data-home-create]');
           const explore = hero.locator('[data-home-explore]');
           assert.equal(await explore.getAttribute('href'), '/explore');
           assert.equal(await page.locator('html').getAttribute('lang'), language);
+          assert.equal(await page.locator('#announcement').textContent(), messages['home.tet.announcement']);
           assert.equal(await page.locator('.landing-collection, .mkt-journey, .landing-personalize').count(), 0);
           const guide = page.locator('.landing-guide__journey');
           assert.equal(await guide.locator('li').count(), 3);
           assert.equal(await guide.getAttribute('data-guide-state'), 'choose');
           // Đầu trang chỉ có nút hỗ trợ; nút Lên đầu trang ẩn cho đến khi cuộn xuống.
           assert.equal(await page.locator('.site-tools button:not([hidden])').count(), 1);
-          const heading = hero.getByRole('heading', {
-            level: 1,
-            name: messages['home.tet.title'].replace(/\s+/g, ' '),
-          });
           const art = hero.locator('.tet-hero__art');
           await art.waitFor();
+          await art.locator('.tet-hero__goat').waitFor({ state: 'attached' });
+          await page.waitForFunction(() => globalThis.document.querySelector('.tet-hero__goat')?.naturalWidth > 0);
           assert.equal(await art.locator('.tet-hero__goat').isVisible(), false);
+          await art.locator('.tet-hero__drum').evaluate((image) => image.decode());
           const [headingBox, primaryBox, exploreBox, artBox] = await Promise.all([
             heading.boundingBox(),
             primary.boundingBox(),
@@ -219,6 +225,10 @@ export async function runHomeBrowser(base) {
             await hero.waitFor();
           }
           if (width !== 390 && width !== 1440) continue;
+          const collection = page.locator('[data-tet-collection]');
+          await collection.waitFor({ state: 'visible' });
+          assert.equal(await collection.locator('.tet-collection__card, .tet-collection__placeholder').count(), 8);
+          assert.equal(await collection.locator('a[href="/design/new?selectedSet=tet-homecoming"]').count(), 1);
           const personalize = guide.locator('[data-guide-step="personalize"]');
           await personalize.click();
           assert.equal(await guide.getAttribute('data-guide-state'), 'personalize');
@@ -330,6 +340,7 @@ async function verifyOccasionPointer(browser, base) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   try {
     await page.goto(base);
+    await page.locator('#site-header .nav-auth').waitFor();
     const row = page.locator('[data-occasions] [data-occasion="meetup"]');
     const label = row.locator('.landing-occasion');
     const art = row.locator('[data-card-preview="ready"]');

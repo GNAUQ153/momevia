@@ -70,6 +70,12 @@ export class JsonDesignRepository {
       .filter(d => d?.ownerId === ownerId && !d.archivedAt && !published.has(d.id))
       .map(d => ({ id: d.id, title: d.title }));
   }
+  async titles(ownerId, ids) {
+    const state = this.read();
+    return ids.map(id => state.designs[id])
+      .filter(d => d?.ownerId === ownerId && !d.purged && d.title)
+      .map(d => ({ id: d.id, title: d.title }));
+  }
   async get(ownerId, id, { includeArchived = false } = {}) {
     const d = this.read().designs[id];
     return d?.ownerId === ownerId && !d.purged && (includeArchived || !d.archivedAt) ? clone(d) : null;

@@ -22,7 +22,13 @@ export const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
 ].join('; ');
 
-// Hostinger chạy chế độ chỉ báo cáo trước khi chặn thật; báo cáo gửi về Railway qua relay.
+// Hostinger chặn thật từ 30/12/2026, riêng thuộc tính style tạm cho phép: Safari iOS báo vi phạm style-src-attr
+// mà chưa tái hiện được, chặn có thể làm lệch định dạng trên iPhone. Thuộc tính style không chạy được script.
+// Không gắn report-uri ở đây để khỏi báo trùng với header chỉ báo cáo bên dưới.
+export const CONTENT_SECURITY_POLICY_HOSTINGER = `${CONTENT_SECURITY_POLICY}; style-src-attr 'unsafe-inline'`;
+
+// Header chỉ báo cáo giữ chính sách đầy đủ: mọi thứ bị chặn thật đều vi phạm chính sách này nên vẫn được báo,
+// kèm thuộc tính style để theo dõi trước khi bỏ ngoại lệ. Báo cáo gửi về Railway qua relay.
 export const CONTENT_SECURITY_POLICY_REPORTING = `${CONTENT_SECURITY_POLICY}; report-uri ${CSP_REPORT_PATH}`;
 
 // HSTS: chỉ tên miền chính, chưa includeSubDomains/preload để còn đường lùi.

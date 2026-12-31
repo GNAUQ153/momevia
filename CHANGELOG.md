@@ -1,3 +1,88 @@
+## Unreleased - Sửa ngôn ngữ trang SEO sinh nhật và nút Tạo thiệp ở trang chủ sau PR #112 (2026-12-31)
+
+- Trang SEO cố định ngôn ngữ (`/thiep-sinh-nhat`, `/en/birthday-cards`) không còn kéo cả app theo: rời trang đó (bấm logo, Khám phá, Studio) thì giao diện về lại ngôn ngữ người dùng đã chọn. Trước đây người đang dùng tiếng Việt mở trang tiếng Anh thì các trang sau vẫn tiếng Anh tới khi tải lại. Khách mới vào thẳng trang tiếng Anh (chưa từng chọn ngôn ngữ) vẫn giữ tiếng Anh trong phiên; bấm liên kết "English" / "Tiếng Việt" trên trang được tính là chọn ngôn ngữ, như ô ngôn ngữ trên header.
+- Đang xem tiếng Anh thì liên kết trang sinh nhật (trang chủ, đầu trang Khám phá, các trang dịp và bài viết) mở `/en/birthday-cards` thay vì trang tiếng Việt. HTML dựng sẵn vẫn trỏ bản tiếng Việt; đổi đích khi bấm trong app.
+- Hai nút Tạo thiệp ở trang chủ chỉ chờ kiểm tra đăng nhập tối đa 2 giây (trước đây chờ tới khi `/api/auth/me` trả về, có thể tới 45 giây khi Railway chậm qua relay Hostinger), và không còn bị khóa mãi nếu yêu cầu đó lỗi. Phiên đăng nhập chỉ quyết định admin có thêm lựa chọn tạo mẫu trong popup.
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+## Unreleased - Tối ưu trang chủ và mở rộng nội dung SEO (2026-12-30)
+
+- Trang chủ tải CSS dành cho nội dung công khai và trì hoãn ảnh trang trí, bản xem trước dưới màn hình để giảm tải trước khi ảnh hero hiện ra.
+- Thêm hướng dẫn tạo thiệp có ảnh và nhạc, lời chúc sinh nhật viết riêng và bản tiếng Anh `/en/birthday-cards` với canonical và hreflang theo từng URL.
+
+## Unreleased - Trang công khai có nội dung HTML và sitemap (2026-12-30)
+
+- Dựng sẵn HTML cho trang chủ, Khám phá, Giới thiệu và ba trang về thiệp chúc sinh nhật, thiệp mời sinh nhật, thiệp mời cưới. Các trang theo dịp dẫn vào đúng bộ lọc của Khám phá.
+- Máy chủ Node và gói Hostinger phục vụ robots.txt, sitemap.xml, URL chuẩn và tài liệu 404. Trang ứng dụng và thiệp nhận tiếp tục tải từ HTML nền riêng, cùng chính sách riêng tư của từng luồng.
+
+## Unreleased - Đơn Gói thiệp ở Không gian của tôi: lọc theo trạng thái, sắp xếp, tên gói và tên thiệp (2026-12-31)
+
+- Khi mở riêng nhóm Đơn Gói thiệp có hàng chip lọc trạng thái (Tất cả, Chờ thanh toán, Đã thanh toán, Đang xác minh, Đã hủy, Đã hoàn tiền) và ô chọn thứ tự Mới nhất trước / Cũ nhất trước. Lọc và sắp xếp chạy ở máy chủ nên đúng trên mọi trang, kể cả khi đang tìm theo mã đơn. Ở chế độ Tất cả thanh lọc ẩn đi; quay về Tất cả hoặc xóa tìm kiếm thì bộ lọc trở về mặc định. Lọc không còn đơn nào thì hiện khung trống riêng có nút "Xem tất cả đơn". Số đơn ở cột bên trái luôn là tổng chưa lọc.
+- API `GET /api/studio/card-plan-orders` nhận thêm `status` (pending, paid, review, closed_unpaid, refunded) và `sort` (newest, oldest); giá trị khác trả 400. Đơn hoàn đủ tiền chỉ thuộc nhóm Đã hoàn tiền (không nằm trong Đã thanh toán), Đang xác minh gồm cả đơn `cancelled` như nhãn hiện có.
+- Mỗi đơn lấy tên gói làm tiêu đề ("Gói 20 người nhận", "Thêm 10 người nhận", "Được tặng 5 người nhận" cho lượt admin cấp) kèm tên thiệp của đơn; mã đơn chuyển xuống dòng thông tin cùng số tiền và ngày tạo. Tên thiệp lấy theo chủ thiệp, có cả thiệp trong thùng rác; thiệp đã xóa hẳn không còn tên thì bỏ dòng này. Đơn cũ thiếu số người nhận vẫn hiện mã đơn làm tiêu đề.
+- Trên điện thoại nút Xem đơn chỉ còn mũi tên (tên đầy đủ kèm mã đơn nằm ở aria-label) để dòng đơn bớt cao.
+- Migration `056_card_plan_owner_orders_index`: thêm chỉ mục `card_plan_orders (owner_id, created_at, id)` để đọc đơn của một người theo thời gian không phải sắp xếp toàn bộ. Chỉ thêm chỉ mục, không đổi dữ liệu; mã mới chạy đúng cả khi chưa chạy migration.
+- Triển khai: Railway trước (API mới), rồi upload Hostinger. Migration 056 chạy sau khi sao lưu, trước hay sau khi deploy Railway đều được.
+## Unreleased - Không gian của tôi gọn hơn: phần đầu nhỏ, danh sách phẳng, Tất cả chỉ xem trước (2026-12-31)
+
+- Phần đầu trang (Không gian của tôi) thành thanh gọn khoảng 160px trên desktop thay vì banner 270px: lời chào và tiêu đề nhỏ bên trái, hàng nút bên phải; thẻ "Bản nháp gần nhất" lớn thu thành một dòng chữ có nút Tiếp tục. Trên điện thoại cả hàng nút nằm một dòng: Tạo thiết kế mới giãn hết chỗ, Khám phá mẫu và Hộp thư ẩn danh chỉ còn biểu tượng (tên vẫn có trong title và cho trình đọc màn hình).
+- Mục Tất cả chỉ xem trước 3 mục đầu của mỗi nhóm (Bản nháp, Thiệp đã gửi, Đơn Gói thiệp) kèm số mục và nút "Xem tất cả" để mở riêng nhóm đó; phân trang, chọn nhiều, thống kê và mục lưu trữ chỉ có khi mở riêng một nhóm. Khi tìm kiếm ở Tất cả vẫn hiện đủ kết quả. Trang desktop với dữ liệu mẫu ngắn từ 4592px còn 1746px, điện thoại từ 6564px còn khoảng 2600px.
+- Bỏ khung lồng khung: danh sách mục bên trái và từng nhóm không còn khung riêng, mỗi dòng chỉ cách nhau một đường kẻ mảnh (cả chế độ tối).
+- Dòng bản nháp gọn từ 135px còn 80px: ảnh thu nhỏ nhỏ hơn, chỉ còn Tiếp tục và menu ba chấm trên hàng; nút Xóa màu đỏ chuyển vào menu ba chấm cùng Nhân bản. Thanh xóa hàng loạt chỉ hiện khi đã chọn ít nhất một bản nháp và bám dưới header khi cuộn. Trên điện thoại nút Tiếp tục chỉ còn mũi tên.
+- Đơn Gói thiệp hiện ngày giờ tạo đơn và nhãn trạng thái dạng chip: Chờ thanh toán, Đã thanh toán, Đang xác minh, Đã hủy (thay cho "Đã đóng đơn chưa thanh toán"), Đã hoàn tiền. Nhãn trong Studio tách khỏi nhãn của trang Quản trị.
+- Đang tải hiện khung chờ (vài dòng xám) thay cho dòng chữ, câu trạng thái vẫn đọc được bằng trình đọc màn hình.
+- Đợt 2 (lọc đơn theo trạng thái phía server, tên gói trên từng đơn, sắp xếp theo thời gian, chỉ mục) ở mục ngay trên.
+- Triển khai: chỉ đổi frontend, chỉ cần upload Hostinger.
+
+## Unreleased - Hero Tết cân bố cục tablet, thay cành mai bằng chậu quất và thỏi vàng (2026-12-30)
+
+- Tablet 761–1023px (iPad 768/820, Galaxy Z Fold 6 mở): tiêu đề không còn rớt chữ "online." xuống dòng thứ ba. Cột chữ rộng hơn cột hình (tỷ lệ 1,1 : 0,9), tiêu đề luôn nằm trên hai dòng ở mọi cỡ từ 344px đến 1920px, cả VI và EN.
+- Cụm phong thư và linh vật canh giữa theo chiều dọc với khối chữ thay vì bám đáy, hết khoảng trống lớn phía trên hình ở tablet; desktop cũng cân hơn.
+- Thay cành mai bằng chậu quất: dù đã gắn vào cụm hình, cành mai vẫn như mọc ra từ sau phong thư và phong cách vẽ khác linh vật. Chậu quất (ảnh `tet-hero-kumquat.webp`, lấy từ sticker `tet-2027-kumquat-pot` của bộ Tết 2027) đứng cùng mặt đất với linh vật ở góc trái phía trước, cụm hình thành một cảnh bày Tết cân hai bên phong thư; cạnh chân chậu xếp ba thỏi vàng (ảnh `tet-hero-ingots.webp`, ghép từ sticker `sheet-88-golden-tet-ingot`, giảm độ chói cho hợp nét màu nước). Đáy chậu, thỏi vàng và chân linh vật cùng nằm trên một đường (đã trừ phần trong suốt dưới đáy từng ảnh, lệch dưới 1px ở mọi khổ). Hiện ở mọi khổ màn hình, cả khi chưa có thiệp mẫu. Gỡ ảnh `tet-hero-branch.webp` và CSS của cành mai.
+- Khi trang chưa có thiệp mẫu của hero (danh mục chưa xuất bản mẫu hoặc tải lỗi, ví dụ máy local), linh vật đứng giữa và to hơn trong cụm hình thay vì lệch phải.
+- Triển khai: chỉ đổi frontend, chỉ cần upload Hostinger.
+
+## Unreleased - Tinh chỉnh hero Tết và header theo hướng lễ hội tối giản (2026-12-30)
+
+- Thiết kế lại cành mai ở hero: trước đây hai cành bám góc trang nên quá to trên desktop, bị cắt mép trên điện thoại và tách rời cụm hình ở tablet. Giờ chỉ còn một cành gắn vào cụm hình: gốc cành giấu sau phong thư và đầu linh vật, hoa vươn lên khoảng trống góc trên bên phải, nằm sau phong thư nên không che thiệp. Kích thước theo khung cụm hình nên cùng một bố cục ở desktop và tablet; điện thoại (đến 600px) không hiện cành mai để hero gọn.
+- Phong thư chứa thiệp mẫu (sản phẩm thật) to hơn; linh vật dê nhỏ lại, đứng sát cạnh phong thư làm điểm nhấn.
+- Nội dung chữ nói thẳng giá trị sản phẩm: tiêu đề "Gửi lời chúc Tết bằng một tấm thiệp online.", lời dẫn "Chọn mẫu có sẵn, thêm lời chúc, ảnh hoặc nhạc rồi gửi bằng một liên kết. Người nhận mở thiệp ngay trên điện thoại." (có bản tiếng Anh). Tiêu đề desktop nhỏ lại một chút để luôn nằm trên hai dòng.
+- Thứ bậc nút: "Tạo thiệp ngay" là nút chính duy nhất; "Khám phá mẫu" viền nhạt hơn. Trên điện thoại hai nút chia đều một hàng.
+- Điện thoại: hero gọn hơn (iPhone 16 từ khoảng 740px còn 600px), bỏ dòng cam kết và liên kết "Xem cách hoạt động" vì lời dẫn đã nói đủ, hình phong thư nhỏ lại, nhìn thấy phần đầu mục kế tiếp ngay màn hình đầu.
+- Cánh hoa rơi: 10 cánh trên desktop (trước 15), 6 cánh trên điện thoại, mờ hơn.
+- Thanh thông báo trong mùa Tết đổi lời: "Đón Tết Đinh Mùi 2027 cùng thiệp chúc Tết online" (EN: "Celebrate Tết 2027 with an online card"); hết khung Tết tự về câu cũ, đổi ngôn ngữ vẫn dịch đúng.
+- Nút "Quản trị" của admin trên header Tết dùng màu mận như nút Đăng nhập, không còn tím.
+- Header 1000–1150px (iPad Pro 13, laptop nhỏ): nút Đăng nhập không còn xuống hai dòng (bản EN ở 1000px trước cao 148px), logo không dính sát menu; khoảng cách menu siết lại, giữ nguyên logo.
+- Đã chụp thử desktop 1920/1440/1280, iPad Pro 13, iPad 820, iPad Mini, Galaxy Z Fold 6 (mở và gập), Pixel 10, iPhone 16, sáng/tối, VI/EN. Phong cách vẽ của linh vật, phong thư và thiệp mẫu vẫn khác nhau: cần vẽ lại ảnh, chưa xử lý được bằng code.
+- Triển khai: chỉ đổi frontend, chỉ cần upload Hostinger.
+
+## Unreleased - Header và thanh thông báo mang màu Tết theo hero trang chủ (2026-12-30)
+
+- Trên trang chủ và các trang khách (Khám phá, Về chúng tôi, đăng nhập, tài khoản, Studio của tôi…), thanh thông báo chuyển sang nền đỏ Tết chữ vàng kem; header dùng nền giấy kem ấm nối liền với hero, chữ menu nâu đỏ, gạch chân mục đang mở đỏ chuyển vàng, nút "Tạo mẫu" màu đào, nút Đăng nhập màu mận như viền nút "Khám phá mẫu". Chế độ tối có bộ màu riêng theo nền rượu vang của hero.
+- Đổi tạm theo lịch: `season-theme.js` bật cờ `data-tet-home` từ 01/12/2026 đến hết 22/02/2027 (giờ Việt Nam, trùng ngày kết thúc mùa Tết). Hết khung, header và thanh thông báo tự quay về màu tím hiện tại, không cần sửa code hay deploy lại. Không áp cho trình soạn thiệp, khu Admin (header riêng) và trang người nhận xem thiệp (thiệp có thể không phải thiệp Tết).
+- Máy phát triển xem trước bằng `?seasonPreview=tet` (bật) hoặc mùa khác, ví dụ `?seasonPreview=everyday` (màu sau Tết).
+- Triển khai: chỉ đổi frontend, chỉ cần upload Hostinger.
+
+## Unreleased - CSP trên Hostinger chuyển sang chặn thật, tạm cho phép thuộc tính style (2026-12-30)
+
+- Trang trên momevia.io.vn giờ chặn thật script, style, font, ảnh, khung nhúng và kết nối không nằm trong danh sách cho phép (`Content-Security-Policy`). Riêng thuộc tính `style` tạm được phép: Safari iOS vẫn báo vi phạm `style-src-attr` mà chưa tái hiện được ở máy, chặn có thể làm lệch định dạng trên iPhone. Thuộc tính style không chạy được script.
+- Header chỉ báo cáo giữ chính sách đầy đủ, không có ngoại lệ: mọi thứ bị chặn thật vẫn được báo về log Railway như trước, kèm các thuộc tính style để theo dõi trước khi bỏ ngoại lệ. Header chặn thật không gửi báo cáo, để không báo trùng.
+- Log 28–30/12 (253 báo cáo) không có nhóm mới từ code của Momevia: phần còn lại là Facebook/Instagram, tiện ích Safari, Kaspersky và `style-src-attr` trên Safari iOS. Đã thử Chromium và WebKit giả lập iPhone với đúng cặp header mới (trang chủ, Khám phá, Về chúng tôi, Studio và sửa chữ trên thiệp): 0 vi phạm, 0 lỗi; script chèn vào bị chặn, thuộc tính style vẫn áp dụng và được báo cáo.
+- Triển khai: chỉ đổi `.htaccess`, chỉ cần upload Hostinger. Máy chủ Node vẫn chặn thật đầy đủ như trước.
+
+## Unreleased - Admin thêm mẫu thiệp từ file JSON (2026-12-30)
+
+- Trang mẫu thiệp Admin (tab Mẫu thiệp) có nút "Thêm từ file JSON". Nhận file danh mục mẫu (kết quả `/api/designs/studio-catalog?kind=set`, nhiều mẫu thì hỏi chọn mẫu nào), một mẫu đơn lẻ (cả file lưu từ trang chi tiết mẫu Admin, dùng được cho mẫu chưa xuất bản), hoặc tài liệu thiệp có phần thiết kế `cardStudio`. File tối đa 600 KB.
+- Máy chủ kiểm tra file bằng đúng bước kiểm khi lưu mẫu trong Studio (sticker, tài nguyên, nội dung thiệp). File thiếu thiết kế thiệp, ví dụ chỉ có lời chúc và các cảnh, hoặc bộ dựng sẵn trong mã, bị từ chối với câu báo rõ ràng.
+- Mẫu giữ mã gốc trong file nếu máy chủ chưa có mã đó, nhờ vậy trang chủ đang trỏ tới mã của bộ thiệp Tết sẽ hiện thiệp ngay khi mẫu được xuất bản. Nếu máy chủ đã có mã đó thì mẫu mới được cấp mã khác, mẫu cũ giữ nguyên.
+- Mẫu nhập vào dạng bản nháp đang ẩn; Admin mở "Thiết kế thiệp" kiểm tra rồi mới xuất bản. Ảnh hoặc nhạc tự tải lên không đi kèm file JSON: mẫu dùng chúng bị từ chối, kèm số tệp còn thiếu.
+- Sửa lỗi có từ trước: trang mẫu thiệp Admin hiện "[object Object]" thay cho câu báo lỗi từ máy chủ (ví dụ sticker đang ẩn khi xuất bản mẫu). Giờ hiện đúng câu báo theo ngôn ngữ đang chọn.
+- Triển khai: có sửa máy chủ (`src/`), cần deploy Railway trước Hostinger. Không có migration.
+
+## Unreleased - Test phiên làm việc cắt lần ghi thiết kế ngay tại máy chủ khi bỏ phần chưa lưu lúc ngoại tuyến (2026-12-29)
+
+- Bản sửa trước (rời sang `about:blank` thay vì gỡ tab) vẫn fail trên CI ở commit merge PR #110: máy chủ đã nhận tiêu đề "Bỏ phần chưa lưu" ngay khi trang rời đi. Khi chuyển trang, Playwright cũng gỡ giả lập ngoại tuyến lúc trang cũ còn đóng dở, nên trang nhận sự kiện `online` và lưu tiếp. Trình duyệt thật không làm vậy.
+- Ở bước này, máy chủ test cắt kết nối của mọi lần ghi thiết kế cho tới khi đọc xong, như lúc mất mạng thật, thay vì chỉ dựa vào giả lập ngoại tuyến của trình duyệt. Đã thử cố ý bật mạng lại giữa bước: lần lưu bị chặn và test vẫn đúng. Hành vi của app không đổi.
+
 ## Unreleased - Hero Tết Đinh Mùi 2027 ở trang chủ, sticker Tết 2027 và độ trong suốt trong Studio (2026-12-29)
 
 - Trang chủ: hero mới cho Tết Đinh Mùi 2027 với chú dê, cành mai, pháo hoa và cánh hoa rơi. Khi kho có bộ thiệp Tết mẫu, hero mở sẵn phong thư của bộ đó; nút "Chạm để mở thiệp" mở lại khi thiệp đã đóng. Nút "Tạo thiệp" ở hero mở popup chọn loại với bộ Tết `tet-homecoming` được chọn sẵn; nút cuối trang vẫn bắt đầu từ thiệp trắng.

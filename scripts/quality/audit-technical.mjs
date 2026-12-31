@@ -18,6 +18,7 @@ const sourceEdges = new Map([
   ['src/modules/identity/policy-archive.mjs -> src/modules/identity/policy-archive/2026-12-07.2.json', 'src/modules/identity/policy-archive/2026-12-07.2.json'],
   ['src/shared/locale.mjs -> web/assets/locales/en.json', 'web/assets/locales/en.json'],
   ['web/js/shared/locale.js -> web/assets/locales/vi.json', 'web/assets/locales/vi.json'],
+  ['web/js/shared/seo-document.js -> web/assets/locales/en.json', 'web/assets/locales/en.json'],
   ['web/js/features/canvas-editor/library.js -> web/assets/canvas/vector-insertions-v1.json', 'web/assets/canvas/vector-insertions-v1.json'],
 ]);
 const generatedEdges = new Map([

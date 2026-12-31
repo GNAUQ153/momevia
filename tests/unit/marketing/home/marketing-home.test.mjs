@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHomeViews } from '../../../../web/js/pages/home.js';
-import { mountHomeChoices } from '../../../../web/js/features/marketing/home-choices.js';
+import { setImmediate as settle } from 'node:timers/promises';
+import { HOME_CREATE_WAIT_MS, mountHomeChoices } from '../../../../web/js/features/marketing/home-choices.js';
 import { t } from '../../../../web/js/core/i18n.js';
 
 function render() {
@@ -95,6 +96,32 @@ test('Dispose đóng popup và tháo listener của cả hai CTA', () => {
   assert.equal(state.closed, 1);
   triggers.forEach(trigger => trigger.dispatchEvent(new Event('click')));
   assert.equal(opened.length, 1);
+});
+
+test('SSR create buttons stay disabled until session identity is ready', async () => {
+  const ready = Promise.withResolvers();
+  const trigger = Object.assign(new EventTarget(), { dataset: {}, disabled: true });
+  const dispose = mountHomeChoices({ querySelectorAll: () => [trigger] }, { ready: ready.promise, close: () => {} });
+  assert.equal(trigger.disabled, true);
+  ready.resolve();
+  await settle();
+  assert.equal(trigger.disabled, false);
+  dispose();
+});
+
+test('Create buttons do not wait for a slow or failed session check', async () => {
+  assert(HOME_CREATE_WAIT_MS <= 3000);
+  const slow = Object.assign(new EventTarget(), { dataset: {}, disabled: true });
+  const disposeSlow = mountHomeChoices({ querySelectorAll: () => [slow] }, { ready: new Promise(() => {}), wait: 20, close: () => {} });
+  assert.equal(slow.disabled, true);
+  await new Promise(resolve => setTimeout(resolve, 40));
+  assert.equal(slow.disabled, false);
+  disposeSlow();
+  const failed = Object.assign(new EventTarget(), { dataset: {}, disabled: true });
+  const disposeFailed = mountHomeChoices({ querySelectorAll: () => [failed] }, { ready: Promise.reject(new Error('offline')), close: () => {} });
+  await settle();
+  assert.equal(failed.disabled, false);
+  disposeFailed();
 });
 
 test('Homepage retains the hero and closing create actions', () => {

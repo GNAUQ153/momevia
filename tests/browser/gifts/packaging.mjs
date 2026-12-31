@@ -184,8 +184,9 @@ export async function runPackagingBrowser(base, account, { browserType = chromiu
     await rail('design').waitFor();
     if ((await rail('design').getAttribute('aria-expanded')) !== 'true') await rail('design').click();
     const picker = studio.getByRole('radiogroup', { name: 'Cách gói', exact: true });
-    assert.equal(await picker.getByRole('radio').count(), 7);
-    assert.equal(await picker.locator('.cs-package__sample .cs-package').count(), 6);
+    assert.equal(await picker.getByRole('radio').count(), PACKAGING_KINDS.length + 2);
+    assert.equal(await picker.getByRole('radio').and(picker.locator('[data-value="red-packet"]')).count(), 1);
+    assert.equal(await picker.locator('.cs-package__sample .cs-package').count(), PACKAGING_KINDS.length);
     const envelopeStickers = await body.locator('.cs-env__sticker').count();
     assert(envelopeStickers > 0);
     assert(await studio.getByRole('radiogroup', { name: 'Kiểu dáng', exact: true }).isVisible());

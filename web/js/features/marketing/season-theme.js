@@ -1,3 +1,4 @@
+import { t } from '../../core/i18n.js';
 import { vietnamDay } from '../catalog/seasonal.js';
 
 export const seasonDateEvent = 'momevia-season-date';
@@ -22,6 +23,12 @@ const campaigns = [
   { id: 'tet', from: '2029-01-24', to: '2029-02-24' },
   // Trung thu: mười hai ngày trước rằm tháng Tám đến hết ngày sau rằm.
   ...lunarDays.midAutumn.map(day => ({ id: 'midAutumn', from: shiftDay(day, -12), to: shiftDay(day, 1) })),
+];
+
+// Header và thanh thông báo các trang khách đổi tạm sang màu hero Tết trong các khung này,
+// hết khung tự quay về màu thường. Mùa Tết sau thêm một dòng mới.
+const tetHomeWindows = [
+  { from: '2026-12-01', to: '2027-02-22' },
 ];
 
 export const seasons = Object.freeze(['everyday', 'christmas', 'newYear', 'tet', 'valentine', 'womensDay', 'midAutumn', 'teachersDay']);
@@ -66,6 +73,17 @@ export function activeSeason(date = new Date(), view = globalThis) {
 }
 
 
+/** Có đang dùng màu Tết cho header và thanh thông báo không. Máy phát triển xem trước bằng ?seasonPreview=tet hoặc mùa khác. */
+export function tetHomeActive(date = new Date(), view = globalThis) {
+  const location = view?.location;
+  if (location && /^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+    const preview = new URLSearchParams(location.search).get('seasonPreview');
+    if (seasons.includes(preview)) return preview === 'tet';
+  }
+  const day = vietnamDay(date);
+  return tetHomeWindows.some(({ from, to }) => day >= from && day <= to);
+}
+
 export function seasonCatalogUrl(season, date = new Date()) {
   // Hai đợt dùng chung giao diện mùa nhưng có bộ thiệp theo ngày riêng.
   const id = season === 'womensDay' && vietnamDay(date).slice(5, 7) === '10' ? 'vietnameseWomensDay' : season;
@@ -88,6 +106,16 @@ export function watchSeasonMotion(view, callback, { signal } = {}) {
   sync();
 }
 
+// Thanh thông báo đổi sang lời chào mùa Tết; giữ data-i18n để đổi ngôn ngữ vẫn dịch đúng câu đang hiện.
+function syncAnnouncement(doc, tetHome) {
+  const bar = doc.getElementById('announcement');
+  const key = doc.body.classList.contains('is-home') ? 'home.tet.announcement'
+    : tetHome ? 'shell.announcementTet' : 'shell.announcement';
+  if (!bar || bar.dataset.i18n === key) return;
+  bar.dataset.i18n = key;
+  bar.textContent = t(key);
+}
+
 export function mountSeasonTheme(doc) {
   const view = doc.defaultView;
   const root = doc.documentElement;
@@ -98,6 +126,9 @@ export function mountSeasonTheme(doc) {
     if (day !== next) {
       day = next;
       root.dataset.festival = activeSeason(now, view);
+      const tetHome = tetHomeActive(now, view);
+      root.toggleAttribute('data-tet-home', tetHome);
+      syncAnnouncement(doc, tetHome);
       view.dispatchEvent(new view.Event(seasonDateEvent));
     }
   }

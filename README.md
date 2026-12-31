@@ -40,19 +40,17 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `private-con
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Khi mở riêng nhóm Đơn Gói thiệp có hàng chip lọc trạng thái (Tất cả, Chờ thanh toán, Đã thanh toán, Đang xác minh, Đã hủy, Đã hoàn tiền) và ô chọn thứ tự Mới nhất trước / Cũ nhất trước. Lọc và sắp xếp chạy ở máy chủ nên đúng trên mọi trang, kể cả khi đang tìm theo mã đơn. Ở chế độ Tất cả thanh lọc ẩn đi; quay về Tất cả hoặc xóa tìm kiếm thì bộ lọc trở về mặc định. Lọc không còn đơn nào thì hiện khung trống riêng có nút "Xem tất cả đơn". Số đơn ở cột bên trái luôn là tổng chưa lọc.
-- API `GET /api/studio/card-plan-orders` nhận thêm `status` (pending, paid, review, closed_unpaid, refunded) và `sort` (newest, oldest); giá trị khác trả 400. Đơn hoàn đủ tiền chỉ thuộc nhóm Đã hoàn tiền (không nằm trong Đã thanh toán), Đang xác minh gồm cả đơn `cancelled` như nhãn hiện có.
-- Mỗi đơn lấy tên gói làm tiêu đề ("Gói 20 người nhận", "Thêm 10 người nhận", "Được tặng 5 người nhận" cho lượt admin cấp) kèm tên thiệp của đơn; mã đơn chuyển xuống dòng thông tin cùng số tiền và ngày tạo. Tên thiệp lấy theo chủ thiệp, có cả thiệp trong thùng rác; thiệp đã xóa hẳn không còn tên thì bỏ dòng này. Đơn cũ thiếu số người nhận vẫn hiện mã đơn làm tiêu đề.
-- Trên điện thoại nút Xem đơn chỉ còn mũi tên (tên đầy đủ kèm mã đơn nằm ở aria-label) để dòng đơn bớt cao.
+- Trang chủ tải CSS dành cho nội dung công khai và trì hoãn ảnh trang trí, bản xem trước dưới màn hình để giảm tải trước khi ảnh hero hiện ra.
+- Thêm hướng dẫn tạo thiệp có ảnh và nhạc, lời chúc sinh nhật viết riêng và bản tiếng Anh `/en/birthday-cards` với canonical và hreflang theo từng URL.
 
 **Các commit gần nhất trên `main`:**
 
+- `a64bd39` - Merge pull request #112 from GNAUQ153:feat/momevia-seo-wave-a (2026-12-31)
 - `e3d57aa` - feat(studio): filter and sort card plan orders with plan and card names (2026-12-31)
 - `0d91469` - feat(studio): compact the dashboard header and flatten lists with an overview for All (2026-12-31)
 - `4c8b594` - feat(home): replace the Tet hero branch with a kumquat pot and gold ingots (2026-12-30)
 - `62fefd3` - feat(home): refine the Tet hero and header for a minimal festive look (2026-12-30)
 - `2654b13` - feat(shell): give the site header and announcement bar Tet colors until the season ends (2026-12-30)
-- `3d85f44` - feat(security): enforce the CSP on Hostinger while allowing style attributes for now (2026-12-30)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

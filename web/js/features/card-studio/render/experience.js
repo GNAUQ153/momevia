@@ -11,6 +11,7 @@ import { paperGeometry } from './paper/paper-shape.js';
 import { bindPageSwipe, turnPage } from './paper/page-turn.js';
 import { PAPER_ITEM_ID } from '../../../shared/card-studio/model.js';
 import { coverCopy } from './details.js';
+import { fitRedPacketInsert, slideRedPacketInsert } from './red-packet.js';
 import { EnvelopeView } from './envelope.js';
 import { CardMusic } from './media/music.js';
 import { isFlowerBloom, playFlowerBloom, preloadFlowerTextures } from './effects/flower-bloom.js';
@@ -74,6 +75,7 @@ export class CardExperience {
   // Trang đã tải trước (ảnh, phông chữ) cho thiệp đang mở, để chuyển trang không phải chờ tải.
   #warmed = new WeakMap();
   #viewerKind = null;
+  #packetClosePending = false;
   #viewerZoom;
   #viewerZoomIndex = 0;
   #readMessage;
@@ -173,7 +175,7 @@ export class CardExperience {
     this.#back.type = 'button';
     this.#back.setAttribute('aria-label', options.labels.back);
     this.#back.title = options.labels.back;
-    const dismiss = () => this.closeItem({ animate: true });
+    const dismiss = () => this.closeItem({ animate: true, closePacket: true });
     this.#back.addEventListener('click', dismiss, { signal });
     this.#packageClose = html('button', 'cs-package-close', t('cardStudio.packaging.close'));
     this.#packageClose.type = 'button';
@@ -329,7 +331,7 @@ export class CardExperience {
 
   // Dựng lại từ dữ liệu (Studio gọi mỗi khi thiết kế đổi): giữ trạng thái mở/xoay hiện tại.
   render(document) {
-    if (this.#design && this.#design.envelope.packaging !== document.cardStudio.envelope.packaging) {
+    if (this.#design && (this.#design.envelope.packaging !== document.cardStudio.envelope.packaging || this.#design.envelope.delivery !== document.cardStudio.envelope.delivery)) {
       this.reset({ restoreFocus: false });
     }
     const focus = this.element.ownerDocument.activeElement;
@@ -339,7 +341,9 @@ export class CardExperience {
     this.#setDocument(document);
     if (this.#options.paintBackground !== false) applyBackground(this.element, this.#design.background, this.#options.assetUrl);
     this.element.dataset.mode = this.#design.mode;
-    const wrap = packagingPreset(this.#design.envelope.packaging);
+    const packet = this.#design.envelope.delivery === 'red-packet';
+    this.element.toggleAttribute('data-red-packet', packet);
+    const wrap = packet ? null : packagingPreset(this.#design.envelope.packaging);
     if (wrap) this.element.dataset.packaging = wrap.kind;
     else delete this.element.dataset.packaging;
     this.coverOpen.textContent = wrap ? t(`cardStudio.packaging.open.${wrap.kind}`) : (this.#options.labels.coverOpen ?? this.#options.labels.open);
@@ -500,18 +504,23 @@ export class CardExperience {
     let top = 0;
     for (const node of this.#inserts) {
       const style = getComputedStyle(node);
+      const packet = this.#design.envelope.delivery === 'red-packet';
       const rise = (Number.parseFloat(style.getPropertyValue('--item-rise')) || 0) / 100;
       const angle = (Number.parseFloat(style.getPropertyValue('--item-angle')) || 0) * Math.PI / 180;
       const tilt = Math.abs(Math.sin(angle)) * node.offsetWidth / 2;
-      top = Math.min(top, items.offsetTop + node.offsetTop - rise * node.offsetHeight - tilt);
+      const lift = packet ? fitRedPacketInsert(node, items) : rise * node.offsetHeight;
+      top = Math.min(top, items.offsetTop + node.offsetTop - lift - tilt);
     }
     // 0.41: chỗ cho nắp mở và thiệp ở vị trí mặc định; thêm 6% cho bóng đổ.
-    const lift = Math.min(1.1, Math.max(.41, -top / width + .06));
+    const limit = this.#design.envelope.delivery === 'red-packet' ? 2.4 : 1.1;
+    const lift = Math.min(limit, Math.max(.41, -top / width + .06));
     this.element.style.setProperty('--scene-lift', lift.toFixed(3));
   }
 
   #renderCover() {
     const design = this.#design;
+    if (design.envelope.delivery === 'red-packet') this.hint.textContent = t('cardStudio.delivery.flip');
+    else this.hint.textContent = this.#options.labels.open;
     const copy = coverCopy(design);
     this.element.toggleAttribute('data-cover', Boolean(copy));
     this.element.style.setProperty('--cover-accent', this.#design.seal.color);
@@ -523,7 +532,7 @@ export class CardExperience {
     ].filter(Boolean) : []));
     const closed = !this.opened && !this.#opening;
     this.cover.hidden = !copy || !closed;
-    this.coverOpen.hidden = !copy || !closed;
+    this.coverOpen.hidden = !copy || !closed || this.#design.envelope.delivery === 'red-packet';
     this.hint.classList.toggle('is-covered', Boolean(copy));
   }
 
@@ -818,8 +827,9 @@ export class CardExperience {
     const openingEffects = [];
     // Thiệp mời (Xem trước, trang người nhận): mở thư xong thì thiệp chính tự bật ra và phóng to,
     // các trang A4 thông tin chi tiết nối liền bên dưới.
-    const revealCard = !wrapped && this.#design.mode === 'invitation';
-    const reveal = !quiet && revealCard && Boolean(this.#options.details) && Boolean(this.#cardItem);
+    const packet = this.#design.envelope.delivery === 'red-packet';
+    const revealCard = !wrapped && (packet || this.#design.mode === 'invitation');
+    const reveal = !quiet && revealCard && (packet || Boolean(this.#options.details)) && Boolean(this.#cardItem);
     this.hint.hidden = true;
     this.cover.hidden = true;
     this.coverOpen.hidden = true;
@@ -914,6 +924,7 @@ export class CardExperience {
         const mouth = this.#envelope.insertOrigin;
         const insertDelay = paperPopup && this.#cardItem ? (compact ? 150 : 200) : 0;
         const animations = this.#inserts.map((node, index) => {
+          if (packet) return slideRedPacketInsert(node, index, false, compact).finished;
           if (paperPopup && node === this.#cardItem) {
             return playPocketPopup(node, { mouth, intensity, compact, signal });
           }
@@ -975,6 +986,10 @@ export class CardExperience {
         this.#opening = null;
         this.#openingWork?.abort();
         this.#openingWork = null;
+        if (this.#packetClosePending) {
+          this.#packetClosePending = false;
+          void this.#closeEnvelope();
+        }
       }
     }
   }
@@ -989,6 +1004,7 @@ export class CardExperience {
       this.#insertClock = watchCountdowns(this.#envelope.items);
     }
     this.#fitItems();
+    if (this.#design.envelope.delivery === 'red-packet') this.#fitScene();
     for (const node of this.#inserts) node.tabIndex = 0;
     this.#syncStickerMotion();
   }
@@ -1095,6 +1111,13 @@ export class CardExperience {
     }
   }
 
+  closeRedPacket() {
+    if (this.#design?.envelope.delivery !== 'red-packet' || !this.opened) return false;
+    if (this.#opening) this.#packetClosePending = true;
+    else void this.#closeEnvelope();
+    return true;
+  }
+
   async #closeEnvelope(velocity = 0) {
     if (this.#opening || this.#closing || !this.opened || !this.#viewer.hidden) return;
     const closing = Symbol();
@@ -1113,7 +1136,8 @@ export class CardExperience {
         return;
       }
       if (!still && !this.#envelope.packageOpening) {
-        const animations = this.#inserts.map((node, index) => node.animate([
+        const packet = this.#design.envelope.delivery === 'red-packet';
+        const animations = this.#inserts.map((node, index) => packet ? slideRedPacketInsert(node, index, true) : node.animate([
           { transform: 'translate(-50%, calc(var(--item-rise) * -1)) rotate(var(--item-angle))' },
           { transform: 'translate(-50%, 24%) rotate(0deg)' },
         ], { duration: 380, delay: index * 30, easing: 'cubic-bezier(.45,.05,.6,1)', fill: 'forwards' }));
@@ -1252,6 +1276,7 @@ export class CardExperience {
     this.closeItem({ restoreFocus });
     if (this.#quality) this.#clearPreparedPage();
     this.#opening = null;
+    this.#packetClosePending = false;
     this.#openingTap = false;
     this.#openingWork?.abort();
     this.#openingWork = null;
@@ -1412,12 +1437,12 @@ export class CardExperience {
     details.querySelector('h2')?.focus({ preventScroll: true });
   }
 
-  closeItem({ restoreFocus = true, animate = false } = {}) {
+  closeItem({ restoreFocus = true, animate = false, closePacket = false } = {}) {
     if (this.#viewer.hidden) return;
     if (animate && !this.#viewerZoomIndex && !this.#still()) {
       if (this.#viewer.hasAttribute('data-closing')) return;
       this.#viewer.setAttribute('data-closing', '');
-      void this.#playZoom(() => this.closeItem({ restoreFocus }));
+      void this.#playZoom(() => this.closeItem({ restoreFocus, closePacket }));
       return;
     }
     this.#cancelZoom();
@@ -1463,6 +1488,7 @@ export class CardExperience {
       trigger?.focus({ preventScroll: true });
     }
     this.#returnFocus = null;
+    if (closePacket) this.closeRedPacket();
   }
 
   #releaseViewerContent() {

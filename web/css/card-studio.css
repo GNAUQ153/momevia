@@ -8548,3 +8548,82 @@ body.is-designing:has(.cs-workspace) {
   color: #fff;
   text-align: center;
 }
+
+/* Red packet geometry is applied only to cards explicitly saved with this delivery style. */
+.cs-experience[data-red-packet] {
+  --env-width: min(310px, 68cqw, calc((100cqh - var(--scene-reserve)) / (var(--scene-lift) + 1.96)));
+}
+
+.cs-env[data-red-packet] {
+  aspect-ratio: 5 / 9;
+}
+
+.cs-env[data-red-packet] .cs-env__flap-in {
+  transform: translateZ(-1.5px) rotateX(180deg);
+}
+
+.cs-env[data-red-packet].is-open:not(.is-folding) .cs-env__flap-in > svg {
+  opacity: 1;
+}
+
+.cs-env[data-red-packet] .cs-env__items {
+  inset: 0 4.5% 4%;
+  clip-path: inset(-240% 0 0);
+}
+
+.cs-env[data-red-packet] .cs-insert {
+  bottom: calc(3% - var(--item-shift-y, 0%));
+}
+
+.cs-env[data-red-packet] .cs-env__items.is-risen .cs-insert {
+  transform: translate(-50%, calc(-1 * var(--packet-rise, 0px))) rotate(var(--item-angle));
+}
+
+.cs-red-packet__control--flip {
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.cs-env-stage.is-dragging .cs-red-packet__control--flip {
+  cursor: grabbing;
+}
+
+.cs-red-packet__title {
+  position: absolute;
+  inset: 35% 8% auto;
+  color: #fff5df;
+  font: 650 clamp(.85rem, 2.7cqw, 1.65rem) / 1.25 var(--font-serif);
+  text-align: center;
+  overflow-wrap: anywhere;
+  text-shadow: 0 1px 3px #190b0b;
+}
+
+.cs-red-packet__control {
+  position: relative;
+  z-index: 2;
+  grid-area: 1 / 1;
+  align-self: stretch;
+  width: var(--env-width);
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  backface-visibility: hidden;
+  cursor: pointer;
+}
+
+.cs-red-packet__control--open {
+  align-self: start;
+  height: 17%;
+}
+
+.cs-red-packet__control:focus-visible {
+  outline: 3px solid var(--cs-focus);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-env-stage:not(.is-dragging, [data-envelope-pose], [data-reorienting]) .cs-env[data-red-packet] {
+    transition: none;
+  }
+}

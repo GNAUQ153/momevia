@@ -7,76 +7,33 @@ import { icon } from "../ui/icons.js";
 import { renderTetCollection } from '../features/marketing/tet-collection.js';
 const greetingDemoPhoto = '/assets/occasion-showcase/anniversary-couple.webp';
 
-function fireworkBloom(colors, index) {
-  const raysId = 'tet-hero-rays-' + index;
-  const trails = Array.from({ length: 50 }, (_, ray) => {
-    const angle = ray * 7.2 + (ray % 4 - 1.5) * .9;
-    const radius = 44 + (ray * 29 % 38);
-    const bend = (ray % 5 - 2) * 1.7;
-    const color = colors[ray % 9 < 5 ? 0 : ray % colors.length];
-    const spark = ray % 4 === 0 ? `<circle class="tet-hero__spark" cx="${bend * 2}" cy="-${radius + 4}"
-      r="${ray % 8 === 0 ? 1.05 : .65}" fill="${color}"/>` : '';
-    return `<g transform="rotate(${angle})">
-      <path class="tet-hero__trail" pathLength="1" d="M0 0 Q${bend} -${radius * .78} ${bend * 2} -${radius}"
-        stroke="${color}" stroke-width="${ray % 8 === 0 ? 1.32 : .82}" opacity="${ray % 3 === 0 ? .58 : .91}"/>
-      ${spark}
-    </g>`;
-  }).join('');
-  return `<svg class="tet-hero__bloom" viewBox="0 0 210 190" focusable="false" fill="none" stroke-linecap="round">
-    <defs><g id="${raysId}">${trails}</g></defs>
-    <use href="#${raysId}" transform="translate(98 93)" />
-    <use href="#${raysId}" transform="translate(171 37) scale(.31) rotate(12)" opacity=".75" />
-    <use href="#${raysId}" transform="translate(45 153) scale(.24) rotate(-18)" opacity=".62" />
-    <circle class="tet-hero__flash" cx="98" cy="93" r="2.7" fill="#fff1bb"/>
-  </svg>`;
-}
-
 export function createHomeViews({ buttonLink }) {
   function hero() {
-    const stickers = '/assets/card-studio/reference-stickers/tet-2027-';
-    const petals = [1, 4, 8, 3, 7, 2, 5, 9, 6, 2, 5, 8, 1, 6, 4];
-    const fireworks = [
-      ['#cc7826', '#b95b50', '#dcc266', '#cb687c', '#a77dac'],
-      ['#b85b79', '#ac73b4', '#cc922d', '#6691b8', '#bc6e51'],
-      ['#b48937', '#52968b', '#598baa', '#bb6481', '#d9ae55'],
-    ];
     return `<section class="landing-hero tet-hero" aria-labelledby="home-title" data-enter>
-      <img class="tet-hero__branch" src="/assets/tet-hero-branch.webp" alt="" width="700" height="350" decoding="async" />
-      <img class="tet-hero__branch tet-hero__branch--upper" src="/assets/tet-hero-branch.webp" alt="" width="700" height="350" decoding="async" />
-      <div class="tet-hero__weather" aria-hidden="true">
-        <div class="tet-hero__fireworks">
-          ${fireworks.map(fireworkBloom).join('')}
-        </div>
-        ${petals.map(petal => `<img class="tet-hero__petal" src="${stickers}petal-${petal}.webp" alt="" width="480" height="480" decoding="async" />`).join('')}
-      </div>
       <div class="container wrap landing-hero__layout tet-hero__layout">
         <div class="landing-sale-host" data-home-sale hidden></div>
-        <div class="landing-hero__intro tet-hero__intro">
-          <p class="landing-kicker tet-hero__kicker">${text('home.tet.label')}
-            <img src="${stickers}blossom-front.webp" alt="" width="480" height="480" decoding="async" />
-          </p>
-          <h1 id="home-title">${text('home.tet.title')}</h1>
-          <p class="landing-lead tet-hero__lead">${text('home.tet.lead')}</p>
-          <div class="landing-actions tet-hero__actions" data-home-actions>
-            <button type="button" class="landing-button tet-hero__primary" data-home-create data-home-create-set="tet-homecoming" aria-haspopup="dialog">${text('home.landing.create')}</button>
-            <a class="landing-button tet-hero__secondary" href="/explore" data-link data-home-explore>${text('home.tet.explore')}</a>
-          </div>
-          <ul class="landing-proof tet-hero__proof" role="list">
-            <li>${icon('check', 15)} ${text('home.landing.proofDesign')}</li>
-            <li>${icon('check', 15)} ${text('home.landing.proofEdit')}</li>
-            <li>${icon('check', 15)} ${text('home.landing.proofBrowser')}</li>
-          </ul>
-          <a class="landing-text-link tet-hero__how" href="#how-it-works">${text('home.hero.how')} ${icon('chevron-down', 16)}</a>
-        </div>
+        <p class="landing-kicker tet-hero__kicker">${text('home.tet.label')}</p>
+        <h1 id="home-title">${text('home.tet.title')}</h1>
         <div class="tet-hero__art" data-tet-hero-stage>
-          <span class="tet-hero__glow" aria-hidden="true"></span>
-          <span class="tet-hero__shadow" aria-hidden="true"></span>
+          <div class="tet-hero__sky" aria-hidden="true">
+            ${Array.from({ length: 6 }, () => '<span class="tet-hero__cloud"></span>').join('')}
+            ${'<span class="tet-hero__lac"></span>'.repeat(4)}
+          </div>
+          <img class="tet-hero__drum" src="/assets/tet-header/drum.webp" alt="" width="640" height="640" decoding="async" />
           <div class="tet-hero__product cs-player" data-tet-hero-product hidden></div>
-          <img class="tet-hero__goat" src="/assets/tet-hero-goat-800.webp"
-            srcset="/assets/tet-hero-goat-520.webp 520w, /assets/tet-hero-goat-800.webp 800w, /assets/tet-hero-goat-1100.webp 1100w"
-            sizes="(max-width: 760px) 60vw, 34vw" width="800" height="827" alt="" decoding="async" />
+          <img class="tet-hero__goat" hidden src="/assets/tet-header/goat.webp" alt="" width="1100" height="1100" decoding="async" />
           <button type="button" class="tet-hero__open" data-tet-open hidden>${text('home.tet.open')}</button>
         </div>
+        <div class="landing-actions tet-hero__actions" data-home-actions>
+          <button type="button" class="landing-button tet-frame-button" data-home-create data-home-create-set="tet-homecoming" aria-haspopup="dialog">${text('home.landing.create')}</button>
+          <a class="landing-button tet-frame-button tet-frame-button--outline" href="/explore" data-link data-home-explore>${text('home.tet.explore')}</a>
+        </div>
+        <ul class="landing-proof tet-hero__proof" role="list">
+          <li>${icon('check', 15)} ${text('home.landing.proofDesign')}</li>
+          <li>${icon('check', 15)} ${text('home.landing.proofEdit')}</li>
+          <li>${icon('check', 15)} ${text('home.landing.proofBrowser')}</li>
+        </ul>
+        <a class="landing-text-link tet-hero__how" href="/#how-it-works">${text('home.hero.how')} ${icon('chevron-down', 16)}</a>
       </div>
     </section>`;
   }

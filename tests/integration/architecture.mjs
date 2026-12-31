@@ -283,6 +283,10 @@ async function startFixture() {
     const { checkLiveEditor } = await import('../browser/card-studio/live-editor.mjs');
     await checkLiveEditor(base, loginBody);
   }
+  if (process.argv.includes('--red-packet') || process.argv.includes('--browser')) {
+    const { runRedPacketBrowser } = await import('../browser/gifts/red-packet.mjs');
+    await runRedPacketBrowser(base, loginBody);
+  }
   if (process.argv.includes('--browser')) {
     const { runCardInboxBrowser } = await import('../browser/gifts/card-inbox.mjs');
     const inboxSender = await request(base, '/api/auth/register', { method: 'POST', localAddress: '127.0.0.1', body: {

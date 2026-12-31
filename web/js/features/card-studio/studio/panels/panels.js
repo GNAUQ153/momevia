@@ -1,3 +1,4 @@
+import { redPacketThumbnail } from '../../render/red-packet.js';
 import { surfaceControl } from './surface-control.js';
 import { t } from '../../../../core/i18n.js';
 import { keepsakeBlocks } from '../../../../shared/card-studio/details/keepsake-blocks.js';
@@ -18,7 +19,7 @@ import { PACKAGING_KINDS, PACKAGING_PRESETS, packagingColors, packagingPreset } 
 import { colourPackage, packageArtwork } from '../../render/packaging.js';
 
 function packagingControls(api, set) {
-  const kind = design => packagingPreset(design.envelope.packaging)?.kind ?? 'envelope';
+  const kind = design => design.envelope.delivery === 'red-packet' ? 'red-packet' : packagingPreset(design.envelope.packaging)?.kind ?? 'envelope';
   const finishes = key => PACKAGING_PRESETS.filter(preset => preset.kind === key);
   const thumbnails = PACKAGING_KINDS.map(key => {
     const preset = finishes(key)[0];
@@ -37,7 +38,8 @@ function packagingControls(api, set) {
   }));
   const choose = (id, followCard = false) => api.update(design => {
     const mode = followCard ? 'card' : undefined;
-    if (design.envelope.packaging === id && design.envelope.packagingPalette === mode) return;
+    if (design.envelope.delivery !== 'red-packet' && design.envelope.packaging === id && design.envelope.packagingPalette === mode) return;
+    delete design.envelope.delivery;
     if (id) design.envelope.packaging = id;
     else delete design.envelope.packaging;
     if (mode) design.envelope.packagingPalette = mode;
@@ -46,8 +48,13 @@ function packagingControls(api, set) {
   }, t('cardStudio.packaging.label'), { merge: 'envelope.packaging' });
   const type = choices({ label: t('cardStudio.packaging.label'), columns: 3,
     options: [['envelope', t('cardStudio.packaging.kind.envelope'), envelopeFrame],
+      ['red-packet', t('cardStudio.delivery.red-packet'), redPacketThumbnail('#b51f2d')],
       ...thumbnails.map(({ key, frame }) => [key, t(`cardStudio.packaging.kind.${key}`), frame])],
-    read: kind, write: key => { if (key !== kind(api.design())) choose(finishes(key)[0]?.id, key !== 'envelope'); } });
+    read: kind, write: key => {
+      if (key === kind(api.design())) return;
+      if (key === 'red-packet') api.update(design => { design.envelope.delivery = key; }, t('cardStudio.packaging.label'));
+      else choose(finishes(key)[0]?.id, key !== 'envelope');
+    } });
   const picker = set.add({ node: type.node, update(design) {
     type.update(design);
     const { shape, color, material, texture } = design.envelope;
@@ -84,7 +91,7 @@ function packagingControls(api, set) {
     },
     write: value => api.update(design => { design.envelope.packagingColor = value; }, t('cardStudio.packaging.color'), { merge: 'envelope.packagingColor' }) });
   const options = set.add({ node: color.node, update(design) {
-    color.node.hidden = kind(design) === 'envelope';
+    color.node.hidden = !PACKAGING_KINDS.includes(kind(design));
     if (!color.node.hidden) color.update(design);
   } });
   return section(null, picker, ...variants, options);
@@ -97,11 +104,17 @@ function envelopePanel(api, set) {
   const patternColor = swatches({ label: t('cardStudio.envelope.patternColor'), colors: palette(template?.envelope.patternColor), custom: t('cardStudio.color.custom'),
     read: design => design.envelope.patternColor, write: write('patternColor') });
   // Bốn nhóm nhỏ thay cho một cột dài: Giấy, Chất liệu, Họa tiết, Lớp lót.
+  const classicShape = choices({ label: t('cardStudio.envelope.shape'), columns: 4,
+    options: CARD_CHOICES.envelopeShape.map(value => [value, t(`cardStudio.option.shape.${value}`), shapeArt(value, api.design().envelope)]),
+    read: design => design.envelope.shape, write: write('shape') });
+  const showShape = set.add({ node: classicShape.node, update(design) {
+    classicShape.node.hidden = design.envelope.delivery === 'red-packet';
+    classicShape.update(design);
+  } });
   const envelopeOptions = panelGroups('envelope', {
     paper: () => [section(null,
-      surfaceControl(api, set, 'envelope'),
-      set.add(choices({ label: t('cardStudio.envelope.shape'), columns: 4, options: CARD_CHOICES.envelopeShape.map(value => [value, t(`cardStudio.option.shape.${value}`), shapeArt(value, api.design().envelope)]),
-        read: design => design.envelope.shape, write: write('shape') })),
+      surfaceControl(api, set, 'envelope', { openFor: design => design.envelope.delivery === 'red-packet' }),
+      showShape,
       set.add(swatches({ label: t('cardStudio.envelope.color'), colors: palette(template?.envelope.color), custom: t('cardStudio.color.custom'),
         read: design => design.envelope.color, write: write('color') })),
       set.add(gradientControls(design => design.envelope.gradient, write('gradient'))))],
@@ -119,8 +132,16 @@ function envelopePanel(api, set) {
     liner: () => [surfaceControl(api, set, 'liner', { open: true }), ...linerPanel(api, set)],
   });
   envelopeOptions.classList.add('cs-packaging-envelope-options');
-  set.add({ node: envelopeOptions, update(design) { envelopeOptions.hidden = Boolean(design.envelope.packaging); } });
-  return [packagingControls(api, set), envelopeOptions];
+  set.add({ node: envelopeOptions, update(design) { envelopeOptions.hidden = Boolean(design.envelope.packaging) && design.envelope.delivery !== 'red-packet'; } });
+  const packaging = packagingControls(api, set);
+  const packetTitle = textInput({ label: t('cardStudio.delivery.title'), max: 60,
+    read: design => design.envelope.packetTitle ?? '', write: write('packetTitle') });
+  packetTitle.input.dataset.redPacketTitle = '';
+  set.add({ node: packetTitle.node, update(design) {
+    packetTitle.node.hidden = design.envelope.delivery !== 'red-packet';
+    packetTitle.update(design);
+  } });
+  return [packaging, packetTitle.node, envelopeOptions];
 }
 
 // Niêm phong: kiểu niêm, màu; biểu tượng (và chữ viết tắt) chỉ có ở kiểu sticker tròn.

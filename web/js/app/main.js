@@ -90,6 +90,7 @@ async function mountFeaturedDesignSets(host, location, signal) {
   if (signal.aborted || (location === 'home' && !placements.length)) return;
   const viewer = state.user;
   return mountDesignSets(host, signal, {
+    onCardTypeChange: location === 'explore' ? refreshNav : undefined,
     discovery: location === 'explore' ? {
       ready: creatorFlags(), api: creatorApi(state.user), user: state.user, navigate, requireLogin,
     } : null,
@@ -315,11 +316,14 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
     updatePageType(isHome);
     document.body.classList.remove('is-designing', 'is-playing-gift');
     document.body.classList.toggle('is-home', isHome);
+    document.body.classList.toggle('is-tet-public', isHome || /^\/(explore|about)\/?$/.test(location.pathname));
     document.body.classList.toggle('is-about', /^\/about\/?$/.test(location.pathname));
     document.body.classList.toggle('is-auth', isAuth);
     document.body.classList.toggle("is-auth-entry", /^\/(login|register)\/?$/.test(location.pathname));
     document.documentElement.classList.toggle('m-enter', isHome);
-    document.getElementById('announcement').hidden = location.pathname.startsWith('/g/');
+    const announcement = document.getElementById('announcement');
+    announcement.hidden = location.pathname.startsWith('/g/');
+    setText(announcement, message(isHome ? 'home.tet.announcement' : 'shell.announcement'));
     refreshNav();
   }
   function showPage(html) {
@@ -418,7 +422,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       const lifetime = new AbortController();
       routeController = { dispose: () => lifetime.abort() };
       const explore = main.querySelector('[data-explore-root]');
-      mountDesignSetFilters(explore, lifetime.signal);
+      mountDesignSetFilters(explore, lifetime.signal, undefined, refreshNav);
       mountHomeSale(main, api, lifetime.signal, 'explore');
       void mountFeaturedDesignSets(explore, 'explore', lifetime.signal);
     }

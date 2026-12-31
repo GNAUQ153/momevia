@@ -27,7 +27,7 @@ test('Trang chủ giới thiệu lợi ích thật, có CTA và FAQ dùng HTML n
   assert.match(html, /<section class="mkt-section mkt-faq" id="home-faq" aria-labelledby="mkt-faq-title">/);
   assert.match(html, /<details class="mkt-faq__item">/);
   // Hero Tết 2027 thay tiêu đề cũ; tiêu đề xuống dòng giữa hai vế.
-  assert.match(html, /<h1 id="home-title">(?:<!--[^>]*-->)?Một lời chúc,\s+mở đầu một năm mới\./);
+  assert.match(html, /<h1 id="home-title">(?:<!--[^>]*-->)?Trao gửi lời chúc\s+Gắn kết yêu thương/);
   assert(html.includes(t('home.tet.title')));
   assert.match(html, /href="\/explore" data-link data-home-explore/);
 });

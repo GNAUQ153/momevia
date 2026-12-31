@@ -50,24 +50,23 @@ export async function runHomeBrowser(base) {
             level: 1,
             name: messages['home.tet.title'].replace(/\s+/g, ' '),
           });
-          const goat = hero.locator('.tet-hero__goat');
-          await goat.waitFor();
-          await page.waitForFunction(() => globalThis.document.querySelector('.tet-hero__goat')?.naturalWidth > 0);
+          const art = hero.locator('.tet-hero__art');
+          await art.waitFor();
+          assert.equal(await art.locator('.tet-hero__goat').isVisible(), false);
           const [headingBox, primaryBox, exploreBox, artBox] = await Promise.all([
             heading.boundingBox(),
             primary.boundingBox(),
             explore.boundingBox(),
-            goat.boundingBox(),
+            art.boundingBox(),
           ]);
           assert(headingBox.y + headingBox.height <= primaryBox.y, 'Headline precedes the actions');
           assert(
-            primaryBox.height >= 44 && exploreBox.height >= 44 && exploreBox.y + exploreBox.height <= height,
-            'Both actions fit the first screen',
+            primaryBox.height >= 44 && exploreBox.height >= 44,
+            'Both actions retain their minimum tap size',
           );
-          assert(artBox.width > 100 && artBox.height > 100, 'The goat artwork is visible');
-          if (width > 760)
-            assert(headingBox.x + headingBox.width <= artBox.x, 'Desktop artwork sits beside the heading');
-          else assert(primaryBox.y + primaryBox.height <= artBox.y, 'Mobile artwork sits below the actions');
+          assert(artBox.width > 100 && artBox.height > 100, 'The envelope artwork has layout space');
+          assert(headingBox.y + headingBox.height <= artBox.y, 'Artwork follows the heading');
+          assert(artBox.y + artBox.height <= primaryBox.y, 'Actions follow the artwork');
           assert.equal(
             await page.evaluate(() => globalThis.document.documentElement.scrollWidth),
             width,

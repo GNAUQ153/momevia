@@ -31,13 +31,14 @@ const EXPLORE_GROUPS = [
 ];
 
 // Tên loại thiệp mở thư viện. Menu theo dịp mở khi rê chuột hoặc qua mũi tên trên điện thoại.
-function exploreMenu(id, { chevron = true } = {}) {
+function exploreMenu(id, { chevron = true, currentType } = {}) {
   return `<div class="nav-explore" data-nav-explore>
     <div class="nav-explore__types" role="group" ${attr('aria-label', 'shell.nav.explore')}>
       ${chevron ? `<span class="visually-hidden" id="${id}-occasion-label">${text('catalog.filters.occasion')}</span>` : ''}
       ${EXPLORE_GROUPS.map(({ type }) => {
         const disclosure = `data-nav-type="${type}" aria-expanded="false" aria-controls="${id}"`;
-        const link = `<a class="nav-explore__trigger" id="${id}-${type}-link" href="/explore?cardType=${type}" data-link ${chevron ? '' : disclosure}>
+        const current = currentType === type;
+        const link = `<a class="nav-explore__trigger${current ? ' is-active' : ''}" ${current ? 'aria-current="page"' : ''} id="${id}-${type}-link" href="/explore?cardType=${type}" data-link ${chevron ? '' : disclosure}>
           ${text(`shell.nav.exploreMenu.${type}`)}
         </a>`;
         return chevron ? `<div class="nav-explore__type">
@@ -190,9 +191,10 @@ export function createLayout({ state, header, footer, loadExplorePreview }) {
     const signedIn = Boolean(state.user);
     const homeLink = activeLink("/", text("shell.nav.home"));
     const aboutLink = activeLink("/about", text("shell.nav.about"));
-    const createLink = `<a class="nav-create" href="/design/new" data-link aria-haspopup="dialog">${icon('pencil', 16)} ${text('shell.nav.createTemplate')}</a>`;
-    const desktopLinks = [homeLink, exploreMenu('nav-explore-menu', { chevron: false }), aboutLink, createLink];
-    const mobileLinks = [homeLink, exploreMenu('mobile-explore-menu'), aboutLink, createLink];
+    const createLink = `<a class="nav-create tet-frame-button" href="/design/new" data-link aria-haspopup="dialog">${icon('pencil', 16)} ${text('shell.nav.createTemplate')}</a>`;
+    const currentType = /^\/explore\/?$/.test(location.pathname) ? new URLSearchParams(location.search).get('cardType') : null;
+    const desktopLinks = [homeLink, exploreMenu('nav-explore-menu', { chevron: false, currentType }), aboutLink, createLink];
+    const mobileLinks = [homeLink, exploreMenu('mobile-explore-menu', { currentType }), aboutLink, createLink];
     const studioActive = location.pathname === "/studio";
     // Admin: nút nổi bật trên header mở giao diện Quản trị (menu tài khoản không lặp lại mục này; Món quà của tôi vẫn ở đó).
     const adminActive = location.pathname === "/admin" || location.pathname.startsWith("/admin/");
@@ -200,7 +202,7 @@ export function createLayout({ state, header, footer, loadExplorePreview }) {
       ? `<a class="nav-studio nav-admin ${adminActive ? "is-current" : ""}" href="/admin" data-link ${adminActive ? 'aria-current="page"' : ""}>${icon("shield", 17)} ${text("shell.nav.moderation")}</a>`
       : `<a class="nav-studio ${studioActive ? "is-current" : ""}" href="/studio" data-link ${studioActive ? 'aria-current="page"' : ""}>${icon("layers", 17)} ${text("shell.nav.studio")}</a>`;
     const nextHeaderKey = JSON.stringify([
-      location.pathname, state.user?.name, state.user?.role, signedIn,
+      location.pathname, currentType, state.user?.name, state.user?.role, signedIn,
     ]);
     // Khu quản trị có header riêng: không menu khách hàng, không đèn lễ hội, chỉ thương hiệu,
     // lối về trang khách và các nút tài khoản. Logo cùng khung .container và cỡ như header khách. Trang thiết kế mẫu của admin vẫn dùng header này làm nguồn logo.

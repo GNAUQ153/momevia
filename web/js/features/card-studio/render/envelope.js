@@ -2,6 +2,8 @@ import { darken, html, lighten, mix, svg } from './paint.js';
 import { ANIMAL_SKINS } from '../../../shared/card-studio/media/paper-prints.js';
 import { packagingColors, packagingPreset } from '../../../shared/card-studio/packaging.js';
 import { envelopeSurfaceStickers } from '../../../shared/card-studio/templates.js';
+import { t } from '../../../core/i18n.js';
+import { redPacketControl, redPacketFaces } from './red-packet.js';
 import { PackageView } from './packaging.js';
 import { renderSticker } from './sticker.js';
 import { canvas, surface, BODY, gradient, insidePaper, W, H, FLAPS, flapSvg, POCKET_MOUTH, onFlap, renderSeal, pocketSvg } from '../../../shared/card-studio/render/envelope-art.js';
@@ -144,6 +146,7 @@ export class EnvelopeView {
   #lipHeights = new Map();
   #package;
   #packageVelocity = 0;
+  #packetControls = null;
 
   /**
    * @param {{ onActivate?: (event: Event) => void, onClose?: () => void, onPackageClose?: (velocity: number) => boolean, closeLabel?: string, closeOnEdge?: boolean, rotatable?: boolean, signal?: AbortSignal, label?: string, staticOpen?: boolean }} options
@@ -257,11 +260,15 @@ export class EnvelopeView {
   }
 
   render(design, { recipient = '', initials = '', assetUrl } = {}) {
-    const preset = packagingPreset(design.envelope.packaging);
-    const shellKey = JSON.stringify([design.templateId, design.envelope.shape, design.envelope.packaging]);
+    const packet = design.envelope.delivery === 'red-packet';
+    const preset = packet ? null : packagingPreset(design.envelope.packaging);
+    const shellKey = JSON.stringify([design.templateId, design.envelope.shape, design.envelope.packaging, packet]);
+    const firstRender = this.#shellKey === null;
     const newShell = this.#shellKey !== null && this.#shellKey !== shellKey;
     this.#shellKey = shellKey;
+    this.body.toggleAttribute('data-red-packet', packet);
     if (newShell) this.#faceFront();
+    if (packet && (newShell || firstRender) && !this.#opened) this.rotateTo(0, 180);
     if (this.#package && !preset) {
       this.items.inert = false;
       this.items.removeAttribute('aria-hidden');
@@ -277,8 +284,9 @@ export class EnvelopeView {
     else delete this.body.dataset.packaging;
     this.#lipHeights.clear();
     const visible = envelopeSurfaceStickers(design, Boolean(preset)).filter(model => !model.hidden);
-    const flapStickers = this.#package ? [] : visible.filter(model => onFlap(design.envelope.shape, model));
-    const flap = flapFaces(design, flapStickers, assetUrl);
+    const flapStickers = this.#package || packet ? [] : visible.filter(model => onFlap(design.envelope.shape, model));
+    const packetFaces = packet ? redPacketFaces(design, { recipient, assetUrl }) : null;
+    const flap = packetFaces ? { node: packetFaces.flap, seal: .13 } : flapFaces(design, flapStickers, assetUrl);
     this.#flap = flap.node;
     if (this.#closeFlap) {
       const lining = this.#flap.querySelector('.cs-env__flap-in');
@@ -286,7 +294,7 @@ export class EnvelopeView {
         if (!this.#closeFlap.hidden) this.#options.onClose();
       }, { signal: this.#options.signal });
     }
-    this.#seal = renderSeal(design.seal, initials);
+    this.#seal = packet ? null : renderSeal(design.seal, initials);
     this.#sealHolder.replaceChildren(...(this.#seal ? [this.#seal] : []));
     this.#sealHolder.className = this.#seal ? 'cs-env__seal' : 'cs-env__open-surface';
     this.#sealHolder.tabIndex = this.#opened || this.#package ? -1 : 0;
@@ -294,13 +302,29 @@ export class EnvelopeView {
     this.#sealHolder.style.top = this.#seal ? `${flap.seal * 100}%` : '';
     const stickers = stickerLayer(visible.filter(model => !flapStickers.includes(model)), assetUrl);
     if (this.#package) this.#package.mountStickers(stickers);
-    const pocket = face('cs-env__pocket', pocketSvg(design.envelope, this.#options.closeOnEdge, assetUrl));
+    const pocket = packetFaces?.pocket ?? face('cs-env__pocket', pocketSvg(design.envelope, this.#options.closeOnEdge, assetUrl));
+    const front = packetFaces?.front ?? backFace(design, recipient, assetUrl);
+    const inside = packetFaces?.inside ?? insideFace(design, assetUrl);
+    if (packet) {
+      const frontStickers = stickers.cloneNode(true);
+      for (const sticker of frontStickers.children) sticker.removeAttribute('data-element-id');
+      front.append(frontStickers);
+    }
     const [topEdge, ...edgesAroundBody] = edges(design.envelope.color);
     this.#topEdge = topEdge;
-    this.body.replaceChildren(backFace(design, recipient, assetUrl), insideFace(design, assetUrl), this.items, pocket,
+    this.body.replaceChildren(front, inside, this.items, pocket,
       ...(this.#package ? [] : [stickers]), this.#flap,
-      this.#sealHolder, ...(this.#closeFlap ? [this.#closeFlap] : []),
+      ...(packet ? [] : [this.#sealHolder]), ...(this.#closeFlap ? [this.#closeFlap] : []),
       ...(this.#opened ? [] : [topEdge]), ...edgesAroundBody, ...(this.#package ? [this.#package.art, this.#package.trigger] : []));
+    this.#packetControls?.flip.remove();
+    this.#packetControls?.open.remove();
+    this.#packetControls = null;
+    if (packet && !this.#options.staticOpen) {
+      const flip = redPacketControl(t('cardStudio.delivery.flip'), 'flip', () => this.#turnPacket());
+      const open = redPacketControl(t('cardStudio.delivery.open'), 'open', event => this.#options.onActivate?.(event));
+      this.element.append(flip, open);
+      this.#packetControls = { flip, open };
+    }
     this.#package?.mountContents(this.items);
     this.body.dataset.shape = design.envelope.shape;
     this.body.classList.toggle('is-open', this.#opened && !this.body.classList.contains('is-opening'));
@@ -337,6 +361,7 @@ export class EnvelopeView {
     this.#topEdge?.remove();
     this.#sealHolder.tabIndex = -1;
     this.body.classList.add('is-opening');
+    this.#apply();
     const timing = (normal, short) => reducedMotion ? 1 : compact ? short : normal;
     const opening = [];
     this.#openingMotion = opening;
@@ -382,6 +407,7 @@ export class EnvelopeView {
     this.#sealHolder.tabIndex = -1;
     this.body.classList.remove('is-opening', 'is-folding');
     this.body.classList.add('is-open');
+    this.#apply();
   }
 
   async present({ travel, intensity, reducedMotion }) {
@@ -500,7 +526,7 @@ export class EnvelopeView {
       flap.cancel();
     }
     this.close({ animateSeal: !reducedMotion });
-    this.#sealHolder.focus({ preventScroll: true });
+    (this.#packetControls?.flip ?? this.#sealHolder).focus({ preventScroll: true });
   }
 
   // Đóng lại ngay (Studio dùng để quay về trạng thái ban đầu).
@@ -525,6 +551,7 @@ export class EnvelopeView {
     this.disableClose();
     this.#sealHolder.tabIndex = this.#package ? -1 : 0;
     this.#flap?.style.removeProperty('transform');
+    if (this.#packetControls) this.rotateTo(0, 180);
     this.body.classList.remove('is-open', 'is-opening', 'is-folding');
     if (reseal) {
       // Keep the mark centered on the seam as it settles. The closed CSS pose owns the final frame.
@@ -532,6 +559,12 @@ export class EnvelopeView {
         { opacity: 1, transform: 'translate(-50%, -50%) translateZ(6px)' }],
         { duration: 220, easing: 'ease-out' });
     }
+  }
+
+  #turnPacket() {
+    if (!this.#packetControls || this.#opened) return;
+    this.rotateTo(0, 0);
+    this.#packetControls.open.focus({ preventScroll: true });
   }
 
   #faceFront() {
@@ -556,6 +589,10 @@ export class EnvelopeView {
     this.body.style.transform = `rotateX(${this.#rotation.x}deg) rotateY(${this.#rotation.y}deg)`;
     const back = this.#rotation.y > 90 && this.#rotation.y < 270;
     this.element.dataset.side = back ? 'back' : 'front';
+    if (this.#packetControls) {
+      this.#packetControls.flip.hidden = this.#opened || !back;
+      this.#packetControls.open.hidden = this.#opened || back;
+    }
     if (this.#package) {
       this.#package.trigger.tabIndex = back ? -1 : 0;
       if (back) this.#package.trigger.setAttribute('aria-hidden', 'true');
@@ -576,7 +613,7 @@ export class EnvelopeView {
   #bind() {
     const signal = this.#options.signal;
     this.element.addEventListener('pointerdown', event => {
-      if (!event.isPrimary || event.button !== 0 || event.target.closest?.('[data-item], .cs-env__close-flap, .cs-package__trigger, .cs-package__close-edge, video')) return;
+      if (!event.isPrimary || event.button !== 0 || event.target.closest?.('[data-red-packet-control="open"], [data-item], .cs-env__close-flap, .cs-package__trigger, .cs-package__close-edge, video')) return;
       const close = this.element.hasAttribute('data-close-on-edge') && Boolean(event.target.closest?.('.cs-env__close-edge'));
       const flap = this.element.hasAttribute('data-swipe-flap') && Boolean(event.target.closest?.('.cs-env__flap .cs-env__close-edge'));
       this.#drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start: { ...this.#rotation }, moved: false, close,
@@ -596,7 +633,8 @@ export class EnvelopeView {
         return;
       }
       this.element.classList.add('is-dragging');
-      this.rotateTo(drag.start.x - dy * .25, drag.start.y + dx * .5);
+      const spin = this.#packetControls ? 220 / Math.max(104, this.body.clientWidth) : .5;
+      this.rotateTo(drag.start.x - dy * .25, drag.start.y + dx * spin);
     }, { signal });
     const end = event => {
       const drag = this.#drag;
@@ -614,13 +652,18 @@ export class EnvelopeView {
         }
         return;
       }
+      if (this.#packetControls && !this.#opened) {
+        if (drag.moved || event.type !== 'pointerup') this.rotateTo(0, this.element.dataset.side === 'back' ? 180 : 0);
+        else if (this.element.dataset.side === 'back') this.#turnPacket();
+        return;
+      }
       if (drag.moved || event.type !== 'pointerup') return;
       if (drag.close) {
         const hit = this.element.ownerDocument.elementFromPoint(event.clientX, event.clientY);
         if (this.element.hasAttribute('data-close-on-edge') && this.element.contains(hit) && hit?.closest('.cs-env__close-edge')) {
           this.#options.onClose?.();
         }
-      } else if (!this.#package) this.#options.onActivate?.(event);
+      } else if (!this.#package && (!this.#packetControls || this.#opened)) this.#options.onActivate?.(event);
     };
     this.element.addEventListener('pointerup', end, { signal });
     this.element.addEventListener('pointercancel', end, { signal });

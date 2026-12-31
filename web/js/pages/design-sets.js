@@ -186,7 +186,7 @@ function exploreContent(templates, topics, featuredGroups) {
  * Lọc bộ thiết kế ngay trên trang (ẩn/hiện thẻ, không tải lại). Trạng thái lọc ghi vào URL
  * (?cardType=…, ?style=…) để chia sẻ hoặc quay lại đúng kết quả.
  */
-export function mountDesignSetFilters(root, signal, discovery) {
+export function mountDesignSetFilters(root, signal, discovery, onCardTypeChange) {
   const form = root?.querySelector('[data-design-filters]');
   if (!form) return;
   let cards = [...root.querySelectorAll('.design-sets-results .design-set')];
@@ -298,6 +298,7 @@ export function mountDesignSetFilters(root, signal, discovery) {
     if (!writeUrl) return;
     const next = new URLSearchParams(location.search);
     // Liên kết cũ có ?type= (lọc theo loại thiệp) không còn ý nghĩa: bỏ khỏi địa chỉ.
+    const previousCardType = next.get('cardType');
     next.delete('type');
     if (cardType) next.set('cardType', cardType);
     else next.delete('cardType');
@@ -308,6 +309,7 @@ export function mountDesignSetFilters(root, signal, discovery) {
     else next.delete('page');
     const query = next.toString();
     history.replaceState(history.state, '', `${location.pathname}${query ? `?${query}` : ''}`);
+    if (previousCardType !== (cardType ?? null)) onCardTypeChange?.();
   }
 
   form.addEventListener('change', () => { page = 1; apply(); }, { signal });
@@ -483,6 +485,7 @@ export async function mountHeroCard(host, signal, templateId = 'cherry-post') {
 
 /** Tải bộ mẫu và ảnh xem trước sau khi trang đã hiện. */
 export async function mountDesignSets(root, signal, {
+  onCardTypeChange,
   loadSets = options => api.get('/designs/studio-catalog?kind=set', options),
   loadTopics = options => api.get('/designs/studio-catalog?kind=topic', options),
   featuredIds = [], featuredGroups, featuredOnly = false, showDrafts = false, discovery = null, creatorEntry = null,
@@ -522,7 +525,7 @@ export async function mountDesignSets(root, signal, {
       mountDesignCarousel(root, lifetime);
     } else if (isExplore) {
       exploreContentHost.innerHTML = exploreContent(selected, topics, featuredGroups);
-      mountDesignSetFilters(root, lifetime, discovery);
+      mountDesignSetFilters(root, lifetime, discovery, onCardTypeChange);
       if (creatorEntry) void creatorEntry.then(record => {
         if (lifetime.aborted || !record?.flags.profiles) return;
         const entry = exploreContentHost.querySelector('[data-explore-creator]');

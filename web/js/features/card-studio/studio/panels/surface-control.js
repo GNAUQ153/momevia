@@ -134,8 +134,8 @@ export function creatorEnclosures(api) {
 
 // open: mọi người gửi đều tải được ảnh riêng lên bề mặt này (lót phong thư); không thì chỉ creator.
 // Nút "Thư viện của tôi" và tải ảnh về vẫn chỉ dành cho creator.
-export function surfaceControl(api, set, target, { open = false } = {}) {
-  if (!api.creatorLibrary && !open && !api.design?.()?.[target]?.assetId) return null;
+export function surfaceControl(api, set, target, { open = false, openFor } = {}) {
+  if (!api.creatorLibrary && !open && !openFor && !api.design?.()?.[target]?.assetId) return null;
   const isEffect = target === 'backgroundEffect';
   const title = copy(target);
   const control = html('div', 'cs-creator-surface');
@@ -221,7 +221,13 @@ export function surfaceControl(api, set, target, { open = false } = {}) {
   set.add({ node: control, update(design) {
     const id = read(design).assetId;
     download.update(design);
-    control.hidden = !id && !enabled;
+    const allowed = Boolean(openFor?.(design));
+    if (openFor) {
+      buttons.hidden = !allowed && !enabled;
+      control.hidden = !id && !allowed && !enabled;
+      if (control.hidden) delete control.dataset.creatorSurface;
+      else control.dataset.creatorSurface = target;
+    } else control.hidden = !id && !enabled;
     options.hidden = !id;
     if (id !== previous) {
       picker.querySelector('span').textContent = copy(id ? 'replace' : 'add');

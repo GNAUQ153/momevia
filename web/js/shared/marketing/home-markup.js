@@ -2,6 +2,11 @@ import { icon } from '../icons.js';
 import { renderHorizonYear, renderOccasions, renderPurposeShowcase } from './home-sections.js';
 
 const greetingDemoPhoto = '/assets/occasion-showcase/anniversary-couple.webp';
+export const homeHeroImage = {
+  src: '/assets/tet-hero-goat-800.webp',
+  srcset: [360, 520, 800, 1100].map(width => `/assets/tet-hero-goat-${width}.webp ${width}w`).join(', '),
+  sizes: '(max-width: 760px) 60vw, 34vw',
+};
 
 function fireworkBloom(colors, index) {
   const raysId = 'tet-hero-rays-' + index;
@@ -37,13 +42,13 @@ export function createHomeMarkup({ buttonLink, text, attr, translate }) {
       ['#b48937', '#52968b', '#598baa', '#bb6481', '#d9ae55'],
     ];
     return `<section class="landing-hero tet-hero" aria-labelledby="home-title" data-enter>
-      <img class="tet-hero__branch" src="/assets/tet-hero-branch.webp" alt="" width="700" height="350" loading="lazy" fetchpriority="low" decoding="async" />
-      <img class="tet-hero__branch tet-hero__branch--upper" src="/assets/tet-hero-branch.webp" alt="" width="700" height="350" loading="lazy" fetchpriority="low" decoding="async" />
+      <img class="tet-hero__branch" data-hero-decoration-src="/assets/tet-hero-branch.webp" alt="" width="700" height="350" loading="lazy" fetchpriority="low" decoding="async" />
+      <img class="tet-hero__branch tet-hero__branch--upper" data-hero-decoration-src="/assets/tet-hero-branch.webp" alt="" width="700" height="350" loading="lazy" fetchpriority="low" decoding="async" />
       <div class="tet-hero__weather" aria-hidden="true">
         <div class="tet-hero__fireworks">
           ${fireworks.map(fireworkBloom).join('')}
         </div>
-        ${petals.map(petal => `<img class="tet-hero__petal" src="${stickers}petal-${petal}.webp" alt="" width="480" height="480" loading="lazy" fetchpriority="low" decoding="async" />`).join('')}
+        ${petals.map(petal => `<img class="tet-hero__petal" data-hero-decoration-src="${stickers}petal-${petal}.webp" alt="" width="480" height="480" loading="lazy" fetchpriority="low" decoding="async" />`).join('')}
       </div>
       <div class="container wrap landing-hero__layout tet-hero__layout">
         <div class="landing-sale-host" data-home-sale hidden></div>
@@ -54,7 +59,7 @@ export function createHomeMarkup({ buttonLink, text, attr, translate }) {
           <h1 id="home-title">${text('home.tet.title')}</h1>
           <p class="landing-lead tet-hero__lead">${text('home.tet.lead')}</p>
           <div class="landing-actions tet-hero__actions" data-home-actions>
-            <button type="button" class="landing-button tet-hero__primary" data-home-create data-home-create-set="tet-homecoming" aria-haspopup="dialog">${text('home.landing.create')}</button>
+            <button type="button" class="landing-button tet-hero__primary" data-home-create data-home-create-set="tet-homecoming" aria-haspopup="dialog" disabled>${text('home.landing.create')}</button>
             <a class="landing-button tet-hero__secondary" href="/explore" data-link data-home-explore>${text('home.tet.explore')}</a>
           </div>
           <ul class="landing-proof tet-hero__proof" role="list">
@@ -68,9 +73,9 @@ export function createHomeMarkup({ buttonLink, text, attr, translate }) {
           <span class="tet-hero__glow" aria-hidden="true"></span>
           <span class="tet-hero__shadow" aria-hidden="true"></span>
           <div class="tet-hero__product cs-player" data-tet-hero-product hidden></div>
-          <img class="tet-hero__goat" src="/assets/tet-hero-goat-800.webp"
-            srcset="/assets/tet-hero-goat-520.webp 520w, /assets/tet-hero-goat-800.webp 800w, /assets/tet-hero-goat-1100.webp 1100w"
-            sizes="(max-width: 760px) 60vw, 34vw" width="800" height="827" alt="" fetchpriority="high" decoding="async" />
+          <img class="tet-hero__goat" src="${homeHeroImage.src}"
+            srcset="${homeHeroImage.srcset}" sizes="${homeHeroImage.sizes}"
+            width="800" height="827" alt="" fetchpriority="high" decoding="async" />
           <button type="button" class="tet-hero__open" data-tet-open hidden>${text('home.tet.open')}</button>
         </div>
       </div>
@@ -132,7 +137,7 @@ export function createHomeMarkup({ buttonLink, text, attr, translate }) {
       <div class="container wrap landing-heading">
         <h2 id="home-closing">${text('home.landing.closing')}</h2>
         <p>${text('home.landing.closingLead')}</p>
-        <button type="button" class="landing-button landing-button--primary" data-home-create aria-haspopup="dialog">
+        <button type="button" class="landing-button landing-button--primary" data-home-create aria-haspopup="dialog" disabled>
           ${text('home.landing.closingAction')} ${icon('arrow-up-right', 19)}
         </button>
       </div>

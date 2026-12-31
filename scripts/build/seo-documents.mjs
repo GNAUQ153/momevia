@@ -5,9 +5,11 @@ import {
   SEO_ARTIFACT_DIR, SEO_FILTERED_ARTIFACT, SEO_NOINDEX_ARTIFACT, SEO_NOT_FOUND_ARTIFACT, SEO_PAGES, seoArtifact,
 } from '../../web/js/shared/seo-routes.js';
 
-export function buildSeoDocuments(webRoot, shell) {
+export function buildSeoDocuments(webRoot, shell, { homeShell = shell } = {}) {
   const directory = path.join(webRoot, SEO_ARTIFACT_DIR);
-  const documents = new Map(SEO_PAGES.map(({ path: pathname }) => [seoArtifact(pathname), renderSeoDocument(shell, pathname)]));
+  const documents = new Map(SEO_PAGES.map(({ path: pathname }) => [
+    seoArtifact(pathname), renderSeoDocument(pathname === '/' ? homeShell : shell, pathname),
+  ]));
   documents.set(SEO_FILTERED_ARTIFACT, renderSeoDocument(shell, '/explore', { filtered: true }));
   documents.set(SEO_NOT_FOUND_ARTIFACT, renderSeoDocument(shell, null));
   documents.set(SEO_NOINDEX_ARTIFACT, renderAppDocument(shell, { noindex: true }));

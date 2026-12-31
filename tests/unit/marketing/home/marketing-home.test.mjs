@@ -86,6 +86,17 @@ test('Dispose đóng popup và tháo listener của cả hai CTA', () => {
   assert.equal(opened.length, 1);
 });
 
+test('SSR create buttons stay disabled until session identity is ready', async () => {
+  const ready = Promise.withResolvers();
+  const trigger = Object.assign(new EventTarget(), { dataset: {}, disabled: true });
+  const dispose = mountHomeChoices({ querySelectorAll: () => [trigger] }, { ready: ready.promise, close: () => {} });
+  assert.equal(trigger.disabled, true);
+  ready.resolve();
+  await ready.promise;
+  assert.equal(trigger.disabled, false);
+  dispose();
+});
+
 test('Homepage retains the hero and closing create actions', () => {
   const html = render();
   assert.equal((html.match(/<button[^>]*\sdata-home-create[\s>][^>]*aria-haspopup="dialog"/g) || []).length, 2);

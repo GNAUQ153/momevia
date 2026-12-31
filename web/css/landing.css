@@ -2174,3 +2174,6 @@ html[data-color-mode="dark"] #main .tet-hero {
     display: none;
   }
 }
+.tet-hero [data-hero-decoration-src]:not([src]) {
+  visibility: hidden;
+}

@@ -10,6 +10,7 @@ const occasions = [
   { path: '/thiep-moi-sinh-nhat', style: 'birthday', mode: 'invitation' },
   { path: '/thiep-cuoi', style: 'wedding', mode: 'invitation' },
 ];
+const editorialPaths = ['/huong-dan-tao-thiep-online', '/loi-chuc-sinh-nhat', '/en/birthday-cards'];
 const cta = ({ style, mode }) => `/explore?style=${style}&cardType=${mode}`;
 const canonical = 'head link[rel="canonical"]';
 const robots = 'head meta[name="robots"]';
@@ -196,7 +197,7 @@ async function checkWithoutJavaScript(browser, base) {
   });
   try {
     const page = await context.newPage();
-    const routes = ['/', '/explore', '/about', ...occasions.map(occasion => occasion.path)];
+    const routes = ['/', '/explore', '/about', ...occasions.map(occasion => occasion.path), ...editorialPaths];
     const titles = new Set();
     const descriptions = new Set();
     for (const route of routes) {
@@ -210,6 +211,13 @@ async function checkWithoutJavaScript(browser, base) {
       assert.equal(await page.locator('head meta[name="twitter:card"]').count(), 1, route);
       const types = await page.locator('script[type="application/ld+json"]').evaluateAll(scripts => scripts.map(script => JSON.parse(script.textContent)['@type']));
       if (route === '/') assert(types.includes('WebSite'));
+      if (editorialPaths.includes(route)) {
+        assert(types.includes('BreadcrumbList'), route);
+        assert.equal(await page.locator('html').getAttribute('lang'), route.startsWith('/en/') ? 'en' : 'vi');
+        await page.locator('main [data-seo-cta]').waitFor();
+        await shot(page, `${route.slice(1).replaceAll('/', '-')}-mobile-no-js`);
+      }
+      if (route === '/') await shot(page, 'g4-home-mobile-no-js');
       const occasion = occasions.find(occasion => occasion.path === route);
       if (occasion) {
         assert(types.includes('BreadcrumbList'), route);
@@ -222,9 +230,86 @@ async function checkWithoutJavaScript(browser, base) {
     }
     assert.equal(titles.size, routes.length);
     assert.equal(descriptions.size, routes.length);
-    console.log('PASS SEO QA02 Chromium 390 touch emulation: six documents, no JS/API, unique metadata, visible content and real CTAs');
+    console.log(`PASS SEO QA02 Chromium 390 touch emulation: ${routes.length} documents, no JS/API, unique metadata, visible content and real CTAs`);
   } finally {
     await context.close();
+  }
+}
+
+async function checkEditorialNavigation(browser, base) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', serviceWorkers: 'block' });
+  const errors = [];
+  const publicApi = new Set(['/api/auth/me', '/api/auth/providers', '/api/designs/studio-catalog', '/api/designs/studio-featured']);
+  await context.route('**/*', route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin !== base || !['GET', 'HEAD'].includes(request.method())) return route.abort();
+    if (url.pathname.startsWith('/api/') && !publicApi.has(url.pathname)) return route.fulfill({ status: 503, json: {} });
+    return route.continue();
+  });
+  try {
+    const page = await context.newPage();
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(base + '/');
+    await page.locator('header [data-locale-select]').waitFor({ state: 'attached' });
+    const css = page.locator('#app-fonts');
+    const homeCss = await css.getAttribute('data-home-css');
+    if (homeCss) {
+      assert.equal(await css.getAttribute('href'), homeCss);
+      assert.equal(await page.locator('[data-full-styles-ready]').count(), 0);
+    }
+    await page.locator('.tet-hero__goat').waitFor();
+    await shot(page, 'g4-home-desktop');
+    await page.locator('[data-home-explore]').click();
+    await expectCurrentPage(page, '/explore');
+    if (homeCss) await page.locator('[data-full-styles-ready]').waitFor({ state: 'attached' });
+    await page.locator('main a[href="/huong-dan-tao-thiep-online"]').click();
+    await expectCurrentPage(page, '/huong-dan-tao-thiep-online');
+    await page.locator('[data-seo-cta]').click();
+    await expectCurrentPage(page, '/explore');
+
+    await page.locator('main a[href="/loi-chuc-sinh-nhat"]').click();
+    await expectCurrentPage(page, '/loi-chuc-sinh-nhat');
+    assert.equal(await page.locator('main blockquote').count(), 8);
+    await page.locator('[data-seo-cta]').click();
+    await page.waitForURL(base + '/explore?style=birthday&cardType=greeting');
+    await expectFiltered(page);
+
+    const vi = '/thiep-sinh-nhat', en = '/en/birthday-cards';
+    await page.goto(base + vi);
+    await expectCurrentPage(page, vi);
+    const timeOrigin = await page.evaluate(() => globalThis.performance.timeOrigin);
+    await page.locator('main a[hreflang="en"]').click();
+    await expectCurrentPage(page, en);
+    await page.getByRole('heading', { name: 'Create a birthday greeting card online', exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => globalThis.performance.timeOrigin), timeOrigin);
+    assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+    assert.equal(await page.locator('main h1').innerText(), 'Create a birthday greeting card online');
+    assert.equal(await page.locator('head link[hreflang="vi"]').getAttribute('href'), site + vi);
+    await page.locator('[data-seo-cta]').click();
+    await page.waitForURL(base + '/explore?style=birthday&cardType=greeting');
+    await expectFiltered(page);
+    assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+    await page.goBack();
+    await expectCurrentPage(page, en);
+    await selectHeaderLocale(page, 'vi');
+    await page.waitForURL(base + vi);
+    await expectCurrentPage(page, vi);
+    assert.equal(await page.locator('html').getAttribute('lang'), 'vi');
+    assert.deepEqual(errors, []);
+    console.log('PASS G4–G6 Chromium: Home styles, two editorial journeys, reciprocal locale pages, SPA, history and Explore handoff');
+  } finally {
+    await context.close();
+  }
+}
+
+export async function runSeoEditorialBrowser(base) {
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined, headless: true });
+  try {
+    await checkWithoutJavaScript(browser, base);
+    await checkEditorialNavigation(browser, base);
+  } finally {
+    await browser.close();
   }
 }
 
@@ -309,6 +394,7 @@ export async function runSeoBrowser(base, senderCookie, adminCookie) {
   }
   try {
     await checkWithoutJavaScript(browser, base);
+    await checkEditorialNavigation(browser, base);
     const navigation = await context({ width: 1440, height: 900 });
     await checkNavigation(await navigation.newPage(), base);
     await navigation.close();

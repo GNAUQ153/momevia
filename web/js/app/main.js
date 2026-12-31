@@ -296,18 +296,25 @@ function mountHome() {
   const lifetime = new AbortController();
   const { signal } = lifetime;
   const disposeMarketingMotion = mountMarketingMotion(main, { signal });
-  const disposeChoices = mountHomeChoices(main);
+  const identity = loadIdentity().catch(() => {});
+  const disposeChoices = mountHomeChoices(main, { ready: identity });
   mountHomeGuide(main, signal);
   mountOccasions(main, signal);
   void mountHomeSale(main, api, signal);
+  const goat = main.querySelector('.tet-hero__goat');
+  const heroReady = goat?.decode?.().catch(() => {}) ?? Promise.resolve();
+  void heroReady.then(() => requestAnimationFrame(() => {
+    if (signal.aborted) return;
+    for (const image of main.querySelectorAll('[data-hero-decoration-src]')) image.src = image.dataset.heroDecorationSrc;
+  }));
   const catalog = api.get('/designs/studio-catalog?kind=set', { signal }).catch(() => null);
   const heroProduct = main.querySelector('[data-tet-hero-product]');
-  void catalog.then(async result => {
-    if (signal.aborted || !heroProduct) return;
+  void Promise.all([catalog, heroReady]).then(async ([result]) => {
+    const template = result?.sets?.find(set => set.id === '60a4e904-6d3f-4e25-9e3b-0805407fe943' && set.definition?.authored);
+    if (signal.aborted || !heroProduct || !template) return;
     const { mountTetHeroProduct } = await import('../features/marketing/tet-hero.js');
-    if (!signal.aborted) await mountTetHeroProduct(heroProduct, result?.sets, signal);
+    if (!signal.aborted) await mountTetHeroProduct(heroProduct, template, signal);
   }).catch(() => {});
-  const identity = loadIdentity().catch(() => {});
   mountOccasionCards(main, signal, catalog, { editCatalog: identity.then(() => state.user?.role === 'admin') });
   mountHorizon(main, { signal, catalog });
   mountPurposeShowcase(main, signal);
@@ -452,7 +459,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
     else if (route === 'about') showPublicPage('about', aboutPage);
     else if (editorial?.style) showPublicPage(editorial.key, () => occasionPage(editorial, text, t));
     else if (editorial?.article) showPublicPage(editorial.key, () => articlePage(editorial, text, t));
-    await ensureFullStyles({ reader: route === 'g' && Boolean(id) }); if (generation !== renderGeneration) return;
+    await ensureFullStyles({ reader: route === 'g' && Boolean(id), home: !route }); if (generation !== renderGeneration) return;
     if (route === 'admin') { await loadRoleViews(); if (generation !== renderGeneration) return; }
     if (['studio', 'success'].includes(route)) { await loadGiftViews(); if (generation !== renderGeneration) return; }
     if (['login', 'register', 'recover', 'verify-email'].includes(route)) { await loadAuthViews(); if (generation !== renderGeneration) return; }

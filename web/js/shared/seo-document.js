@@ -4,6 +4,7 @@ import { canonicalMarkup, localizeShell, markupBindings } from './markup-i18n.js
 import { seoPage } from './seo-routes.js';
 import { seoMetadata } from './seo-meta.js';
 import { publicBody, publicHeader, renderNotFound } from './marketing/public-markup.js';
+import { homeHeroImage } from './marketing/home-markup.js';
 
 const shellTitle = /<title\b[^>]*>[\s\S]*?<\/title>/i;
 const englishUiText = (key, params) => translateUi(en, 'en', key, params);
@@ -27,9 +28,12 @@ export function renderSeoDocument(shell, pathname, { filtered = false } = {}) {
     const document = locale === 'en' ? localizeShell(publicShell, markup.translate) : publicShell;
     const head = seoMetadata(pathname, { filtered, locale, translate: markup.translate });
     const bodyClass = page.key === 'home' ? 'is-home' : page.key === 'about' ? 'is-about' : '';
+    const preload = page.key === 'home'
+      ? `\n<link rel="preload" as="image" imagesrcset="${homeHeroImage.srcset}" imagesizes="${homeHeroImage.sizes}" fetchpriority="high" />`
+      : '';
     return document.replace('<html lang="vi">', `<html lang="${locale}">`)
       .replace(/<meta name="description"[^>]*>/i, '')
-      .replace(shellTitle, () => `<title>${escapeHtml(head.title)}</title>\n${head.html}`)
+      .replace(shellTitle, () => `<title>${escapeHtml(head.title)}</title>${preload}\n${head.html}`)
       .replace('<body>', () => bodyClass ? `<body class="${bodyClass}">` : '<body>')
       .replace('data-i18n="shell.announcement" hidden', 'data-i18n="shell.announcement"')
       .replace('id="site-header"></header>', () => `id="site-header">${publicHeader(markup)}</header>`)

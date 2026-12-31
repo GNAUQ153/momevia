@@ -4,9 +4,10 @@ export function readerStylesActive(link = document.getElementById('app-fonts')) 
     return Boolean(link?.dataset.readerCss && !link.disabled && link.getAttribute('href') === link.dataset.readerCss);
 }
 
-export function ensureFullStyles({ reader = false } = {}) {
+export function ensureFullStyles({ reader = false, home = false } = {}) {
     const initial = document.getElementById('app-fonts'), full = initial?.dataset.fullCss;
     if (!full || initial.getAttribute('href') === full || document.querySelector('[data-full-styles-ready]')) return Promise.resolve();
+    if (home && initial.getAttribute('href') === initial.dataset.homeCss) return Promise.resolve();
     if (reader && readerStylesActive(initial)) {
         try {
             if (initial.sheet?.cssRules.length) return Promise.resolve();

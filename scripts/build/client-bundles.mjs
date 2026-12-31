@@ -31,11 +31,19 @@ export async function buildClientBundles(){
    'occasion-cards', 'open-me-website', 'studio-space',
  ]);
  const readerCss=await bundleStyles('reader',sheets.filter(file=>!outsideReader.has(path.basename(file,'.css'))));
+ // Home keeps the card player, previews, sale and shared shell. Workspace-only
+ // sheets join on the first navigation away from Home.
+ const outsideHome=new Set(['about','finance','studio-space','editor-experience','editor-workspace','editor-conflict-review']);
+ const homeCss=await bundleStyles('home',sheets.filter(file=>{
+   const name=path.basename(file,'.css');
+   return !outsideHome.has(name)&&!name.startsWith('admin-')&&!/^creator(?:-|$)/.test(name);
+ }));
  const url=file=>'/'+path.relative(path.join(root,'web'),path.resolve(root,file)).split(path.sep).join('/');
  const entry=Object.entries(js.metafile.outputs).find(([,v])=>v.entryPoint==='web/js/app.js')[0];
  const style=Object.keys(css.metafile.outputs).find(file=>file.endsWith('.css'));
  const catalogStyle=Object.keys(catalogCss.metafile.outputs).find(file=>file.endsWith('.css'));
  const readerStyle=Object.keys(readerCss.metafile.outputs).find(file=>file.endsWith('.css'));
+ const homeStyle=Object.keys(homeCss.metafile.outputs).find(file=>file.endsWith('.css'));
  function staticPreloads(file, files = new Set()) {
    for (const item of js.metafile.outputs[file]?.imports ?? []) {
      if (item.kind !== 'import-statement' || item.external || !js.metafile.outputs[item.path] || files.has(item.path)) continue;
@@ -49,10 +57,11 @@ export async function buildClientBundles(){
  const playerPreloads=playerEntry ? [...staticPreloads(playerEntry)].filter(file=>!preloads.has(file)&&file.endsWith('.js')) : [];
  const preloadLinks=files=>[...files].map(file=>`<link rel="modulepreload" href="${url(file)}" />`).join('\n');
  let inserted=false;
- let html=source.replace(/<link\b[^>]*rel="stylesheet"[^>]*href="\/css\/[^">]+"[^>]*>/g,()=>{if(inserted)return '';inserted=true;return `<link id="app-fonts" rel="stylesheet" href="${url(style)}" data-catalog-css="${url(catalogStyle)}" data-full-css="${url(style)}" data-reader-css="${url(readerStyle)}" />`;});
+ const stylesLink=href=>`<link id="app-fonts" rel="stylesheet" href="${url(href)}" data-catalog-css="${url(catalogStyle)}" data-full-css="${url(style)}" data-reader-css="${url(readerStyle)}" data-home-css="${url(homeStyle)}" />`;
+ let html=source.replace(/<link\b[^>]*rel="stylesheet"[^>]*href="\/css\/[^">]+"[^>]*>/g,()=>{if(inserted)return '';inserted=true;return stylesLink(style);});
  html=html.replace('src="/js/app.js"',`src="${url(entry)}" data-app-build="${sourceRevision}"`).replace('</head>',preloadLinks(preloads)+'\n</head>');
  if(playerPreloads.length)html=html.replace('</body>',`<template id="reader-player-preloads">\n${preloadLinks(playerPreloads)}\n</template>\n</body>`);
- const metadata={...js.metafile,outputs:{...js.metafile.outputs,...css.metafile.outputs,...catalogCss.metafile.outputs,...readerCss.metafile.outputs}};
+ const metadata={...js.metafile,outputs:{...js.metafile.outputs,...css.metafile.outputs,...catalogCss.metafile.outputs,...readerCss.metafile.outputs,...homeCss.metafile.outputs}};
  fs.writeFileSync(path.join(outdir,'metafile.json'),JSON.stringify(metadata,null,2)+'\n');
  // Chunk rỗng (0 byte) bị bỏ sót khi tải/giải nén trên Hostinger, gây 404 khi import: ghi module rỗng hợp lệ thay thế
  for(const file of Object.keys(js.metafile.outputs).filter(f=>f.endsWith('.js')))if(fs.statSync(path.resolve(root,file)).size===0)fs.writeFileSync(path.resolve(root,file),'export{};\n');
@@ -62,7 +71,7 @@ export async function buildClientBundles(){
  else fs.writeFileSync(path.join(outdir,'QRCODE_NOTICE.txt'),fs.readFileSync(path.join(root,'node_modules/qrcode-generator/dist/qrcode.mjs'),'utf8').split(/\r?\n/).slice(0,17).join('\n')+'\n');
  if(clientSourceRevision(webRoot)!==sourceRevision)throw new Error('Client source changed during the build. Run the build again.');
  html=html.replace('</head>',`<!-- momevia-client-source: ${sourceRevision} -->\n</head>`);
- const seoDocuments=buildSeoDocuments(webRoot,html);
+ const seoDocuments=buildSeoDocuments(webRoot,html,{homeShell:html.replace(stylesLink(style),stylesLink(homeStyle))});
  fs.writeFileSync(path.join(outdir,'index.next.html'),html);
  fs.renameSync(path.join(outdir,'index.next.html'),path.join(outdir,'index.html'));
  const currentOutputs=clientOutputFiles(metadata,html);

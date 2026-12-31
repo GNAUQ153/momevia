@@ -45,10 +45,18 @@ test('Public HTML renders distinct heads, real links, and verified public social
     const script = document.querySelector('script[type="application/ld+json"]');
     if (page.path === '/') {
       assert.equal(JSON.parse(script.textContent)['@type'], 'WebSite');
-      assert.equal(document.querySelector('.tet-hero__goat').getAttribute('fetchpriority'), 'high');
+      const hero = document.querySelector('.tet-hero__goat');
+      const preload = document.querySelector('link[rel="preload"][as="image"]');
+      assert.equal(hero.getAttribute('fetchpriority'), 'high');
+      assert.equal(preload.getAttribute('imagesrcset'), hero.getAttribute('srcset'));
+      assert.equal(preload.getAttribute('imagesizes'), hero.getAttribute('sizes'));
+      assert.equal((await sharp(fs.readFileSync(new URL('assets/tet-hero-goat-360.webp', web))).metadata()).width, 360);
+      assert.equal(document.querySelectorAll('[data-home-create][disabled]').length, 2);
       for (const image of document.querySelectorAll('.tet-hero__branch, .tet-hero__petal')) {
         assert.equal(image.getAttribute('loading'), 'lazy');
         assert.equal(image.getAttribute('fetchpriority'), 'low');
+        assert.equal(image.hasAttribute('src'), false);
+        assert.ok(image.dataset.heroDecorationSrc.startsWith('/assets/'));
       }
     }
     if (page.style || page.article) {

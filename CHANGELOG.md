@@ -1,3 +1,8 @@
+## Unreleased - Tối ưu trang chủ và mở rộng nội dung SEO (2026-12-30)
+
+- Trang chủ tải CSS dành cho nội dung công khai và trì hoãn ảnh trang trí, bản xem trước dưới màn hình để giảm tải trước khi ảnh hero hiện ra.
+- Thêm hướng dẫn tạo thiệp có ảnh và nhạc, lời chúc sinh nhật viết riêng và bản tiếng Anh `/en/birthday-cards` với canonical và hreflang theo từng URL.
+
 ## Unreleased - Trang công khai có nội dung HTML và sitemap (2026-12-30)
 
 - Dựng sẵn HTML cho trang chủ, Khám phá, Giới thiệu và ba trang về thiệp chúc sinh nhật, thiệp mời sinh nhật, thiệp mời cưới. Các trang theo dịp dẫn vào đúng bộ lọc của Khám phá.

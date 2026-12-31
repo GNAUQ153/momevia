@@ -120,8 +120,10 @@ export function mountOccasionCards(root, signal, catalog, { editCatalog = false 
       row.removeAttribute('data-occasion-focus');
     }
   }, { signal });
+  const view = section.ownerDocument.defaultView;
+  let nearby = !view.IntersectionObserver;
   const syncCompactPreview = () => {
-    if (!compact.matches) return;
+    if (!compact.matches || !nearby) return;
     section.querySelector('[data-occasion-focus]')?.removeAttribute('data-occasion-focus');
     const row = section.querySelector('.landing-occasion__preview[aria-pressed="true"]')?.parentElement;
     if (row) void render(row);
@@ -134,5 +136,15 @@ export function mountOccasionCards(root, signal, catalog, { editCatalog = false 
   });
   signal.addEventListener('abort', stopLocale, { once: true });
   compact.addEventListener('change', syncCompactPreview, { signal });
+  if (!nearby) {
+    const observer = new view.IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      nearby = true;
+      observer.disconnect();
+      syncCompactPreview();
+    }, { rootMargin: '160px' });
+    observer.observe(section);
+    signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+  }
   syncCompactPreview();
 }

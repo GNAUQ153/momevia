@@ -112,7 +112,11 @@ function syncControls(failed = false) {
     failed ? t('common.preferences.loadFailed') : '';
 }
 
-export async function selectLocale(value, { persist = true } = {}) {
+function rememberLocale(value) {
+  try { localStorage.setItem(storageKey, value); } catch { /* Storage may be blocked. */ }
+}
+
+export async function selectLocale(value, { persist = true, isCurrent = () => true } = {}) {
   if (!isLocale(value)) return false;
   const id = ++requestId;
   selectedLocale = value;
@@ -122,15 +126,18 @@ export async function selectLocale(value, { persist = true } = {}) {
   } catch {
     if (id === requestId) {
       selectedLocale = locale;
-      syncControls(true);
+      syncControls(isCurrent());
     }
     return false;
   }
   if (id !== requestId) return false;
-  locale = value;
-  if (persist) {
-    try { localStorage.setItem(storageKey, value); } catch { /* Storage may be blocked. */ }
+  if (!isCurrent()) {
+    selectedLocale = locale;
+    syncControls();
+    return false;
   }
+  locale = value;
+  if (persist) rememberLocale(value);
   updateDocument();
   return true;
 }
@@ -140,14 +147,22 @@ export function onLocaleChange(callback) {
   return () => listeners.delete(callback);
 }
 
-export function initializeLocale() {
+export function initializeLocale({ routeLocale = () => undefined, localeDestination = () => undefined } = {}) {
   document.addEventListener('change', event => {
-    if (event.target.matches('[data-locale-select]')) void selectLocale(event.target.value);
+    if (!event.target.matches('[data-locale-select]') || !isLocale(event.target.value)) return;
+    const value = event.target.value;
+    const destination = localeDestination(value);
+    if (destination) {
+      rememberLocale(value);
+      location.assign(destination);
+    } else if (!routeLocale()) void selectLocale(value);
   });
   window.addEventListener('storage', event => {
-    if (event.key === storageKey || event.key === null) void selectLocale(event.newValue ?? defaultLocale, { persist: false });
+    if (!routeLocale() && (event.key === storageKey || event.key === null)) {
+      void selectLocale(event.newValue ?? defaultLocale, { persist: false });
+    }
   });
   let stored;
   try { stored = localStorage.getItem(storageKey); } catch { /* Storage may be blocked. */ }
-  return selectLocale(isLocale(stored) ? stored : defaultLocale, { persist: false });
+  return selectLocale(routeLocale() ?? (isLocale(stored) ? stored : defaultLocale), { persist: false });
 }

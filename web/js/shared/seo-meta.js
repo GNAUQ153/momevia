@@ -1,10 +1,10 @@
 import { canonicalUiText, escapeHtml } from './locale.js';
-import { SEO_ORIGIN, seoPage, occasionBreadcrumb } from './seo-routes.js';
+import { SEO_ORIGIN, seoPage, seoCopyKey, seoAlternates, occasionBreadcrumb } from './seo-routes.js';
 
 export function seoMetadata(pathname, { filtered = false, locale = 'vi', translate = canonicalUiText } = {}) {
   const page = seoPage(pathname);
   if (!page) return null;
-  const prefix = `seo.${page.key}`;
+  const prefix = `seo.${seoCopyKey(page)}`;
   const title = translate(`${prefix}.title`);
   const description = translate(`${prefix}.description`);
   const [imagePath, width, height] = page.image;
@@ -16,7 +16,7 @@ export function seoMetadata(pathname, { filtered = false, locale = 'vi', transla
   const twitter = (name, value) => meta('name', `twitter:${name}`, value);
   const jsonLd = page.key === 'home' ? {
     '@context': 'https://schema.org', '@type': 'WebSite', name: 'Momevia', url: canonical,
-  } : page.style ? {
+  } : page.style || page.article ? {
     '@context': 'https://schema.org', '@type': 'BreadcrumbList',
     itemListElement: occasionBreadcrumb(page).map(({ path, label }, index) => ({
       '@type': 'ListItem', position: index + 1, name: translate(label), item: new URL(path, SEO_ORIGIN).href,
@@ -26,6 +26,7 @@ export function seoMetadata(pathname, { filtered = false, locale = 'vi', transla
     meta('name', 'description', description),
     ...(filtered ? [meta('name', 'robots', 'noindex')] : [
       `<link rel="canonical" href="${escapeHtml(canonical)}" data-seo-head />`, og('url', canonical),
+      ...seoAlternates(page).map(alternate => `<link rel="alternate" hreflang="${alternate.locale}" href="${escapeHtml(new URL(alternate.path, SEO_ORIGIN).href)}" data-seo-head />`),
     ]),
     og('type', 'website'), og('site_name', 'Momevia'), og('title', title), og('description', description),
     og('locale', locale === 'en' ? 'en_US' : 'vi_VN'),

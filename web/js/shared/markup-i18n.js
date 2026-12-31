@@ -12,3 +12,14 @@ export function markupBindings(translate) {
 }
 
 export const canonicalMarkup = { ...markupBindings(canonicalUiText), translate: canonicalUiText };
+
+export function localizeShell(source, translate) {
+  const copy = key => escapeHtml(translate(key));
+  return source.replace(/(<[a-z][^>]*?\bdata-i18n="([^"]+)"[^>]*>)[^<]*(<\/)/gi,
+    (_, opening, key, closing) => `${opening}${copy(key)}${closing}`)
+    .replace(/<[a-z][^>]*\bdata-i18n-[a-z-]+="[^"]+"[^>]*>/gi, tag => {
+      for (const [, name, key] of tag.matchAll(/\bdata-i18n-([a-z-]+)="([^"]+)"/g))
+        tag = tag.replace(new RegExp(`(\\s${name}=")[^"]*(")`), (_, opening, closing) => `${opening}${copy(key)}${closing}`);
+      return tag;
+    });
+}

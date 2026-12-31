@@ -4,7 +4,7 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import sharp from 'sharp';
 import { renderAppDocument, renderSeoDocument } from '../../../../web/js/shared/seo-document.js';
-import { SEO_ORIGIN, SEO_PAGES } from '../../../../web/js/shared/seo-routes.js';
+import { SEO_ORIGIN, SEO_PAGES, seoAlternates } from '../../../../web/js/shared/seo-routes.js';
 
 const web = new URL('../../../../web/', import.meta.url);
 const shell = fs.readFileSync(new URL('index.html', web), 'utf8');
@@ -18,11 +18,14 @@ test('Public HTML renders distinct heads, real links, and verified public social
     const { window } = new JSDOM(html);
     const { document } = window;
     const canonical = new URL(page.path, SEO_ORIGIN).href;
+    assert.equal(document.documentElement.lang, page.locale ?? 'vi');
     assert.equal(document.querySelectorAll('h1').length, 1);
     assert.equal(document.querySelectorAll('head title').length, 1);
     assert.equal(document.querySelectorAll('meta[name="description"]').length, 1);
     assert.equal(document.querySelectorAll('link[rel="canonical"]').length, 1);
     assert.equal(document.querySelector('link[rel="canonical"]').href, canonical);
+    assert.deepEqual([...document.querySelectorAll('link[rel="alternate"][hreflang]')].map(link => [link.hreflang, link.href]),
+      seoAlternates(page).map(alternate => [alternate.locale, new URL(alternate.path, SEO_ORIGIN).href]));
     assert.ok(document.querySelector('main a[href]'));
     assert.equal(document.querySelector('meta[name="robots"]'), null);
     assert.doesNotMatch(document.querySelector('main').innerHTML, /data-design-sets-count|data-home-sale[^>]*>\s*[^<]+|\/api\/gifts\/gifts\//);
@@ -48,11 +51,13 @@ test('Public HTML renders distinct heads, real links, and verified public social
         assert.equal(image.getAttribute('fetchpriority'), 'low');
       }
     }
-    if (page.style) {
+    if (page.style || page.article) {
       const data = JSON.parse(script.textContent);
       assert.equal(data['@type'], 'BreadcrumbList');
       assert.equal(data.itemListElement.at(-1).item, canonical);
       assert.equal(document.querySelector('[aria-current="page"]').textContent, data.itemListElement.at(-1).name);
+    }
+    if (page.style) {
       assert.equal(document.querySelector('[data-seo-cta]').getAttribute('href'),
         `/explore?style=${page.style}&cardType=${page.cardType}`);
       assert.equal(document.querySelectorAll('main blockquote').length, 2);
@@ -62,6 +67,38 @@ test('Public HTML renders distinct heads, real links, and verified public social
   }
   assert.equal(titles.size, SEO_PAGES.length);
   assert.equal(descriptions.size, SEO_PAGES.length);
+});
+
+test('Birthday variants have independent localized documents and a bidirectional language link', () => {
+  const pages = [
+    ['/thiep-sinh-nhat', 'vi', 'Tạo thiệp chúc mừng sinh nhật online', '/en/birthday-cards'],
+    ['/en/birthday-cards', 'en', 'Create a birthday greeting card online', '/thiep-sinh-nhat'],
+  ];
+  for (const [pathname, locale, heading, alternate] of pages) {
+    const { window } = new JSDOM(renderSeoDocument(shell, pathname));
+    const { document } = window;
+    assert.equal(document.documentElement.lang, locale);
+    assert.equal(document.querySelector('h1').textContent, heading);
+    assert.equal(document.querySelector('main a[hreflang]').getAttribute('href'), alternate);
+    assert.equal(document.querySelectorAll('link[rel="alternate"]').length, 2);
+    window.close();
+  }
+});
+
+test('The two editorial pages have distinct tasks, actionable links, and no sample account data', () => {
+  for (const [pathname, target, sections, quotes] of [
+    ['/huong-dan-tao-thiep-online', '/explore', 5, 0],
+    ['/loi-chuc-sinh-nhat', '/explore?style=birthday&cardType=greeting', 4, 8],
+  ]) {
+    const { window } = new JSDOM(renderSeoDocument(shell, pathname));
+    const { document } = window;
+    assert.equal(document.querySelector('.seo-article [data-seo-cta]').getAttribute('href'), target);
+    assert.equal(document.querySelectorAll('.seo-article h2').length, sections);
+    assert.equal(document.querySelectorAll('.seo-article blockquote').length, quotes);
+    assert.ok(document.querySelector('.seo-article a[href="/thiep-sinh-nhat"]'));
+    assert.equal(document.querySelectorAll('link[rel="alternate"]').length, 0);
+    window.close();
+  }
 });
 
 test('Filtered catalog, 404 and neutral app shell have independent indexing policy', () => {

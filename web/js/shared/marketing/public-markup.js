@@ -2,7 +2,7 @@ import { canonicalUiText, escapeHtml } from '../locale.js';
 import { canonicalMarkup } from '../markup-i18n.js';
 import { icon } from '../icons.js';
 import { createHomeMarkup } from './home-markup.js';
-import { occasionPage, occasionLinks } from './occasion-markup.js';
+import { articleLinks, articlePage, occasionPage, occasionLinks } from './occasion-markup.js';
 
 const { text: staticText } = canonicalMarkup;
 const { home, aboutPage } = createHomeMarkup({
@@ -20,26 +20,38 @@ export function exploreShell(text, catalog = '', translate = canonicalUiText) {
       <a class="landing-text-link" href="/design/new" data-link>${text('studio.space.hero.create')}</a>
       <a class="btn btn--outline" href="/studio/creator" data-explore-creator data-link hidden></a>
       ${occasionLinks(text, translate)}
+      ${articleLinks(text, translate)}
     </header>
     <div data-explore-content>${catalog}</div>
   </div></section></div>`;
 }
 
-export function publicBody(page) {
-  if (page.style) return occasionPage(page, staticText, canonicalUiText);
+export function publicBody(page, { text, translate } = canonicalMarkup) {
+  if (page.style) return occasionPage(page, text, translate);
+  if (page.article) return articlePage(page, text, translate);
   if (page.key === 'home') return home();
   if (page.key === 'about') return aboutPage();
   return exploreShell(staticText);
 }
 
-export function publicHeader() {
+export function publicHeader({ text, translate } = canonicalMarkup) {
   return `<div class="container nav-inner">
-    <a class="brand" href="/" data-link aria-label="${escapeHtml(canonicalUiText('shell.nav.homeLabel'))}">
+    <a class="brand" href="/" data-link aria-label="${escapeHtml(translate('shell.nav.homeLabel'))}">
       <span class="brand-name">momevia<span class="brand-period">.</span></span>
     </a>
     <nav class="seo-fallback-nav">
-      <a href="/explore" data-link>${staticText('shell.nav.explore')}</a>
-      <a href="/about" data-link>${staticText('shell.nav.about')}</a>
+      <a href="/explore" data-link>${text('shell.nav.explore')}</a>
+      <a href="/about" data-link>${text('shell.nav.about')}</a>
     </nav>
   </div>`;
+}
+
+export function renderNotFound(text) {
+  return `<section class="section"><div class="container">
+    <div class="empty-state empty-state--panel">
+      <h1>${text('system.error.title')}</h1>
+      <p>${text('system.error.notFound')}</p>
+      <a class="btn btn--dark" href="/" data-link>${text('common.actions.home')}</a>
+    </div>
+  </div></section>`;
 }

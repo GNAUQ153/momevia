@@ -10,9 +10,13 @@ export const SEO_PAGES = [
   { path: '/', key: 'home', image: ['/assets/tet-hero-goat-800.webp', 800, 827] },
   { path: '/explore', key: 'explore', image: envelopeImage('editorial-noir') },
   { path: '/about', key: 'about', image: envelopeImage('ivory-romance') },
-  { path: '/thiep-sinh-nhat', key: 'birthdayGreeting', style: 'birthday', cardType: 'greeting', image: envelopeImage('cherry-post') },
+  { path: '/thiep-sinh-nhat', key: 'birthdayGreeting', locale: 'vi', style: 'birthday', cardType: 'greeting', image: envelopeImage('cherry-post') },
   { path: '/thiep-moi-sinh-nhat', key: 'birthdayInvitation', style: 'birthday', cardType: 'invitation', image: envelopeImage('editorial-noir', true) },
   { path: '/thiep-cuoi', key: 'weddingInvitation', style: 'wedding', cardType: 'invitation', image: envelopeImage('ivory-romance', true) },
+  { path: '/huong-dan-tao-thiep-online', key: 'cardGuide', article: true, image: envelopeImage('editorial-noir', true) },
+  { path: '/loi-chuc-sinh-nhat', key: 'birthdayWishes', article: true, image: envelopeImage('cherry-post', true) },
+  { path: '/en/birthday-cards', key: 'birthdayGreetingEn', copyKey: 'birthdayGreeting', locale: 'en',
+    style: 'birthday', cardType: 'greeting', image: envelopeImage('cherry-post') },
 ];
 
 export const EXPLORE_FILTER_KEYS = ['style', 'cardType', 'source', 'page'];
@@ -52,11 +56,17 @@ export function seoArtifact(pathname) {
   return page && `${page.key}.html`;
 }
 
+export const seoCopyKey = page => page.copyKey ?? page.key;
+
+export function seoAlternates(page) {
+  return page.locale ? SEO_PAGES.filter(other => other.locale && seoCopyKey(other) === seoCopyKey(page)) : [];
+}
+
 export function occasionBreadcrumb(page) {
   return [
     { path: '/', label: 'shell.nav.home' },
     { path: '/explore', label: 'shell.nav.explore' },
-    { path: page.path, label: `seo.${page.key}.label` },
+    { path: page.path, label: `seo.${seoCopyKey(page)}.label` },
   ];
 }
 

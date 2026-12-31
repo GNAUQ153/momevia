@@ -18,7 +18,7 @@ import { trackSessionActivity } from '../core/session-activity.js';
 import { mountCoverLoading } from '../core/cover-loading.js';
 import { isModuleLoadError, reloadAfterModuleError } from '../core/module-load.js';
 import { ensureFullStyles } from '../core/client-styles.js';
-import { attr, currentLocale, initializeLocale, message, onLocaleChange, setAttr, setText, t, text } from "../core/i18n.js";
+import { attr, currentLocale, initializeLocale, message, onLocaleChange, selectLocale, setAttr, setText, t, text } from "../core/i18n.js";
 import { cancelGuestReturn, clearAuthReturn, rememberAuthReturn, takeAuthReturn } from "../core/auth-return.js";
 import { scrollBehavior } from "../core/motion.js";
 import { canTransitionPage, createPageTransition, sameDocument } from '../core/page-transition.js';
@@ -28,8 +28,7 @@ import { supportTopics, topicForRequest, topicKey } from "../features/support/to
 import { confirmContact, contactData, contactFields, mountContact, receiptMarkup } from '../features/support/contact.js';
 import { contactPhone } from '../shared/support-context.js';
 import { withdrawalTopic } from "../shared/privacy-requests.js";
-import { renderNotFound } from '../shared/seo-document.js';
-import { canonicalSeoPath, isFilteredExplore, legacyAliasTarget, matchPageRoute, seoPage,
+import { canonicalSeoPath, isFilteredExplore, legacyAliasTarget, matchPageRoute, seoAlternates, seoPage,
   PRIVATE_GIFT_PREFIX, PRIVATE_GIFT_ROBOTS } from '../shared/seo-routes.js';
 import { seoMetadata } from '../shared/seo-meta.js';
 import { state } from "../core/state.js";
@@ -50,8 +49,8 @@ import { mountHomeSale } from '../features/marketing/home-sale.js';
 import { mountHorizon } from '../features/marketing/horizon.js';
 import { mountHomeChoices } from "../features/marketing/home-choices.js";
 import { cardTypePage, mountInitialExploreCatalog, mountDesignSets } from "../pages/design-sets.js";
-import { exploreShell } from '../shared/marketing/public-markup.js';
-import { occasionPage } from '../shared/marketing/occasion-markup.js';
+import { exploreShell, renderNotFound } from '../shared/marketing/public-markup.js';
+import { articlePage, occasionPage } from '../shared/marketing/occasion-markup.js';
 import { createSystemViews } from "../pages/system.js";
 
 // Tạo thiệp ngay / Tạo thiết kế mới / Dùng bộ này: mở popup chọn loại thiệp thay vì chuyển trang.
@@ -334,6 +333,16 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
   const isAuth = /^\/(login|register|recover|verify-email)\/?$/.test(location.pathname);
   if (!isHome) loadAppFonts();
   const generation = ++renderGeneration;
+  const pinnedLocale = seoPage(location.pathname)?.locale;
+  if (pinnedLocale && currentLocale() !== pinnedLocale) {
+    const localized = await selectLocale(pinnedLocale, { persist: false, isCurrent: () => generation === renderGeneration });
+    if (generation !== renderGeneration) return;
+    if (!localized) {
+      // The explicit URL still serves its localized HTML if the client dictionary is unavailable.
+      location.reload();
+      return;
+    }
+  }
   const keepAdmin = state.user?.role === 'admin' && adminChrome?.userId === state.user.id &&
     adminChrome.root.isConnected && /^\/admin(?:\/[a-z0-9-]+)?\/?$/.test(location.pathname) ? adminChrome : null;
   const deferred = transition && main.hasChildNodes() && canTransitionPage(location.pathname);
@@ -442,6 +451,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
     else if (route === 'explore') showPublicPage('explore', () => exploreShell(text, '', t));
     else if (route === 'about') showPublicPage('about', aboutPage);
     else if (editorial?.style) showPublicPage(editorial.key, () => occasionPage(editorial, text, t));
+    else if (editorial?.article) showPublicPage(editorial.key, () => articlePage(editorial, text, t));
     await ensureFullStyles({ reader: route === 'g' && Boolean(id) }); if (generation !== renderGeneration) return;
     if (route === 'admin') { await loadRoleViews(); if (generation !== renderGeneration) return; }
     if (['studio', 'success'].includes(route)) { await loadGiftViews(); if (generation !== renderGeneration) return; }
@@ -812,7 +822,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
           if (!lifetime.signal.aborted) setText(paymentStatus, message(`policies.payment.availability.${paymentAvailability(config)}`));
         }).catch(() => { /* Keep the order-page guidance when status is unavailable. */ });
       }
-    } else if (!editorial?.style) showPage(errorPage(message("system.error.notFound")));
+    } else if (!editorial?.style && !editorial?.article) showPage(errorPage(message("system.error.notFound")));
     const anchor = location.hash.slice(1);
     if (anchor)
       requestAnimationFrame(() => {
@@ -1221,5 +1231,12 @@ function loadPageData(route) {
   if (["login", "register", "recover", "verify-email", "studio"].includes(route)) loads.push(loadProviders());
   return Promise.allSettled(loads);
 }
-await initializeLocale();
-render();
+const localizedPage = () => seoPage(canonicalSeoPath(location.pathname) ?? location.pathname);
+const localeReady = await initializeLocale({
+  routeLocale: () => localizedPage()?.locale,
+  localeDestination: value => {
+    const page = localizedPage();
+    return page?.locale && value !== page.locale ? seoAlternates(page).find(other => other.locale === value)?.path : undefined;
+  },
+});
+if (localeReady || !localizedPage()?.locale) render();

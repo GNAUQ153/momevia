@@ -3,11 +3,7 @@ import { setPreviewSample } from '../card-studio/preview.js';
 import { cardInitials, cardText, playerLabels } from '../card-studio/player.js';
 import { CardExperience } from '../card-studio/render/experience.js';
 
-const newYearSetId = '60a4e904-6d3f-4e25-9e3b-0805407fe943';
-
-export async function mountTetHeroProduct(host, sets, signal) {
-  const template = sets?.find(set => set.id === newYearSetId && set.definition?.authored);
-  if (!template) return;
+export async function mountTetHeroProduct(host, template, signal) {
   const stage = host.closest('[data-tet-hero-stage]');
   const button = stage.querySelector('[data-tet-open]');
   const { document, assetUrl } = setPreviewSample(template);

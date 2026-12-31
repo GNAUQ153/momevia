@@ -24,7 +24,17 @@ export async function runAdminStudioBrowser(base, cookie) {
     const popup = page.locator('dialog.create-dialog.create-dialog--template[open]');
 
     // Nút tạo thiệp ở hero Tết hỏi loại mẫu và dựng mẫu mới từ bộ Tết.
-    await page.goto(base);
+    const identity = Promise.withResolvers();
+    await page.route('**/api/auth/me', async route => {
+      await identity.promise;
+      await route.continue();
+    });
+    try {
+      await page.goto(base, { waitUntil: 'domcontentloaded' });
+      assert.equal(await page.locator('.landing-actions [data-home-create]').isDisabled(), true);
+    } finally {
+      identity.resolve();
+    }
     for (const mode of ['invitation', 'greeting']) {
       await page.locator('.landing-actions [data-home-create]').click();
       const href = await popup.locator(`.create-choice--${mode}`).getAttribute('href');

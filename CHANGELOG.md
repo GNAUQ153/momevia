@@ -1,3 +1,13 @@
+## Unreleased - Tối ưu trang chủ và mở rộng nội dung SEO (2026-12-30)
+
+- Trang chủ tải CSS dành cho nội dung công khai và trì hoãn ảnh trang trí, bản xem trước dưới màn hình để giảm tải trước khi ảnh hero hiện ra.
+- Thêm hướng dẫn tạo thiệp có ảnh và nhạc, lời chúc sinh nhật viết riêng và bản tiếng Anh `/en/birthday-cards` với canonical và hreflang theo từng URL.
+
+## Unreleased - Trang công khai có nội dung HTML và sitemap (2026-12-30)
+
+- Dựng sẵn HTML cho trang chủ, Khám phá, Giới thiệu và ba trang về thiệp chúc sinh nhật, thiệp mời sinh nhật, thiệp mời cưới. Các trang theo dịp dẫn vào đúng bộ lọc của Khám phá.
+- Máy chủ Node và gói Hostinger phục vụ robots.txt, sitemap.xml, URL chuẩn và tài liệu 404. Trang ứng dụng và thiệp nhận tiếp tục tải từ HTML nền riêng, cùng chính sách riêng tư của từng luồng.
+
 ## Unreleased - Đơn Gói thiệp ở Không gian của tôi: lọc theo trạng thái, sắp xếp, tên gói và tên thiệp (2026-12-31)
 
 - Khi mở riêng nhóm Đơn Gói thiệp có hàng chip lọc trạng thái (Tất cả, Chờ thanh toán, Đã thanh toán, Đang xác minh, Đã hủy, Đã hoàn tiền) và ô chọn thứ tự Mới nhất trước / Cũ nhất trước. Lọc và sắp xếp chạy ở máy chủ nên đúng trên mọi trang, kể cả khi đang tìm theo mã đơn. Ở chế độ Tất cả thanh lọc ẩn đi; quay về Tất cả hoặc xóa tìm kiếm thì bộ lọc trở về mặc định. Lọc không còn đơn nào thì hiện khung trống riêng có nút "Xem tất cả đơn". Số đơn ở cột bên trái luôn là tổng chưa lọc.

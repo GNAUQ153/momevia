@@ -17,7 +17,7 @@ test('Khám phá và trang chủ chỉ giới thiệu các bộ thiết kế Car
     for (const template of templates) assert.match(html, new RegExp(`href="/design/new\\?selectedSet=${template.id}"`));
     assert.doesNotMatch(html, /template-card|\/template\/|\/create\//);
   }
-  const home = fs.readFileSync(new URL('../../../../web/js/pages/home.js', import.meta.url), 'utf8');
+  const home = fs.readFileSync(new URL('../../../../web/js/shared/marketing/home-markup.js', import.meta.url), 'utf8');
   assert.doesNotMatch(home, /home-featured-gifts|designSetsCarousel/);
   assert.equal(CAROUSEL_LIMIT, 10);
   assert.equal(EXPLORE_PAGE_SIZE, 9);

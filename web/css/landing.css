@@ -2255,3 +2255,6 @@ html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-h
     display: none;
   }
 }
+.tet-hero [data-hero-decoration-src]:not([src]) {
+  visibility: hidden;
+}

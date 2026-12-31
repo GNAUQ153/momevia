@@ -294,6 +294,17 @@ async function startFixture() {
       const [name, ...value] = cookie.split('=');
       return { name, value: value.join('='), url: base };
     };
+    const mediaAdmin = await request(base, "/api/auth/demo-admin", { method: "POST", body: { code: env.DEMO_ADMIN_CODE } });
+    assert.equal(mediaAdmin.status, 200);
+    if (!legacy) {
+      const { runSeoBrowser } = await import('../browser/marketing/seo.mjs');
+      const seoSender = await request(base, '/api/auth/register', { method: 'POST', body: {
+        email: 'seo-sender-qa@example.test', password: 'SeoSenderFixture123', confirmPassword: 'SeoSenderFixture123',
+        name: 'SEO Sender QA', consent: registrationConsent(true, true),
+      } });
+      assert.equal(seoSender.status, 201);
+      await runSeoBrowser(base, browserSession(sessionCookie(seoSender)), browserSession(sessionCookie(mediaAdmin)));
+    }
     await runCardInboxBrowser(base, browserSession(sessionCookie(seededLogin)),
       browserSession(inboxSender.headers['set-cookie'][0].split(';')[0]), { screenshots: process.env.INBOX_SCREENSHOTS });
     const { runAuthEntryBrowser } = await import('../browser/auth/auth-entry.mjs');
@@ -303,8 +314,6 @@ async function startFixture() {
     const { runCardStudioBrowser } = await import('../browser/card-studio.mjs');
     // Admin chỉ soạn và xuất bản mẫu; luồng gửi thiệp bên dưới chạy bằng tài khoản người gửi riêng.
     const { runAdminStudioBrowser } = await import('../browser/workspace/admin-studio.mjs');
-    const mediaAdmin = await request(base, "/api/auth/demo-admin", { method: "POST", body: { code: env.DEMO_ADMIN_CODE } });
-    assert.equal(mediaAdmin.status, 200);
     await runAdminStudioBrowser(base, browserSession(sessionCookie(mediaAdmin)));
     const mediaAccount = { email: "studio-media-qa@example.test", password: "StudioFixturePass123" };
     const mediaRegistration = await request(base, "/api/auth/register", { method: "POST", localAddress: "127.0.0.1", body: {
@@ -391,7 +400,10 @@ async function checkGiftTransport(base, env, cookie, { cardGifts = true } = {}) 
   assert.match(sharePage.headers['x-robots-tag'], /noindex/);
   const previewUrl = sharePage.bytes.toString().match(/<meta property="og:image" content="([^"]+)"/)[1];
   assert.equal(previewUrl, new URL(previewRoute, base).href);
-  assert.doesNotMatch((await request(base, '/', crawler)).bytes.toString(), /<meta property="og:image" content="https?:/);
+  const publicHome = (await request(base, '/', crawler)).bytes.toString();
+  assert.match(publicHome, /<meta property="og:image" content="https:\/\/momevia\.io\.vn\/assets\/tet-hero-goat-800\.webp"/);
+  assert.doesNotMatch(publicHome, /\/api\/gifts\/gifts\//);
+  assert(!publicHome.includes(slug), 'Home metadata never contains the fixture gift');
   const preview = await request(base, previewRoute, crawler);
   assert.equal(preview.status, 200);
   assert.equal(preview.headers['content-type'], 'image/jpeg');

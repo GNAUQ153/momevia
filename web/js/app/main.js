@@ -17,8 +17,8 @@ import { api, errorCopy, escapeHtml as e } from "../core/api.js";
 import { trackSessionActivity } from '../core/session-activity.js';
 import { mountCoverLoading } from '../core/cover-loading.js';
 import { isModuleLoadError, reloadAfterModuleError } from '../core/module-load.js';
-import { ensureFullStyles, readerStylesActive } from '../core/client-styles.js';
-import { attr, initializeLocale, message, onLocaleChange, setAttr, setText, t, text } from "../core/i18n.js";
+import { ensureFullStyles } from '../core/client-styles.js';
+import { attr, currentLocale, initializeLocale, message, onLocaleChange, selectLocale, setAttr, setText, t, text } from "../core/i18n.js";
 import { cancelGuestReturn, clearAuthReturn, rememberAuthReturn, takeAuthReturn } from "../core/auth-return.js";
 import { scrollBehavior } from "../core/motion.js";
 import { canTransitionPage, createPageTransition, sameDocument } from '../core/page-transition.js';
@@ -28,6 +28,9 @@ import { supportTopics, topicForRequest, topicKey } from "../features/support/to
 import { confirmContact, contactData, contactFields, mountContact, receiptMarkup } from '../features/support/contact.js';
 import { contactPhone } from '../shared/support-context.js';
 import { withdrawalTopic } from "../shared/privacy-requests.js";
+import { canonicalSeoPath, isFilteredExplore, legacyAliasTarget, matchPageRoute, seoAlternates, seoPage,
+  PRIVATE_GIFT_PREFIX, PRIVATE_GIFT_ROBOTS } from '../shared/seo-routes.js';
+import { seoMetadata } from '../shared/seo-meta.js';
 import { state } from "../core/state.js";
 import { createToast } from "../ui/feedback.js";
 import { focusDialog, trapDialogTab } from "../ui/dialog-focus.js";
@@ -45,7 +48,9 @@ import { mountOccasions } from '../features/marketing/occasions.js';
 import { mountHomeSale } from '../features/marketing/home-sale.js';
 import { mountHorizon } from '../features/marketing/horizon.js';
 import { mountHomeChoices } from "../features/marketing/home-choices.js";
-import { cardTypePage, explorePage, mountDesignSetFilters, mountDesignSets } from "../pages/design-sets.js";
+import { cardTypePage, mountInitialExploreCatalog, mountDesignSets } from "../pages/design-sets.js";
+import { exploreShell, renderNotFound } from '../shared/marketing/public-markup.js';
+import { articlePage, occasionPage } from '../shared/marketing/occasion-markup.js';
 import { createSystemViews } from "../pages/system.js";
 
 // Tạo thiệp ngay / Tạo thiết kế mới / Dùng bộ này: mở popup chọn loại thiệp thay vì chuyển trang.
@@ -97,6 +102,7 @@ async function mountFeaturedDesignSets(host, location, signal) {
     creatorEntry: location === 'explore' && viewer?.role === 'sender'
       ? creatorAccess(viewer, { signal }).catch(() => null) : null,
     showDrafts: location === 'explore' && Boolean(state.user),
+    onUrlChange: location === 'explore' ? updateExploreUrl : undefined,
     featuredIds: placements.map(row => row.setId),
     featuredGroups: Object.fromEntries(placements.map(row => [row.setId, row.groupName])),
   });
@@ -153,9 +159,35 @@ function loadAuthViews() {
     }).catch(error => { authViewsLoad = null; throw error; });
 }
 const { errorPage, loadingPage } = createSystemViews(viewContext);
+const readerEntry = PRIVATE_GIFT_PREFIX.test(location.pathname) ? location.pathname : null;
 
 function updatePageMetadata() {
-  const [route, id] = location.pathname.split("/").filter(Boolean);
+  const { pathname, search } = location;
+  for (const tag of document.head.querySelectorAll('[data-seo-head], meta[name="description"]')) tag.remove();
+  if (readerEntry && readerEntry !== pathname) {
+    // These tags came from the original reader response and only apply there.
+    for (const tag of document.head.querySelectorAll('meta[property^="og:"], meta[name^="twitter:"]')) tag.remove();
+  }
+  const query = new URLSearchParams(search);
+  if (readerEntry === pathname && (query.has('invite') || query.has('r'))) document.head.querySelector('meta[property="og:url"]')?.remove();
+  const seo = seoMetadata(pathname, { filtered: isFilteredExplore(pathname, query),
+    locale: currentLocale(), translate: t });
+  if (seo) {
+    document.title = seo.title;
+    document.head.insertAdjacentHTML('beforeend', seo.html);
+    return;
+  }
+  const [route, id] = pathname.split("/").filter(Boolean);
+  const kind = matchPageRoute(pathname);
+  const robots = PRIVATE_GIFT_PREFIX.test(pathname) ? PRIVATE_GIFT_ROBOTS
+    : kind === 'utility' || kind === 'not-found' ? 'noindex' : '';
+  if (robots) {
+    const tag = document.createElement('meta');
+    tag.name = 'robots';
+    tag.content = robots;
+    tag.dataset.seoHead = '';
+    document.head.append(tag);
+  }
   const routes = {
     explore: "catalog",
     login: "login", register: "register",
@@ -168,11 +200,19 @@ function updatePageMetadata() {
   const adminTitle = route === 'admin' && (adminSections.find(section => section.href === `/admin/${id}`)?.labelKey
     || { support: 'admin.workspace.support', journey: 'journey.title', community: 'creator.review' }[id]);
   const page = adminTitle ? t(adminTitle) : key ? t(`shell.pages.${key}`) : route === "policies" ? legalPages[id]?.title : null;
-  document.title = page ? t("shell.meta.routeTitle", { page }) : t("shell.meta.homeTitle");
-  setAttr(document.querySelector('meta[name="description"]'), 'content',
-    message(route ? 'shell.meta.description' : 'shell.meta.homeDescription'));
+  document.title = kind === 'not-found' ? t('system.error.notFound')
+    : page ? t("shell.meta.routeTitle", { page }) : 'Momevia';
+  const description = document.createElement('meta');
+  description.name = 'description';
+  description.content = t('shell.meta.description');
+  document.head.append(description);
 }
 onLocaleChange(updatePageMetadata);
+
+function updateExploreUrl() {
+  activeUrl = location.pathname + location.search + location.hash;
+  updatePageMetadata();
+}
 
 function updatePageType(isHome) {
   const { dataset } = document.documentElement;
@@ -255,20 +295,26 @@ async function finishAuthentication(user, notice, { defaultTarget = "/studio" } 
 function mountHome() {
   const lifetime = new AbortController();
   const { signal } = lifetime;
-  main.innerHTML = home();
   const disposeMarketingMotion = mountMarketingMotion(main, { signal });
-  const disposeChoices = mountHomeChoices(main);
+  const identity = loadIdentity().catch(() => {});
+  const disposeChoices = mountHomeChoices(main, { ready: identity });
   mountHomeGuide(main, signal);
   mountOccasions(main, signal);
   void mountHomeSale(main, api, signal);
+  const goat = main.querySelector('.tet-hero__goat');
+  const heroReady = goat?.decode?.().catch(() => {}) ?? Promise.resolve();
+  void heroReady.then(() => requestAnimationFrame(() => {
+    if (signal.aborted) return;
+    for (const image of main.querySelectorAll('[data-hero-decoration-src]')) image.src = image.dataset.heroDecorationSrc;
+  }));
   const catalog = api.get('/designs/studio-catalog?kind=set', { signal }).catch(() => null);
   const heroProduct = main.querySelector('[data-tet-hero-product]');
-  void catalog.then(async result => {
-    if (signal.aborted || !heroProduct) return;
+  void Promise.all([catalog, heroReady]).then(async ([result]) => {
+    const template = result?.sets?.find(set => set.id === '60a4e904-6d3f-4e25-9e3b-0805407fe943' && set.definition?.authored);
+    if (signal.aborted || !heroProduct || !template) return;
     const { mountTetHeroProduct } = await import('../features/marketing/tet-hero.js');
-    if (!signal.aborted) await mountTetHeroProduct(heroProduct, result?.sets, signal);
+    if (!signal.aborted) await mountTetHeroProduct(heroProduct, template, signal);
   }).catch(() => {});
-  const identity = loadIdentity().catch(() => {});
   mountOccasionCards(main, signal, catalog, { editCatalog: identity.then(() => state.user?.role === 'admin') });
   mountHorizon(main, { signal, catalog });
   mountPurposeShowcase(main, signal);
@@ -285,10 +331,25 @@ function mountHome() {
   };
 }
 async function render({ transition = false, resetScroll = false, leaveConfirmed = false, openingNames, inboxIntent } = {}) {
+  const canonical = canonicalSeoPath(location.pathname);
+  if (canonical && canonical !== location.pathname) {
+    activeUrl = canonical + location.search + location.hash;
+    history.replaceState(history.state, '', activeUrl);
+  }
   const isHome = location.pathname === '/';
   const isAuth = /^\/(login|register|recover|verify-email)\/?$/.test(location.pathname);
   if (!isHome) loadAppFonts();
   const generation = ++renderGeneration;
+  const pinnedLocale = seoPage(location.pathname)?.locale;
+  if (pinnedLocale && currentLocale() !== pinnedLocale) {
+    const localized = await selectLocale(pinnedLocale, { persist: false, isCurrent: () => generation === renderGeneration });
+    if (generation !== renderGeneration) return;
+    if (!localized) {
+      // The explicit URL still serves its localized HTML if the client dictionary is unavailable.
+      location.reload();
+      return;
+    }
+  }
   const keepAdmin = state.user?.role === 'admin' && adminChrome?.userId === state.user.id &&
     adminChrome.root.isConnected && /^\/admin(?:\/[a-z0-9-]+)?\/?$/.test(location.pathname) ? adminChrome : null;
   const deferred = transition && main.hasChildNodes() && canTransitionPage(location.pathname);
@@ -321,7 +382,14 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
   function showPage(html) {
     if (generation !== renderGeneration) return;
     commitPage();
+    delete main.dataset.seoPage;
     main.innerHTML = html;
+  }
+  function showPublicPage(key, markup) {
+    commitPage();
+    if (main.dataset.seoPage !== key) main.innerHTML = markup();
+    delete main.dataset.seoPage;
+    if (key === 'explore') main.querySelector('[data-explore-content]')?.setAttribute('aria-busy', 'true');
   }
   function replaceAdminPanel(content) {
     const panel = document.createElement('div');
@@ -349,15 +417,20 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       keepAdmin.badges?.abort();
       keepAdmin.badges = new AbortController();
       void refreshAdminBadges(keepAdmin.root, api, AbortSignal.any([keepAdmin.life.signal, keepAdmin.badges.signal]));
-    } else if (!isHome || readerStylesActive()) main.innerHTML = loadingPage();
+    } else if (!seoPage(location.pathname) && !main.dataset.seoPage) main.innerHTML = loadingPage();
   }
   try {
+    if (matchPageRoute(location.pathname) === 'not-found') {
+      showPage(renderNotFound(text));
+      return;
+    }
     // Link mẫu/tạo từ mẫu Canvas cũ (đã gỡ): đổi URL ngay trong lần render này, không lồng thêm lần render khác.
     // Kho mẫu, Yêu thích, Creator và Bảng giá theo mẫu đã gỡ: link cũ về trang Khám phá (bộ thiết kế).
-    const legacy = { template: '/explore', create: '/design/new', favorites: '/explore', creator: '/explore', pricing: '/explore', 'payment-result': '/studio' }[location.pathname.split("/").filter(Boolean)[0]];
+    const legacy = legacyAliasTarget(location.pathname);
     if (legacy) {
       history.replaceState(history.state, "", legacy);
       activeUrl = location.pathname + location.search + location.hash;
+      updatePageMetadata();
     }
     if (/^\/admin\/?$/.test(location.pathname) && location.hash === '#admin-support') {
       history.replaceState(history.state, '', `/admin/support${location.search}#admin-support`);
@@ -373,13 +446,20 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       for (const key of ['mode', 'offset', 'from']) query.delete(key);
       history.replaceState(history.state, '', '/explore?' + query);
       activeUrl = location.pathname + location.search;
+      updatePageMetadata();
     }
     const segments = location.pathname.split("/").filter(Boolean);
     const [route, id] = segments;
+    const editorial = seoPage(location.pathname);
     if (!isAuth && !(route === 'studio' && new URLSearchParams(location.search).get('login') === 'success')) cancelGuestReturn();
     if (!route || ['explore', 'template', 'create', 'design'].includes(route)) trackVisit();
     trackSiteVisit(route);
-    await ensureFullStyles({ reader: route === 'g' && Boolean(id) }); if (generation !== renderGeneration) return;
+    if (!route) showPublicPage('home', home);
+    else if (route === 'explore') showPublicPage('explore', () => exploreShell(text, '', t));
+    else if (route === 'about') showPublicPage('about', aboutPage);
+    else if (editorial?.style) showPublicPage(editorial.key, () => occasionPage(editorial, text, t));
+    else if (editorial?.article) showPublicPage(editorial.key, () => articlePage(editorial, text, t));
+    await ensureFullStyles({ reader: route === 'g' && Boolean(id), home: !route }); if (generation !== renderGeneration) return;
     if (route === 'admin') { await loadRoleViews(); if (generation !== renderGeneration) return; }
     if (['studio', 'success'].includes(route)) { await loadGiftViews(); if (generation !== renderGeneration) return; }
     if (['login', 'register', 'recover', 'verify-email'].includes(route)) { await loadAuthViews(); if (generation !== renderGeneration) return; }
@@ -410,11 +490,10 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
     else if (route === "explore") {
       // Both sources share Explore. Creator cards keep their reviewed version and ownership checks.
       // Gắn routeController sau showPage: commitPage huỷ controller cũ, nếu gắn trước thì bản xem trước bị huỷ ngay.
-      showPage('<div data-explore-root>' + explorePage() + '</div>');
       const lifetime = new AbortController();
       routeController = { dispose: () => lifetime.abort() };
       const explore = main.querySelector('[data-explore-root]');
-      mountDesignSetFilters(explore, lifetime.signal);
+      mountInitialExploreCatalog(explore, lifetime.signal, updateExploreUrl);
       mountHomeSale(main, api, lifetime.signal, 'explore');
       void mountFeaturedDesignSets(explore, 'explore', lifetime.signal);
     }
@@ -696,7 +775,6 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         await routeController.ready;
       }
     } else if (route === "about") {
-      showPage(aboutPage());
       const lifetime = new AbortController();
       routeController = { dispose: () => lifetime.abort() };
       void mountDesignSets(main, lifetime.signal).catch(() => { });
@@ -751,7 +829,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
           if (!lifetime.signal.aborted) setText(paymentStatus, message(`policies.payment.availability.${paymentAvailability(config)}`));
         }).catch(() => { /* Keep the order-page guidance when status is unavailable. */ });
       }
-    } else showPage(errorPage(message("system.error.notFound")));
+    } else if (!editorial?.style && !editorial?.article) showPage(errorPage(message("system.error.notFound")));
     const anchor = location.hash.slice(1);
     if (anchor)
       requestAnimationFrame(() => {
@@ -1160,5 +1238,12 @@ function loadPageData(route) {
   if (["login", "register", "recover", "verify-email", "studio"].includes(route)) loads.push(loadProviders());
   return Promise.allSettled(loads);
 }
-await initializeLocale();
-render();
+const localizedPage = () => seoPage(canonicalSeoPath(location.pathname) ?? location.pathname);
+const localeReady = await initializeLocale({
+  routeLocale: () => localizedPage()?.locale,
+  localeDestination: value => {
+    const page = localizedPage();
+    return page?.locale && value !== page.locale ? seoAlternates(page).find(other => other.locale === value)?.path : undefined;
+  },
+});
+if (localeReady || !localizedPage()?.locale) render();

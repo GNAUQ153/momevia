@@ -35,7 +35,13 @@ export async function runHomeBrowser(base) {
           await page.setViewportSize({ width, height });
           await page.goto(base);
           const hero = page.locator('main > .landing-hero');
-          await hero.getByRole('heading', { level: 1 }).waitFor();
+          const heading = hero.getByRole('heading', {
+            level: 1,
+            name: messages['home.tet.title'].replace(/\s+/g, ' '),
+          });
+          // The Vietnamese HTML can paint before the client mounts the header and applies the selected locale.
+          await headerAuth.waitFor();
+          await heading.waitFor();
           const primary = hero.locator('[data-home-create]');
           const explore = hero.locator('[data-home-explore]');
           assert.equal(await explore.getAttribute('href'), '/explore');
@@ -52,10 +58,6 @@ export async function runHomeBrowser(base) {
           assert.equal(await guide.getAttribute('data-guide-state'), 'choose');
           // Đầu trang chỉ có nút hỗ trợ; nút Lên đầu trang ẩn cho đến khi cuộn xuống.
           assert.equal(await page.locator('.site-tools button:not([hidden])').count(), 1);
-          const heading = hero.getByRole('heading', {
-            level: 1,
-            name: messages['home.tet.title'].replace(/\s+/g, ' '),
-          });
           const goat = hero.locator('.tet-hero__goat');
           await goat.waitFor();
           await page.waitForFunction(() => globalThis.document.querySelector('.tet-hero__goat')?.naturalWidth > 0);
@@ -337,6 +339,7 @@ async function verifyOccasionPointer(browser, base) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   try {
     await page.goto(base);
+    await page.locator('#site-header .nav-auth').waitFor();
     const row = page.locator('[data-occasions] [data-occasion="meetup"]');
     const label = row.locator('.landing-occasion');
     const art = row.locator('[data-card-preview="ready"]');

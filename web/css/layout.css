@@ -74,6 +74,12 @@ html.is-page-pending::after {
   position: absolute;
   left: 0;
 }
+.seo-fallback-nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .5rem 1rem;
+}
 .brand {
   display: inline-flex;
   align-items: center;

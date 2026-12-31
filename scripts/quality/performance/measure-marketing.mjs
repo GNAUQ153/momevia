@@ -48,7 +48,11 @@ try {
                 observer.observe({ type, buffered: true });
               } catch { /* Một số trình duyệt không cung cấp loại entry này. */ }
             };
-            observe('largest-contentful-paint', entry => { state.lcpMs = entry.startTime; });
+            observe('largest-contentful-paint', entry => {
+              state.lcpMs = entry.startTime;
+              state.lcpElement = entry.element?.id ? `#${entry.element.id}` : entry.element?.localName ?? null;
+              state.lcpUrl = entry.url;
+            });
             observe('layout-shift', entry => { if (!entry.hadRecentInput) state.cls += entry.value; });
             observe('longtask', entry => { state.longTaskBlockingMs += Math.max(0, entry.duration - 50); });
           }, locale);
@@ -65,6 +69,37 @@ try {
             const lab = globalThis.__momeviaLocalLab || {};
             const html = globalThis.document.documentElement;
             const body = globalThis.document.body;
+            const categories = { css: [], font: [], image: [], js: [], api: [] };
+            const resources = globalThis.performance.getEntriesByType('resource');
+            for (const entry of resources) {
+              const url = new URL(entry.name);
+              const pathname = url.pathname;
+              if (url.origin !== globalThis.location.origin) continue;
+              const category = pathname.startsWith('/api/') ? 'api'
+                : /\.css$/.test(pathname) ? 'css'
+                  : /\.woff2?$/.test(pathname) ? 'font'
+                    : /\.m?js$/.test(pathname) ? 'js'
+                      : (entry.initiatorType === 'img' || /\.(?:webp|svg|png|jpe?g|avif)$/.test(pathname)) ? 'image' : null;
+              if (category) categories[category].push(entry);
+            }
+            const lcpImage = resources.find(entry => entry.name === lab.lcpUrl);
+            const criticalPath = {
+              htmlMs: navigation ? Math.round(navigation.responseEnd - navigation.requestStart) : null,
+              domContentLoadedMs: navigation ? Math.round(navigation.domContentLoadedEventEnd) : null,
+              lcpElement: lab.lcpElement ?? null,
+              lcpAsset: lcpImage ? new URL(lcpImage.name).pathname : null,
+              lcpResourceStartMs: lcpImage ? Math.round(lcpImage.startTime) : null,
+              lcpResourceEndMs: lcpImage ? Math.round(lcpImage.responseEnd) : null,
+              requests: Object.fromEntries(Object.entries(categories).map(([name, entries]) => {
+                const slowest = entries.reduce((longest, current) => !longest || current.duration > longest.duration ? current : longest, null);
+                return [name, {
+                  count: entries.length,
+                  transferBytes: entries.reduce((total, entry) => total + entry.transferSize, 0),
+                  slowestMs: slowest ? Math.round(slowest.duration) : null,
+                  lastResponseMs: entries.length ? Math.round(Math.max(...entries.map(entry => entry.responseEnd))) : null,
+                }];
+              })),
+            };
             return {
               ttfbMs: navigation ? navigation.responseStart - navigation.requestStart : null,
               fcpMs: paint?.startTime ?? null,
@@ -72,12 +107,13 @@ try {
               cls: lab.cls,
               longTaskBlockingMs: lab.longTaskBlockingMs,
               overflowPx: Math.max(Math.max(html.scrollWidth, body?.scrollWidth || 0) - globalThis.innerWidth, 0),
+              criticalPath,
             };
           });
           const metrics = normalizeMarketingMetrics(measured);
           const sample = {
             locale, viewport: viewport.name, width: viewport.width, height: viewport.height, run,
-            ...metrics, warnings: marketingLabWarnings(metrics), pageErrors: errors,
+            ...metrics, warnings: marketingLabWarnings(metrics), pageErrors: errors, criticalPath: measured.criticalPath,
           };
           result.samples.push(sample);
           console.log(`${locale.padEnd(2)} ${viewport.name.padEnd(7)} #${run} FCP=${sample.fcpMs ?? 'N/A'}ms LCP=${sample.lcpMs ?? 'N/A'}ms CLS=${sample.cls ?? 'N/A'} overflow=${sample.overflowPx ?? 'N/A'}px`);

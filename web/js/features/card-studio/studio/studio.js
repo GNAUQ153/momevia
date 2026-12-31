@@ -1791,8 +1791,11 @@ export class CardStudio {
 
   #renderEnvelope(document) {
     const design = document.cardStudio;
+    const packet = design.envelope.delivery === 'red-packet';
+    const stageLabel = this.#stageButtons?.find(button => button.dataset.stage === 'envelope')?.querySelector('span');
+    if (stageLabel) setText(stageLabel, message(packet ? 'cardStudio.delivery.red-packet' : 'cardStudio.stage.envelope'));
     if (this.#canvasHint && (this.#tab === 'envelope' || (this.#tab === 'effects' && design.envelope.packaging))) {
-      setText(this.#canvasHint, message(design.envelope.packaging ? 'cardStudio.packaging.studioHint' : 'cardStudio.canvas.envelopeHint'));
+      setText(this.#canvasHint, message(packet ? 'cardStudio.delivery.studioHint' : design.envelope.packaging ? 'cardStudio.packaging.studioHint' : 'cardStudio.canvas.envelopeHint'));
     }
     if (this.#tab !== 'effects') {
       this.#experience.render(document);
@@ -1906,7 +1909,7 @@ export class CardStudio {
     this.#closeTool = tool(message('cardStudio.canvas.close'), 'close', () => {
       this.#cancelEffectPreview();
       if (this.#viewName() === 'envelope') {
-        if (!this.#experience.closePackage()) this.#experience.reset({ restoreFocus: false, animateSeal: true });
+        if (!this.#experience.closeRedPacket() && !this.#experience.closePackage()) this.#experience.reset({ restoreFocus: false, animateSeal: true });
       }
       else this.#goToStage('envelope');
     }, 'cs-tool--close');

@@ -258,7 +258,7 @@ async function checkEditorialNavigation(browser, base) {
       assert.equal(await css.getAttribute('href'), homeCss);
       assert.equal(await page.locator('[data-full-styles-ready]').count(), 0);
     }
-    await page.locator('.tet-hero__goat').waitFor();
+    await page.locator('.tet-hero__drum').evaluate((image) => image.decode());
     await shot(page, 'g4-home-desktop');
     await page.locator('[data-home-explore]').click();
     await expectCurrentPage(page, '/explore');

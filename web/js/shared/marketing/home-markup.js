@@ -2,83 +2,58 @@ import { icon } from '../icons.js';
 import { renderHorizonYear, renderOccasions, renderPurposeShowcase } from './home-sections.js';
 
 const greetingDemoPhoto = '/assets/occasion-showcase/anniversary-couple.webp';
-export const homeHeroImage = {
+export const homeHeroImage = '/assets/tet-header/drum.webp';
+const homeGoatImage = {
   src: '/assets/tet-hero-goat-800.webp',
   srcset: [360, 520, 800, 1100].map(width => `/assets/tet-hero-goat-${width}.webp ${width}w`).join(', '),
   sizes: '(max-width: 760px) 60vw, 34vw',
 };
 
-function fireworkBloom(colors, index) {
-  const raysId = 'tet-hero-rays-' + index;
-  const trails = Array.from({ length: 50 }, (_, ray) => {
-    const angle = ray * 7.2 + (ray % 4 - 1.5) * .9;
-    const radius = 44 + (ray * 29 % 38);
-    const bend = (ray % 5 - 2) * 1.7;
-    const color = colors[ray % 9 < 5 ? 0 : ray % colors.length];
-    const spark = ray % 4 === 0 ? `<circle class="tet-hero__spark" cx="${bend * 2}" cy="-${radius + 4}"
-      r="${ray % 8 === 0 ? 1.05 : .65}" fill="${color}"/>` : '';
-    return `<g transform="rotate(${angle})">
-      <path class="tet-hero__trail" pathLength="1" d="M0 0 Q${bend} -${radius * .78} ${bend * 2} -${radius}"
-        stroke="${color}" stroke-width="${ray % 8 === 0 ? 1.32 : .82}" opacity="${ray % 3 === 0 ? .58 : .91}"/>
-      ${spark}
-    </g>`;
-  }).join('');
-  return `<svg class="tet-hero__bloom" viewBox="0 0 210 190" focusable="false" fill="none" stroke-linecap="round">
-    <defs><g id="${raysId}">${trails}</g></defs>
-    <use href="#${raysId}" transform="translate(98 93)" />
-    <use href="#${raysId}" transform="translate(171 37) scale(.31) rotate(12)" opacity=".75" />
-    <use href="#${raysId}" transform="translate(45 153) scale(.24) rotate(-18)" opacity=".62" />
-    <circle class="tet-hero__flash" cx="98" cy="93" r="2.7" fill="#fff1bb"/>
-  </svg>`;
+function renderTetCollection({ text, attr }) {
+  return `<section class="tet-collection" aria-labelledby="tet-collection-title" data-tet-collection hidden>
+    <div class="container wrap">
+      <div class="tet-collection__header">
+        <div>
+          <h2 id="tet-collection-title">${text('home.tet.collection.title')}</h2>
+          <p>${text('home.tet.collection.lead')}</p>
+        </div>
+      </div>
+      <div class="tet-collection__carousel">
+        <button type="button" data-tet-previous aria-controls="tet-collection-track" ${attr('aria-label', 'home.tet.collection.previous')}>${icon('material-chevron-left', 22)}</button>
+        <div class="tet-collection__track" id="tet-collection-track"></div>
+        <button type="button" data-tet-next aria-controls="tet-collection-track" ${attr('aria-label', 'home.tet.collection.next')}>${icon('material-chevron-right', 22)}</button>
+      </div>
+    </div>
+  </section>`;
 }
 
 export function createHomeMarkup({ buttonLink, text, attr, translate }) {
   function hero() {
-    const stickers = '/assets/card-studio/reference-stickers/tet-2027-';
-    // Mười cánh hoa trên desktop, sáu trên điện thoại: đủ không khí Tết mà không che chữ.
-    const petals = [1, 4, 8, 3, 7, 2, 5, 9, 6, 2];
-    const fireworks = [
-      ['#cc7826', '#b95b50', '#dcc266', '#cb687c', '#a77dac'],
-      ['#b85b79', '#ac73b4', '#cc922d', '#6691b8', '#bc6e51'],
-      ['#b48937', '#52968b', '#598baa', '#bb6481', '#d9ae55'],
-    ];
     return `<section class="landing-hero tet-hero" aria-labelledby="home-title" data-enter>
-      <div class="tet-hero__weather" aria-hidden="true">
-        <div class="tet-hero__fireworks">
-          ${fireworks.map(fireworkBloom).join('')}
-        </div>
-        ${petals.map(petal => `<img class="tet-hero__petal" data-hero-decoration-src="${stickers}petal-${petal}.webp" alt="" width="480" height="480" loading="lazy" fetchpriority="low" decoding="async" />`).join('')}
-      </div>
       <div class="container wrap landing-hero__layout tet-hero__layout">
         <div class="landing-sale-host" data-home-sale hidden></div>
-        <div class="landing-hero__intro tet-hero__intro">
-          <p class="landing-kicker tet-hero__kicker">${text('home.tet.label')}
-            <img src="${stickers}blossom-front.webp" alt="" width="480" height="480" decoding="async" />
-          </p>
-          <h1 id="home-title">${text('home.tet.title')}</h1>
-          <p class="landing-lead tet-hero__lead">${text('home.tet.lead')}</p>
-          <div class="landing-actions tet-hero__actions" data-home-actions>
-            <button type="button" class="landing-button tet-hero__primary" data-home-create data-home-create-set="tet-homecoming" aria-haspopup="dialog" disabled>${text('home.landing.create')}</button>
-            <a class="landing-button tet-hero__secondary" href="/explore" data-link data-home-explore>${text('home.tet.explore')}</a>
-          </div>
-          <ul class="landing-proof tet-hero__proof" role="list">
-            <li>${icon('check', 15)} ${text('home.landing.proofDesign')}</li>
-            <li>${icon('check', 15)} ${text('home.landing.proofEdit')}</li>
-            <li>${icon('check', 15)} ${text('home.landing.proofBrowser')}</li>
-          </ul>
-          <a class="landing-text-link tet-hero__how" href="#how-it-works">${text('home.hero.how')} ${icon('chevron-down', 16)}</a>
-        </div>
+        <p class="landing-kicker tet-hero__kicker">${text('home.tet.label')}</p>
+        <h1 id="home-title">${text('home.tet.title')}</h1>
         <div class="tet-hero__art" data-tet-hero-stage>
-          <span class="tet-hero__glow" aria-hidden="true"></span>
-          <span class="tet-hero__shadow" aria-hidden="true"></span>
+          <div class="tet-hero__sky" aria-hidden="true">
+            ${Array.from({ length: 6 }, () => '<span class="tet-hero__cloud"></span>').join('')}
+            ${'<span class="tet-hero__lac"></span>'.repeat(4)}
+          </div>
+          <img class="tet-hero__drum" src="${homeHeroImage}" fetchpriority="high" alt="" width="640" height="640" decoding="async" />
           <div class="tet-hero__product cs-player" data-tet-hero-product hidden></div>
-          <img class="tet-hero__kumquat" data-hero-decoration-src="/assets/tet-hero-kumquat.webp" width="480" height="480" alt="" loading="lazy" fetchpriority="low" decoding="async" />
-          <img class="tet-hero__ingots" data-hero-decoration-src="/assets/tet-hero-ingots.webp" width="450" height="275" alt="" loading="lazy" fetchpriority="low" decoding="async" />
-          <img class="tet-hero__goat" src="${homeHeroImage.src}"
-            srcset="${homeHeroImage.srcset}" sizes="${homeHeroImage.sizes}"
-            width="800" height="827" alt="" fetchpriority="high" decoding="async" />
+          <img class="tet-hero__goat" hidden src="${homeGoatImage.src}" srcset="${homeGoatImage.srcset}" sizes="${homeGoatImage.sizes}" alt="" width="800" height="827" fetchpriority="low" decoding="async" />
           <button type="button" class="tet-hero__open" data-tet-open hidden>${text('home.tet.open')}</button>
         </div>
+        <div class="landing-actions tet-hero__actions" data-home-actions>
+          <button type="button" class="landing-button tet-frame-button" data-home-create data-home-create-set="tet-homecoming" aria-haspopup="dialog" disabled>${text('home.landing.create')}</button>
+          <a class="landing-button tet-frame-button tet-frame-button--outline" href="/explore" data-link data-home-explore>${text('home.tet.explore')}</a>
+        </div>
+        <ul class="landing-proof tet-hero__proof" role="list">
+          <li>${icon('check', 15)} ${text('home.landing.proofDesign')}</li>
+          <li>${icon('check', 15)} ${text('home.landing.proofEdit')}</li>
+          <li>${icon('check', 15)} ${text('home.landing.proofBrowser')}</li>
+        </ul>
+        <a class="landing-text-link tet-hero__how" href="/#how-it-works">${text('home.hero.how')} ${icon('chevron-down', 16)}</a>
       </div>
     </section>`;
   }
@@ -147,6 +122,7 @@ export function createHomeMarkup({ buttonLink, text, attr, translate }) {
 
   function home() {
     return `${hero()}
+      ${renderTetCollection({ text, attr })}
       ${renderOccasions({ text, attr, translate })}
       ${renderPurposeShowcase({ text, attr })}
       ${renderHorizonYear({ text })}

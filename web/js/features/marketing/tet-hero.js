@@ -8,6 +8,7 @@ export async function mountTetHeroProduct(host, template, signal) {
   const button = stage.querySelector('[data-tet-open]');
   const { document, assetUrl } = setPreviewSample(template);
   const design = document.cardStudio;
+  design.envelope.color = '#b51f2d';
   design.openEffect = { kind: 'none', intensity: 1, sound: false };
   delete design.music;
   delete design.backgroundEffect;

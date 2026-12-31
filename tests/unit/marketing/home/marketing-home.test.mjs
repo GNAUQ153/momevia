@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createHomeViews } from '../../../../web/js/pages/home.js';
 import { setImmediate as settle } from 'node:timers/promises';
 import { HOME_CREATE_WAIT_MS, mountHomeChoices } from '../../../../web/js/features/marketing/home-choices.js';
+import { t } from '../../../../web/js/core/i18n.js';
 
 function render() {
   return createHomeViews({
@@ -27,7 +28,8 @@ test('Trang chủ giới thiệu lợi ích thật, có CTA và FAQ dùng HTML n
   assert.match(html, /<section class="mkt-section mkt-faq" id="home-faq" aria-labelledby="mkt-faq-title">/);
   assert.match(html, /<details class="mkt-faq__item">/);
   // Hero Tết 2027 thay tiêu đề cũ; tiêu đề xuống dòng giữa hai vế.
-  assert.match(html, /<h1 id="home-title">(?:<!--[^>]*-->)?Gửi lời chúc Tết\s+bằng một tấm thiệp online\./);
+  assert.match(html, /<h1 id="home-title">(?:<!--[^>]*-->)?Trao gửi lời chúc\s+Gắn kết yêu thương/);
+  assert(html.includes(t('home.tet.title')));
   assert.match(html, /href="\/explore" data-link data-home-explore/);
 });
 
@@ -50,7 +52,7 @@ test('CSS marketing chia file và hỗ trợ responsive, keyboard, giảm chuy�
   }
 });
 
-function fixture() {
+function fixture({ isAdmin } = {}) {
   // Nút ở hero mang sẵn bộ thiệp Tết; nút cuối trang để popup tự chọn.
   const triggers = [
     Object.assign(new EventTarget(), { dataset: { homeCreateSet: 'tet-homecoming' } }),
@@ -60,6 +62,7 @@ function fixture() {
   const sets = [];
   const state = { closed: 0 };
   const dispose = mountHomeChoices({ querySelectorAll: () => triggers }, {
+    isAdmin,
     open: (source, set) => {
       opened.push(source);
       sets.push(set);
@@ -75,6 +78,14 @@ test('Hai CTA mở popup chọn loại dùng chung, ghi nhận đúng nút mở 
   triggers[1].dispatchEvent(new Event('click'));
   assert.deepEqual(opened, triggers);
   assert.deepEqual(sets, ['tet-homecoming', null]);
+  dispose();
+});
+
+test('Admin uses the blank template route from the seasonal CTA', () => {
+  const { triggers, opened, sets, dispose } = fixture({ isAdmin: () => true });
+  triggers[0].dispatchEvent(new Event('click'));
+  assert.deepEqual(opened, [triggers[0]]);
+  assert.deepEqual(sets, [null]);
   dispose();
 });
 

@@ -209,9 +209,10 @@ function updatePageMetadata() {
 }
 onLocaleChange(updatePageMetadata);
 
-function updateExploreUrl() {
+function updateExploreUrl({ cardTypeChanged } = {}) {
   activeUrl = location.pathname + location.search + location.hash;
   updatePageMetadata();
+  if (cardTypeChanged) refreshNav();
 }
 
 function updatePageType(isHome) {
@@ -297,17 +298,17 @@ function mountHome() {
   const { signal } = lifetime;
   const disposeMarketingMotion = mountMarketingMotion(main, { signal });
   const identity = loadIdentity().catch(() => {});
-  const disposeChoices = mountHomeChoices(main, { ready: identity });
+  const disposeChoices = mountHomeChoices(main, { ready: identity, isAdmin: () => state.user?.role === 'admin' });
   mountHomeGuide(main, signal);
   mountOccasions(main, signal);
   void mountHomeSale(main, api, signal);
-  const goat = main.querySelector('.tet-hero__goat');
-  const heroReady = goat?.decode?.().catch(() => {}) ?? Promise.resolve();
-  void heroReady.then(() => requestAnimationFrame(() => {
-    if (signal.aborted) return;
-    for (const image of main.querySelectorAll('[data-hero-decoration-src]')) image.src = image.dataset.heroDecorationSrc;
-  }));
+  const drum = main.querySelector('.tet-hero__drum');
+  const heroReady = drum?.decode?.().catch(() => {}) ?? Promise.resolve();
   const catalog = api.get('/designs/studio-catalog?kind=set', { signal }).catch(() => null);
+  const tetCollection = main.querySelector('[data-tet-collection]');
+  void import('../features/marketing/tet-collection.js')
+    .then(({ mountTetCollection }) => mountTetCollection(tetCollection, catalog, signal))
+    .catch(() => {});
   const heroProduct = main.querySelector('[data-tet-hero-product]');
   void Promise.all([catalog, heroReady]).then(async ([result]) => {
     const template = result?.sets?.find(set => set.id === '60a4e904-6d3f-4e25-9e3b-0805407fe943' && set.definition?.authored);
@@ -374,11 +375,15 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
     updatePageType(isHome);
     document.body.classList.remove('is-designing', 'is-playing-gift');
     document.body.classList.toggle('is-home', isHome);
+    document.body.classList.toggle('is-tet-public', isHome || /^\/(explore|about)\/?$/.test(location.pathname));
     document.body.classList.toggle('is-about', /^\/about\/?$/.test(location.pathname));
     document.body.classList.toggle('is-auth', isAuth);
     document.body.classList.toggle("is-auth-entry", /^\/(login|register)\/?$/.test(location.pathname));
     document.documentElement.classList.toggle('m-enter', isHome);
-    document.getElementById('announcement').hidden = location.pathname.startsWith('/g/');
+    const announcement = document.getElementById('announcement');
+    announcement.hidden = location.pathname.startsWith('/g/');
+    setText(announcement, message(isHome ? 'home.tet.announcement' : document.documentElement.hasAttribute('data-tet-home')
+      ? 'shell.announcementTet' : 'shell.announcement'));
     refreshNav();
   }
   function showPage(html) {

@@ -5,11 +5,13 @@ import { closeCreateDialog, openCreateDialog } from '../../ui/create-dialog.js';
 export const HOME_CREATE_WAIT_MS = 2000;
 
 // Nút "Tạo thiệp của bạn" ở Hero và nút tạo thiệp sau demo mở popup chọn loại thiệp dùng chung.
-export function mountHomeChoices(host, { open = openCreateDialog, close = closeCreateDialog, ready, wait = HOME_CREATE_WAIT_MS } = {}) {
+export function mountHomeChoices(host, { open = openCreateDialog, close = closeCreateDialog, isAdmin = () => false, ready, wait = HOME_CREATE_WAIT_MS } = {}) {
   const lifetime = new AbortController();
   const triggers = host.querySelectorAll('[data-home-create], [data-home-create-after-demo]');
   for (const trigger of triggers) {
-    trigger.addEventListener('click', event => open(event.currentTarget, trigger.dataset.homeCreateSet ?? null), { signal: lifetime.signal });
+    trigger.addEventListener('click', event => {
+      open(event.currentTarget, isAdmin() ? null : trigger.dataset.homeCreateSet ?? null);
+    }, { signal: lifetime.signal });
   }
   const enable = () => {
     clearTimeout(timer);

@@ -109,7 +109,8 @@ export function watchSeasonMotion(view, callback, { signal } = {}) {
 // Thanh thông báo đổi sang lời chào mùa Tết; giữ data-i18n để đổi ngôn ngữ vẫn dịch đúng câu đang hiện.
 function syncAnnouncement(doc, tetHome) {
   const bar = doc.getElementById('announcement');
-  const key = tetHome ? 'shell.announcementTet' : 'shell.announcement';
+  const key = doc.body.classList.contains('is-home') ? 'home.tet.announcement'
+    : tetHome ? 'shell.announcementTet' : 'shell.announcement';
   if (!bar || bar.dataset.i18n === key) return;
   bar.dataset.i18n = key;
   bar.textContent = t(key);

@@ -45,26 +45,17 @@ test('Public HTML renders distinct heads, real links, and verified public social
     const script = document.querySelector('script[type="application/ld+json"]');
     if (page.path === '/') {
       assert.equal(JSON.parse(script.textContent)['@type'], 'WebSite');
-      const hero = document.querySelector('.tet-hero__goat');
+      const hero = document.querySelector('.tet-hero__drum');
+      const goat = document.querySelector('.tet-hero__goat');
       const preload = document.querySelector('link[rel="preload"][as="image"]');
       assert.equal(hero.getAttribute('fetchpriority'), 'high');
-      assert.equal(preload.getAttribute('imagesrcset'), hero.getAttribute('srcset'));
-      assert.equal(preload.getAttribute('imagesizes'), hero.getAttribute('sizes'));
+      assert.equal(preload.getAttribute('href'), hero.getAttribute('src'));
+      assert.equal(goat.hidden, true);
+      assert.match(goat.getAttribute('srcset'), /tet-hero-goat-360.webp 360w/);
       assert.equal((await sharp(fs.readFileSync(new URL('assets/tet-hero-goat-360.webp', web))).metadata()).width, 360);
       assert.equal(document.querySelectorAll('[data-home-create][disabled]').length, 2);
-      assert.equal(document.querySelectorAll('.tet-hero__petal').length, 10);
-      assert.equal(document.querySelector('.tet-hero__branch'), null);
-      for (const asset of ['kumquat', 'ingots']) {
-        const image = document.querySelector(`.tet-hero__${asset}`);
-        assert.equal(image?.dataset.heroDecorationSrc, `/assets/tet-hero-${asset}.webp`);
-        assert.ok(fs.existsSync(new URL(`assets/tet-hero-${asset}.webp`, web)));
-      }
-      for (const image of document.querySelectorAll('.tet-hero img[data-hero-decoration-src]')) {
-        assert.equal(image.getAttribute('loading'), 'lazy');
-        assert.equal(image.getAttribute('fetchpriority'), 'low');
-        assert.equal(image.hasAttribute('src'), false);
-        assert.ok(image.dataset.heroDecorationSrc.startsWith('/assets/'));
-      }
+      assert.equal(document.querySelectorAll('.tet-hero__cloud').length, 6);
+      assert.ok(document.querySelector('[data-tet-collection]'));
     }
     if (page.style || page.article) {
       const data = JSON.parse(script.textContent);

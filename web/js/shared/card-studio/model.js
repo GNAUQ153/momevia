@@ -135,7 +135,7 @@ export function clearBackgroundImageEffect(effect) {
 const OBJECT_KEYS = Object.freeze({
   design: ['version', 'mode', 'templateId', 'envelope', 'liner', 'seal', 'openEffect', 'backgroundEffect', 'background', 'music', 'card', 'pages', 'items', 'event', 'details', 'replyCard'],
   music: ['trackId', 'assetId', 'title', 'startMuted'],
-  envelope: ['shape', 'artwork', 'opening', 'letter', 'packaging', 'packagingPalette', 'packagingColor', 'color', 'material', 'texture', 'pattern', 'patternColor', 'patternOpacity', 'stickers', 'gradient'],
+  envelope: ['delivery', 'packetTitle', 'packetShape', 'shape', 'artwork', 'opening', 'letter', 'packaging', 'packagingPalette', 'packagingColor', 'color', 'material', 'texture', 'pattern', 'patternColor', 'patternOpacity', 'stickers', 'gradient'],
   liner: ['color', 'pattern', 'patternColor', 'patternOpacity', 'gradient'],
   seal: ['kind', 'color', 'mark', 'text'],
   openEffect: ['kind', 'intensity', 'sound', 'kinds'],
@@ -631,8 +631,11 @@ export function validateCardDesign(value, { stickerIds, templateIds, assetIds = 
   const context = { stickerIds, assetIds, videoIds };
 
   const envelope = value.envelope;
-  validateSurface(envelope, path + '.envelope', OBJECT_KEYS.envelope, ['artwork', 'opening', 'letter', 'packaging', 'packagingPalette', 'packagingColor', 'gradient', 'patternOpacity'], assetIds);
+  validateSurface(envelope, path + '.envelope', OBJECT_KEYS.envelope, ['delivery', 'packetTitle', 'packetShape', 'artwork', 'opening', 'letter', 'packaging', 'packagingPalette', 'packagingColor', 'gradient', 'patternOpacity'], assetIds);
   validateGradient(envelope, path + '.envelope');
+  optional(envelope, 'delivery', value => choice(value, `${path}.envelope.delivery`, ['envelope', 'red-packet']));
+  optional(envelope, 'packetShape', value => choice(value, `${path}.envelope.packetShape`, ['classic', 'straight']));
+  optional(envelope, 'packetTitle', value => text(value, `${path}.envelope.packetTitle`, 60));
   optional(envelope, 'packaging', value => choice(value, `${path}.envelope.packaging`, PACKAGING_IDS));
   optional(envelope, 'packagingPalette', value => choice(value, `${path}.envelope.packagingPalette`, ['card']));
   optional(envelope, 'packagingColor', value => color(value, `${path}.envelope.packagingColor`));

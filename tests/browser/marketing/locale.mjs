@@ -7,7 +7,7 @@ import en from '../../../web/assets/locales/en.json' with { type: 'json' };
 export async function runLocaleBrowser(base) {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
   try {
-    const context = await browser.newContext();
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
     const page = await context.newPage();
     const capture = (page, name) => {
       if (process.env.BROWSER_ARTIFACT_DIR)
@@ -95,7 +95,7 @@ export async function runLocaleBrowser(base) {
     });
     assert.deepEqual(headerSizes, {
       row: 72,
-      gap: '24px',
+      gap: '10px',
       nav: '15px',
       active: '600',
       other: '500',

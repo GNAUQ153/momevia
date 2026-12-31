@@ -297,6 +297,7 @@ export function mountDesignSetFilters(root, signal, discovery, onUrlChange) {
     if (!writeUrl) return;
     const next = new URLSearchParams(location.search);
     // Liên kết cũ có ?type= (lọc theo loại thiệp) không còn ý nghĩa: bỏ khỏi địa chỉ.
+    const previousCardType = next.get('cardType');
     next.delete('type');
     if (cardType) next.set('cardType', cardType);
     else next.delete('cardType');
@@ -307,7 +308,7 @@ export function mountDesignSetFilters(root, signal, discovery, onUrlChange) {
     else next.delete('page');
     const query = next.toString();
     history.replaceState(history.state, '', `${location.pathname}${query ? `?${query}` : ''}`);
-    onUrlChange?.();
+    onUrlChange?.({ cardTypeChanged: previousCardType !== (cardType ?? null) });
   }
 
   form.addEventListener('change', () => { page = 1; apply(); }, { signal });

@@ -27,9 +27,9 @@ export function renderSeoDocument(shell, pathname, { filtered = false } = {}) {
     const markup = locale === 'en' ? englishMarkup : canonicalMarkup;
     const document = locale === 'en' ? localizeShell(publicShell, markup.translate) : publicShell;
     const head = seoMetadata(pathname, { filtered, locale, translate: markup.translate });
-    const bodyClass = page.key === 'home' ? 'is-home' : page.key === 'about' ? 'is-about' : '';
+    const bodyClass = page.key === 'home' ? 'is-home is-tet-public' : page.key === 'about' ? 'is-about is-tet-public' : page.key === 'explore' ? 'is-tet-public' : '';
     const preload = page.key === 'home'
-      ? `\n<link rel="preload" as="image" imagesrcset="${homeHeroImage.srcset}" imagesizes="${homeHeroImage.sizes}" fetchpriority="high" />`
+      ? `\n<link rel="preload" as="image" href="${homeHeroImage}" fetchpriority="high" />`
       : '';
     return document.replace('<html lang="vi">', `<html lang="${locale}">`)
       .replace(/<meta name="description"[^>]*>/i, '')

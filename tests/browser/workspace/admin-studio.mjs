@@ -23,7 +23,7 @@ export async function runAdminStudioBrowser(base, cookie) {
     const action = (name) => page.locator(`.cs-topbar [data-editor-action="${name}"]`);
     const popup = page.locator('dialog.create-dialog.create-dialog--template[open]');
 
-    // Nút tạo thiệp ở hero Tết hỏi loại mẫu và dựng mẫu mới từ bộ Tết.
+    // The seasonal hero starts a blank template once Admin identity resolves.
     const identity = Promise.withResolvers();
     await page.route('**/api/auth/me', async route => {
       await identity.promise;
@@ -38,7 +38,11 @@ export async function runAdminStudioBrowser(base, cookie) {
     for (const mode of ['invitation', 'greeting']) {
       await page.locator('.landing-actions [data-home-create]').click();
       const href = await popup.locator(`.create-choice--${mode}`).getAttribute('href');
-      assert(href.startsWith('/admin/studio-catalog/set/') && href.endsWith(`/new?kind=set&type=${mode}&from=tet-homecoming`), href);
+      assert.match(href, templateUrl);
+      const params = new URL(href, base).searchParams;
+      assert.equal(params.get('kind'), 'set');
+      assert.equal(params.get('type'), mode);
+      assert.equal(params.has('from'), false);
       await popup.locator('[data-create-dialog-close]').click();
     }
 

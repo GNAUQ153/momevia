@@ -46,36 +46,33 @@ export async function runHomeBrowser(base) {
           const explore = hero.locator('[data-home-explore]');
           assert.equal(await explore.getAttribute('href'), '/explore');
           assert.equal(await page.locator('html').getAttribute('lang'), language);
-          // Trong khung Tết thanh thông báo đổi sang lời chào mùa Tết, hết khung về câu thường; cả hai đều theo ngôn ngữ.
-          const tetHome = await page.locator('html').evaluate((node) => node.hasAttribute('data-tet-home'));
-          assert.equal(
-            await page.locator('#announcement').textContent(),
-            messages[tetHome ? 'shell.announcementTet' : 'shell.announcement'],
-          );
+          assert.equal(await page.locator('#announcement').textContent(), messages['home.tet.announcement']);
           assert.equal(await page.locator('.landing-collection, .mkt-journey, .landing-personalize').count(), 0);
           const guide = page.locator('.landing-guide__journey');
           assert.equal(await guide.locator('li').count(), 3);
           assert.equal(await guide.getAttribute('data-guide-state'), 'choose');
           // Đầu trang chỉ có nút hỗ trợ; nút Lên đầu trang ẩn cho đến khi cuộn xuống.
           assert.equal(await page.locator('.site-tools button:not([hidden])').count(), 1);
-          const goat = hero.locator('.tet-hero__goat');
-          await goat.waitFor();
+          const art = hero.locator('.tet-hero__art');
+          await art.waitFor();
+          await art.locator('.tet-hero__goat').waitFor({ state: 'attached' });
           await page.waitForFunction(() => globalThis.document.querySelector('.tet-hero__goat')?.naturalWidth > 0);
+          assert.equal(await art.locator('.tet-hero__goat').isVisible(), false);
+          await art.locator('.tet-hero__drum').evaluate((image) => image.decode());
           const [headingBox, primaryBox, exploreBox, artBox] = await Promise.all([
             heading.boundingBox(),
             primary.boundingBox(),
             explore.boundingBox(),
-            goat.boundingBox(),
+            art.boundingBox(),
           ]);
           assert(headingBox.y + headingBox.height <= primaryBox.y, 'Headline precedes the actions');
           assert(
-            primaryBox.height >= 44 && exploreBox.height >= 44 && exploreBox.y + exploreBox.height <= height,
-            'Both actions fit the first screen',
+            primaryBox.height >= 44 && exploreBox.height >= 44,
+            'Both actions retain their minimum tap size',
           );
-          assert(artBox.width > 100 && artBox.height > 100, 'The goat artwork is visible');
-          if (width > 760)
-            assert(headingBox.x + headingBox.width <= artBox.x, 'Desktop artwork sits beside the heading');
-          else assert(primaryBox.y + primaryBox.height <= artBox.y, 'Mobile artwork sits below the actions');
+          assert(artBox.width > 100 && artBox.height > 100, 'The envelope artwork has layout space');
+          assert(headingBox.y + headingBox.height <= artBox.y, 'Artwork follows the heading');
+          assert(artBox.y + artBox.height <= primaryBox.y, 'Actions follow the artwork');
           assert.equal(
             await page.evaluate(() => globalThis.document.documentElement.scrollWidth),
             width,
@@ -228,6 +225,10 @@ export async function runHomeBrowser(base) {
             await hero.waitFor();
           }
           if (width !== 390 && width !== 1440) continue;
+          const collection = page.locator('[data-tet-collection]');
+          await collection.waitFor({ state: 'visible' });
+          assert.equal(await collection.locator('.tet-collection__card, .tet-collection__placeholder').count(), 8);
+          assert.equal(await collection.locator('a[href="/design/new?selectedSet=tet-homecoming"]').count(), 1);
           const personalize = guide.locator('[data-guide-step="personalize"]');
           await personalize.click();
           assert.equal(await guide.getAttribute('data-guide-state'), 'personalize');

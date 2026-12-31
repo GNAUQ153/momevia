@@ -13,21 +13,35 @@ try {
     await context.addInitScript(locale => localStorage.setItem('momevia-locale', locale), locale);
     const page = await context.newPage(), errors = [];
     page.on('pageerror', error => errors.push(error.message));
+    await page.clock.setFixedTime(new Date('2027-02-06T05:00:00Z'));
     const headerStyles = () => page.locator('#site-header').evaluate(header => ({
       background: globalThis.getComputedStyle(header).backgroundImage,
       logo: globalThis.getComputedStyle(header.querySelector('.brand-name')).color,
-      announcement: globalThis.getComputedStyle(globalThis.document.querySelector('#announcement')).backgroundColor,
+      announcementColor: globalThis.getComputedStyle(globalThis.document.querySelector('#announcement')).backgroundColor,
+      announcementImage: globalThis.getComputedStyle(globalThis.document.querySelector('#announcement')).backgroundImage,
       lights: globalThis.getComputedStyle(header.querySelector('.festival-lights')).display,
     }));
     await page.goto(fixture.base);
-    await page.locator('#site-header .brand').waitFor();
-    const homeHeader = await headerStyles();
+    await page.locator('html[data-tet-home] #site-header .color-mode-toggle[aria-pressed="true"]').waitFor();
+    assert.deepEqual(await headerStyles(), {
+      background: 'linear-gradient(105deg, rgb(33, 25, 46), rgb(46, 32, 57) 58%, rgb(39, 27, 53))',
+      logo: 'rgb(255, 187, 176)',
+      announcementColor: 'rgb(150, 39, 53)',
+      announcementImage: 'none',
+      lights: 'none',
+    }, 'Home uses the dark Tết 2027 palette');
     for (const route of ['login', 'register']) for (const width of [320, 390, 768, 1024, 1440, 1920]) {
       await page.setViewportSize({ width, height: 960 });
       await page.goto(`${fixture.base}/${route}`);
       await page.locator('.auth-submit').waitFor();
       await page.evaluate(() => globalThis.document.fonts.ready);
-      assert.deepEqual(await headerStyles(), homeHeader);
+      assert.deepEqual(await headerStyles(), {
+        background: 'linear-gradient(105deg, rgb(35, 22, 28), rgb(47, 29, 37) 58%, rgb(41, 26, 34))',
+        logo: 'rgb(246, 228, 236)',
+        announcementColor: 'rgba(0, 0, 0, 0)',
+        announcementImage: 'linear-gradient(90deg, rgb(42, 9, 16), rgb(61, 14, 24) 50%, rgb(42, 9, 16))',
+        lights: 'none',
+      }, route + ' uses the seasonal dark auth palette');
       assert(await page.locator('#announcement').isVisible());
       assert(await page.locator('#site-header .login-trigger').isVisible());
       assert.equal(await page.locator('#site-header .nav-links').isVisible(), width >= 1000);

@@ -296,6 +296,23 @@ async function checkEditorialNavigation(browser, base) {
     await page.waitForURL(base + vi);
     await expectCurrentPage(page, vi);
     assert.equal(await page.locator('html').getAttribute('lang'), 'vi');
+
+    // Trang SEO cố định ngôn ngữ không ghi đè lựa chọn đã lưu (vi): rời trang tiếng Anh thì giao diện về tiếng Việt.
+    await page.goto(base + en);
+    await expectCurrentPage(page, en);
+    assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+    await page.locator('header a.brand[href="/"]').click();
+    await expectCurrentPage(page, '/');
+    await page.locator('html[lang="vi"]').waitFor();
+    assert.equal(await page.locator('header [data-locale-select]').inputValue(), 'vi');
+    // Đang xem tiếng Anh thì liên kết trang sinh nhật mở bản tiếng Anh, không kéo giao diện sang tiếng Việt.
+    await page.goto(base + '/explore');
+    await expectCurrentPage(page, '/explore');
+    await selectHeaderLocale(page, 'en');
+    await page.locator('html[lang="en"]').waitFor();
+    await page.locator('main a[href="/thiep-sinh-nhat"]').first().click();
+    await expectCurrentPage(page, en);
+    assert.equal(await page.locator('html').getAttribute('lang'), 'en');
     assert.deepEqual(errors, []);
     console.log('PASS G4–G6 Chromium: Home styles, two editorial journeys, reciprocal locale pages, SPA, history and Explore handoff');
   } finally {

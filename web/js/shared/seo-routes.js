@@ -62,6 +62,16 @@ export function seoAlternates(page) {
   return page.locale ? SEO_PAGES.filter(other => other.locale && seoCopyKey(other) === seoCopyKey(page)) : [];
 }
 
+/**
+ * Trang SEO cố định ngôn ngữ có bản ở ngôn ngữ `locale` thì trả đường dẫn bản đó; còn lại giữ nguyên.
+ * Liên kết trong trang luôn trỏ bản tiếng Việt (HTML dựng sẵn), nên khi bấm cần đổi theo ngôn ngữ người xem.
+ */
+export function localizedSeoPath(pathname, locale) {
+  const page = seoPage(canonicalSeoPath(pathname) ?? pathname);
+  if (!page?.locale || page.locale === locale) return pathname;
+  return seoAlternates(page).find(other => other.locale === locale)?.path ?? pathname;
+}
+
 export function occasionBreadcrumb(page) {
   return [
     { path: '/', label: 'shell.nav.home' },

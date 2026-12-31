@@ -112,8 +112,28 @@ function syncControls(failed = false) {
     failed ? t('common.preferences.loadFailed') : '';
 }
 
+// Ngôn ngữ người dùng đã chọn, giữ cả trong bộ nhớ vì localStorage có thể bị chặn.
+let preferred;
+
 function rememberLocale(value) {
+  preferred = value;
   try { localStorage.setItem(storageKey, value); } catch { /* Storage may be blocked. */ }
+}
+
+function storedLocale() {
+  let stored;
+  try { stored = localStorage.getItem(storageKey); } catch { /* Storage may be blocked. */ }
+  return isLocale(stored) ? stored : undefined;
+}
+
+/** Ngôn ngữ người dùng chọn (không tính ngôn ngữ cố định của trang SEO đang xem). */
+export function preferredLocale() {
+  return storedLocale() ?? preferred ?? defaultLocale;
+}
+
+/** Ghi nhận lựa chọn ngôn ngữ rõ ràng (vd. bấm liên kết "English" trên trang SEO) mà không đổi giao diện ngay. */
+export function preferLocale(value) {
+  if (isLocale(value)) rememberLocale(value);
 }
 
 export async function selectLocale(value, { persist = true, isCurrent = () => true } = {}) {
@@ -162,7 +182,7 @@ export function initializeLocale({ routeLocale = () => undefined, localeDestinat
       void selectLocale(event.newValue ?? defaultLocale, { persist: false });
     }
   });
-  let stored;
-  try { stored = localStorage.getItem(storageKey); } catch { /* Storage may be blocked. */ }
-  return selectLocale(routeLocale() ?? (isLocale(stored) ? stored : defaultLocale), { persist: false });
+  // Khách mới vào thẳng trang SEO một ngôn ngữ (chưa từng chọn) thì giữ ngôn ngữ đó trong phiên, không lưu lại.
+  preferred = storedLocale() ?? routeLocale();
+  return selectLocale(routeLocale() ?? preferredLocale(), { persist: false });
 }

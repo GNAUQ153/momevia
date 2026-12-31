@@ -1,3 +1,9 @@
+## Unreleased - Sửa ngôn ngữ trang SEO sinh nhật và nút Tạo thiệp ở trang chủ sau PR #112 (2026-12-31)
+
+- Trang SEO cố định ngôn ngữ (`/thiep-sinh-nhat`, `/en/birthday-cards`) không còn kéo cả app theo: rời trang đó (bấm logo, Khám phá, Studio) thì giao diện về lại ngôn ngữ người dùng đã chọn. Trước đây người đang dùng tiếng Việt mở trang tiếng Anh thì các trang sau vẫn tiếng Anh tới khi tải lại. Khách mới vào thẳng trang tiếng Anh (chưa từng chọn ngôn ngữ) vẫn giữ tiếng Anh trong phiên; bấm liên kết "English" / "Tiếng Việt" trên trang được tính là chọn ngôn ngữ, như ô ngôn ngữ trên header.
+- Đang xem tiếng Anh thì liên kết trang sinh nhật (trang chủ, đầu trang Khám phá, các trang dịp và bài viết) mở `/en/birthday-cards` thay vì trang tiếng Việt. HTML dựng sẵn vẫn trỏ bản tiếng Việt; đổi đích khi bấm trong app.
+- Hai nút Tạo thiệp ở trang chủ chỉ chờ kiểm tra đăng nhập tối đa 2 giây (trước đây chờ tới khi `/api/auth/me` trả về, có thể tới 45 giây khi Railway chậm qua relay Hostinger), và không còn bị khóa mãi nếu yêu cầu đó lỗi. Phiên đăng nhập chỉ quyết định admin có thêm lựa chọn tạo mẫu trong popup.
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
 ## Unreleased - Tối ưu trang chủ và mở rộng nội dung SEO (2026-12-30)
 
 - Trang chủ tải CSS dành cho nội dung công khai và trì hoãn ảnh trang trí, bản xem trước dưới màn hình để giảm tải trước khi ảnh hero hiện ra.

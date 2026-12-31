@@ -4,7 +4,7 @@ import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import sharp from 'sharp';
 import { renderAppDocument, renderSeoDocument } from '../../../../web/js/shared/seo-document.js';
-import { SEO_ORIGIN, SEO_PAGES, seoAlternates } from '../../../../web/js/shared/seo-routes.js';
+import { SEO_ORIGIN, SEO_PAGES, localizedSeoPath, seoAlternates } from '../../../../web/js/shared/seo-routes.js';
 
 const web = new URL('../../../../web/', import.meta.url);
 const shell = fs.readFileSync(new URL('index.html', web), 'utf8');
@@ -137,4 +137,13 @@ test('Filtered catalog, 404 and neutral app shell have independent indexing poli
   assert.equal(app.window.document.querySelector('link[rel="canonical"], meta[property="og:image"]'), null);
   assert.match(renderAppDocument(shell), /<!-- gift-share-meta/);
   app.window.close();
+});
+
+test('Links to a language-pinned page open the version in the reader language', () => {
+  assert.equal(localizedSeoPath('/thiep-sinh-nhat', 'en'), '/en/birthday-cards');
+  assert.equal(localizedSeoPath('/thiep-sinh-nhat/', 'en'), '/en/birthday-cards');
+  assert.equal(localizedSeoPath('/en/birthday-cards', 'vi'), '/thiep-sinh-nhat');
+  assert.equal(localizedSeoPath('/thiep-sinh-nhat', 'vi'), '/thiep-sinh-nhat');
+  // Trang không cố định ngôn ngữ hoặc không có bản dịch giữ nguyên đường dẫn.
+  for (const path of ['/thiep-cuoi', '/loi-chuc-sinh-nhat', '/explore', '/studio']) assert.equal(localizedSeoPath(path, 'en'), path);
 });

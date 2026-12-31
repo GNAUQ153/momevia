@@ -18,7 +18,7 @@ import { trackSessionActivity } from '../core/session-activity.js';
 import { mountCoverLoading } from '../core/cover-loading.js';
 import { isModuleLoadError, reloadAfterModuleError } from '../core/module-load.js';
 import { ensureFullStyles } from '../core/client-styles.js';
-import { attr, currentLocale, initializeLocale, message, onLocaleChange, selectLocale, setAttr, setText, t, text } from "../core/i18n.js";
+import { attr, currentLocale, initializeLocale, message, onLocaleChange, preferLocale, preferredLocale, selectLocale, setAttr, setText, t, text } from "../core/i18n.js";
 import { cancelGuestReturn, clearAuthReturn, rememberAuthReturn, takeAuthReturn } from "../core/auth-return.js";
 import { scrollBehavior } from "../core/motion.js";
 import { canTransitionPage, createPageTransition, sameDocument } from '../core/page-transition.js';
@@ -28,7 +28,7 @@ import { supportTopics, topicForRequest, topicKey } from "../features/support/to
 import { confirmContact, contactData, contactFields, mountContact, receiptMarkup } from '../features/support/contact.js';
 import { contactPhone } from '../shared/support-context.js';
 import { withdrawalTopic } from "../shared/privacy-requests.js";
-import { canonicalSeoPath, isFilteredExplore, legacyAliasTarget, matchPageRoute, seoAlternates, seoPage,
+import { canonicalSeoPath, isFilteredExplore, legacyAliasTarget, localizedSeoPath, matchPageRoute, seoAlternates, seoPage,
   PRIVATE_GIFT_PREFIX, PRIVATE_GIFT_ROBOTS } from '../shared/seo-routes.js';
 import { seoMetadata } from '../shared/seo-meta.js';
 import { state } from "../core/state.js";
@@ -340,11 +340,13 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
   const isAuth = /^\/(login|register|recover|verify-email)\/?$/.test(location.pathname);
   if (!isHome) loadAppFonts();
   const generation = ++renderGeneration;
+  // Trang SEO cố định ngôn ngữ mà không ghi đè lựa chọn của người dùng; rời trang đó thì về lại ngôn ngữ đã chọn.
   const pinnedLocale = seoPage(location.pathname)?.locale;
-  if (pinnedLocale && currentLocale() !== pinnedLocale) {
-    const localized = await selectLocale(pinnedLocale, { persist: false, isCurrent: () => generation === renderGeneration });
+  const routeLocale = pinnedLocale ?? preferredLocale();
+  if (currentLocale() !== routeLocale) {
+    const localized = await selectLocale(routeLocale, { persist: false, isCurrent: () => generation === renderGeneration });
     if (generation !== renderGeneration) return;
-    if (!localized) {
+    if (!localized && pinnedLocale) {
       // The explicit URL still serves its localized HTML if the client dictionary is unavailable.
       location.reload();
       return;
@@ -1039,7 +1041,12 @@ document.addEventListener("click", async (event) => {
     event.preventDefault();
     const url = new URL(link.href);
     if (link.classList.contains("auth-back")) clearAuthReturn();
-    navigate(url.pathname + url.search + url.hash);
+    // Liên kết tới trang SEO có bản theo ngôn ngữ đang xem thì mở bản đó. Nút đổi ngôn ngữ (có hreflang)
+    // giữ nguyên đích và được tính là người dùng chọn ngôn ngữ đó, như chọn ở ô ngôn ngữ trên header.
+    const switchLocale = link.getAttribute("hreflang");
+    if (switchLocale) preferLocale(switchLocale);
+    const path = switchLocale ? url.pathname : localizedSeoPath(url.pathname, currentLocale());
+    navigate(path + url.search + url.hash);
   }
 });
 document.addEventListener("input", (event) => {

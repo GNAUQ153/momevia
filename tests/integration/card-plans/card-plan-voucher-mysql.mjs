@@ -118,6 +118,22 @@ try {
   assert.deepEqual(listed.items.map(item => [item.id, item.voucherCode, item.discountVnd]), [[free.id, 'FREE', 19000]]);
   console.log('PASS switching codes replaces the open link; a free order unlocks without payOS and is searchable by code');
 
+  // Đơn ở Không gian của tôi: lọc trạng thái và thứ tự chạy trên MySQL thật; đơn hoàn đủ tiền chỉ thuộc nhóm refunded.
+  await setup.execute(`INSERT INTO card_plan_refund_cases(order_id,reason,requested_at,decision,refund_vnd)
+    VALUES (?,'qa',UTC_TIMESTAMP(3),'refunded',?)`, [order.id, order.amountVnd]);
+  const history = async options => (await first.ownerHistory(buyer, { page: 1, terms: [], ...options })).items.map(entry => entry.id);
+  const newest = await history({});
+  assert.deepEqual([...newest].sort(), [order.id, full.id, cheaper.id].sort());
+  assert.deepEqual(await history({ sort: 'oldest' }), [...newest].reverse());
+  assert.deepEqual(await history({ status: 'refunded' }), [order.id]);
+  assert.deepEqual(await history({ status: 'paid' }), []);
+  assert.deepEqual(await history({ status: 'pending' }), [cheaper.id]);
+  assert.deepEqual(await history({ status: 'closed_unpaid' }), [full.id]);
+  const [ownerIndex] = await setup.execute(`SELECT column_name AS name FROM information_schema.statistics
+    WHERE table_schema=? AND table_name='card_plan_orders' AND index_name='card_plan_orders_owner_created_idx' ORDER BY seq_in_index`, [database]);
+  assert.deepEqual(ownerIndex.map(row => row.name ?? row.COLUMN_NAME), ['owner_id', 'created_at', 'id']);
+  console.log('PASS owner order history filters by buyer status, sorts both ways and has the owner index');
+
   const item = await usage('FREE');
   await assert.rejects(first.vouchers.change(admin, { action: 'delete', id: item.id, expectedRevision: item.revision, reason: 'other' }), { messageKey: 'cardPlan.voucher.error.hasOrders' });
   await assert.rejects(create('FREE', {}), { messageKey: 'cardPlan.voucher.error.duplicate' });

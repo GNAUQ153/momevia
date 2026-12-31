@@ -46,6 +46,12 @@ export async function runHomeBrowser(base) {
           const explore = hero.locator('[data-home-explore]');
           assert.equal(await explore.getAttribute('href'), '/explore');
           assert.equal(await page.locator('html').getAttribute('lang'), language);
+          // Trong khung Tết thanh thông báo đổi sang lời chào mùa Tết, hết khung về câu thường; cả hai đều theo ngôn ngữ.
+          const tetHome = await page.locator('html').evaluate((node) => node.hasAttribute('data-tet-home'));
+          assert.equal(
+            await page.locator('#announcement').textContent(),
+            messages[tetHome ? 'shell.announcementTet' : 'shell.announcement'],
+          );
           assert.equal(await page.locator('.landing-collection, .mkt-journey, .landing-personalize').count(), 0);
           const guide = page.locator('.landing-guide__journey');
           assert.equal(await guide.locator('li').count(), 3);

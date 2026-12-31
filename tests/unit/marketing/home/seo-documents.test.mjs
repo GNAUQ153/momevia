@@ -52,7 +52,14 @@ test('Public HTML renders distinct heads, real links, and verified public social
       assert.equal(preload.getAttribute('imagesizes'), hero.getAttribute('sizes'));
       assert.equal((await sharp(fs.readFileSync(new URL('assets/tet-hero-goat-360.webp', web))).metadata()).width, 360);
       assert.equal(document.querySelectorAll('[data-home-create][disabled]').length, 2);
-      for (const image of document.querySelectorAll('.tet-hero__branch, .tet-hero__petal')) {
+      assert.equal(document.querySelectorAll('.tet-hero__petal').length, 10);
+      assert.equal(document.querySelector('.tet-hero__branch'), null);
+      for (const asset of ['kumquat', 'ingots']) {
+        const image = document.querySelector(`.tet-hero__${asset}`);
+        assert.equal(image?.dataset.heroDecorationSrc, `/assets/tet-hero-${asset}.webp`);
+        assert.ok(fs.existsSync(new URL(`assets/tet-hero-${asset}.webp`, web)));
+      }
+      for (const image of document.querySelectorAll('.tet-hero img[data-hero-decoration-src]')) {
         assert.equal(image.getAttribute('loading'), 'lazy');
         assert.equal(image.getAttribute('fetchpriority'), 'low');
         assert.equal(image.hasAttribute('src'), false);

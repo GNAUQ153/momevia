@@ -1602,16 +1602,17 @@
   max-width: 100%;
   margin: 0;
   color: var(--tet-home-red);
-  font: 520 clamp(32px, 4.05vw, 61px) / 1.08 var(--font-serif);
+  font: 520 clamp(30px, 3.55vw, 50px) / 1.08 var(--font-serif);
   letter-spacing: -.046em;
   white-space: pre-line;
+  text-wrap: balance;
 }
 
 .tet-hero .tet-hero__lead {
   max-width: 100%;
   margin: 0;
   color: var(--tet-home-ink);
-  font-size: clamp(1rem, 1.36vw, 1.3rem);
+  font-size: clamp(1rem, 1.36vw, 1.2rem);
   line-height: 1.55;
 }
 
@@ -1653,10 +1654,19 @@
   color: var(--tet-home-outline);
 }
 
+/* Nút phụ viền nhạt hơn để nút Tạo thiệp ngay là hành động chính duy nhất. */
+.tet-hero .tet-hero__actions .tet-hero__secondary {
+  border-color: color-mix(in srgb, var(--tet-home-outline) 42%, transparent);
+}
+
+.tet-hero .tet-hero__actions .tet-hero__secondary:is(:hover, :focus-visible) {
+  border-color: var(--tet-home-outline);
+}
+
 .tet-hero__art {
   position: relative;
   isolation: isolate;
-  align-self: end;
+  align-self: center;
   aspect-ratio: 1.08;
   width: min(100%, 560px);
   justify-self: center;
@@ -1681,12 +1691,41 @@
 
 .tet-hero__goat {
   z-index: 4;
-  bottom: 10%;
-  right: -12%;
-  width: 68%;
+  bottom: 7%;
+  right: -6%;
+  width: 50%;
   height: auto;
   filter: drop-shadow(2px 7px 6px var(--tet-home-shadow));
   pointer-events: none;
+}
+
+/* Chậu quất đứng cùng mặt đất với linh vật ở góc trái phía trước: cân cụm hình như một cảnh bày Tết, không mọc ra sau phong thư.
+   bottom đã trừ phần trong suốt dưới đáy ảnh để đáy chậu ngang đúng chân linh vật. */
+.tet-hero__kumquat {
+  z-index: 3;
+  bottom: 6.8%;
+  left: -7%;
+  width: 31%;
+  height: auto;
+  filter: drop-shadow(2px 7px 6px var(--tet-home-shadow));
+  pointer-events: none;
+}
+
+/* Vài thỏi vàng xếp cạnh chân chậu quất, đáy ngang chân linh vật, lệch về phía phong thư để không che thân chậu. */
+.tet-hero__ingots {
+  z-index: 3;
+  bottom: 7.7%;
+  left: 11%;
+  width: 13%;
+  height: auto;
+  filter: drop-shadow(1px 4px 4px var(--tet-home-shadow));
+  pointer-events: none;
+}
+
+/* Chưa có thiệp mẫu (danh mục chưa xuất bản mẫu hero hoặc tải lỗi): linh vật đứng giữa cụm hình thay vì lệch phải. */
+.tet-hero__art:has(> .tet-hero__product[hidden]) .tet-hero__goat {
+  right: 17%;
+  width: 66%;
 }
 
 .tet-hero__open {
@@ -1711,7 +1750,7 @@
 
 .tet-hero .tet-hero__product {
   z-index: 1;
-  inset: -4% 26% 4% 0;
+  inset: -6% 16% 2% 0;
   height: auto;
   min-height: 0;
 }
@@ -1745,26 +1784,6 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-}
-
-.tet-hero__branch {
-  position: absolute;
-  z-index: 2;
-  pointer-events: none;
-  top: clamp(-21px, .3vw, 6px);
-  right: -9px;
-  width: clamp(160px, 24vw, 375px);
-  height: auto;
-  transform-origin: 100% 79%;
-  animation: tet-hero-branch-sway 6.4s ease-in-out infinite;
-}
-
-.tet-hero__branch--upper {
-  top: -10px;
-  right: -12px;
-  width: clamp(110px, 16vw, 280px);
-  rotate: 14deg;
-  animation-delay: -.8s;
 }
 
 .tet-hero__fireworks {
@@ -1926,51 +1945,6 @@
   --petal-turn: 250deg;
 }
 
-.tet-hero__petal:nth-of-type(11) {
-  --petal-right: 17%;
-  --petal-size: 10px;
-  --petal-time: 15s;
-  --petal-delay: -11s;
-  --petal-drift: 34px;
-  --petal-turn: -220deg;
-}
-
-.tet-hero__petal:nth-of-type(12) {
-  --petal-right: 21%;
-  --petal-size: 15px;
-  --petal-time: 19s;
-  --petal-delay: -7s;
-  --petal-drift: -28px;
-  --petal-turn: 140deg;
-}
-
-.tet-hero__petal:nth-of-type(13) {
-  --petal-right: 35%;
-  --petal-size: 11px;
-  --petal-time: 14s;
-  --petal-delay: -4s;
-  --petal-drift: 26px;
-  --petal-turn: -260deg;
-}
-
-.tet-hero__petal:nth-of-type(14) {
-  --petal-right: 40%;
-  --petal-size: 13px;
-  --petal-time: 16s;
-  --petal-delay: -14s;
-  --petal-drift: -32px;
-  --petal-turn: 240deg;
-}
-
-.tet-hero__petal:nth-of-type(15) {
-  --petal-right: 46%;
-  --petal-size: 10px;
-  --petal-time: 18s;
-  --petal-delay: -8s;
-  --petal-drift: 24px;
-  --petal-turn: 160deg;
-}
-
 .tet-hero__proof {
   justify-content: flex-start;
   color: var(--tet-home-ink);
@@ -2065,22 +2039,13 @@
   }
 }
 
-@keyframes tet-hero-branch-sway {
-  0%, 100% {
-    transform: rotate(-2deg);
-  }
-  50% {
-    transform: rotate(2deg);
-  }
-}
-
 @keyframes tet-hero-petal-fall {
   0% {
     opacity: 0;
     transform: translate3d(0, 0, 0) rotate(0);
   }
   12%, 70% {
-    opacity: .55;
+    opacity: .45;
   }
   100% {
     opacity: 0;
@@ -2094,7 +2059,6 @@
     display: none;
   }
 
-  .tet-hero__branch,
   .tet-hero__goat,
   .tet-hero__product .cs-env-stage,
   .tet-hero__product .cs-env__items.is-settled .cs-insert--card .cs-item__card {
@@ -2116,6 +2080,120 @@ html[data-color-mode="dark"] #main .tet-hero {
   --tet-home-outline-hover: #4c2d31;
 }
 
+/* Mùa Tết: header và thanh thông báo các trang khách lấy màu theo hero trang chủ. Cờ data-tet-home do season-theme.js
+   bật theo khung ngày, hết Tết tự tắt nên header quay về màu thường mà không cần sửa code. Không áp cho Studio,
+   Admin (header riêng) và trang người nhận xem thiệp (thiệp có thể không phải thiệp Tết). */
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) {
+  --tet-bar-surface: linear-gradient(90deg, #8e0616, #b30d23 50%, #8e0616);
+  --tet-bar-ink: #fff1d1;
+  --tet-bar-line: #d9a441;
+  --tet-header-surface: linear-gradient(105deg, #fffaf0, #fff5e3 58%, #ffeedd);
+  --tet-header-line: #efd4b2;
+  --tet-header-text: #5a2438;
+  --tet-header-accent: #b00a20;
+  --tet-header-underline: linear-gradient(90deg, #bd0826, #e2a33b);
+  --tet-header-chip: #ffe8cc;
+  --tet-header-chip-line: #f1c793;
+  --tet-header-chip-text: #7d1222;
+  --tet-header-chip-hover: #ffdcb2;
+  --tet-header-control: #fffaf2;
+  --tet-header-control-line: #ead0ae;
+  --tet-header-control-text: #7d1222;
+  --tet-header-control-hover: #fff0da;
+  --tet-header-action: #621552;
+  --tet-header-action-hover: #4d1546;
+  --tet-header-action-shadow: 0 6px 16px rgb(98 21 82 / 24%);
+}
+html[data-color-mode="dark"][data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) {
+  --tet-bar-surface: linear-gradient(90deg, #2a0910, #3d0e18 50%, #2a0910);
+  --tet-bar-ink: #f6cf86;
+  --tet-bar-line: #5c2a22;
+  --tet-header-surface: linear-gradient(105deg, #23161c, #2f1d25 58%, #291a22);
+  --tet-header-line: #4a2c35;
+  --tet-header-text: #f6e4ec;
+  --tet-header-accent: #ffa898;
+  --tet-header-underline: linear-gradient(90deg, #ff8f7e, #f3c06a);
+  --tet-header-chip: #3e2730;
+  --tet-header-chip-line: #5c3a44;
+  --tet-header-chip-text: #ffd9cf;
+  --tet-header-chip-hover: #4c2f38;
+  --tet-header-control: #33212a;
+  --tet-header-control-line: #563742;
+  --tet-header-control-text: #ffd7a0;
+  --tet-header-control-hover: #452c35;
+  --tet-header-action: #9c1d33;
+  --tet-header-action-hover: #b4253d;
+  --tet-header-action-shadow: 0 6px 16px rgb(10 4 8 / 40%);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #announcement {
+  border-bottom: 1px solid var(--tet-bar-line);
+  background: var(--tet-bar-surface);
+  color: var(--tet-bar-ink);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header.site-header {
+  --site-header-surface: var(--tet-header-surface);
+  border-bottom-color: var(--tet-header-line);
+  background: var(--tet-header-surface);
+  box-shadow: 0 3px 0 -2px rgb(176 10 32 / 8%);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header :is(.nav-links > a, .nav-explore__trigger, .nav-toggle, .brand-name, .nav-studio:not(.nav-admin)) {
+  color: var(--tet-header-text);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header :is(.nav-links > a:hover, .nav-links > a.is-active, .nav-links > a[aria-current="page"], .nav-explore__trigger:hover, .nav-studio:not(.nav-admin):is(:hover, .is-current), .brand-period) {
+  color: var(--tet-header-accent);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header .nav-links .is-active::after {
+  background: var(--tet-header-underline);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header :is(.nav-links, .mobile-nav) .nav-create {
+  border-color: var(--tet-header-chip-line);
+  background: var(--tet-header-chip);
+  color: var(--tet-header-chip-text);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header :is(.nav-links, .mobile-nav) .nav-create:is(:hover, :focus-visible) {
+  background: var(--tet-header-chip-hover);
+  color: var(--tet-header-chip-text);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header :is(.color-mode-toggle, .locale-control select, .avatar-button) {
+  border-color: var(--tet-header-control-line);
+  background: var(--tet-header-control);
+  color: var(--tet-header-control-text);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header .locale-control__icon {
+  color: var(--tet-header-control-text);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header :is(.color-mode-toggle, .locale-control select, .avatar-button):hover {
+  background: var(--tet-header-control-hover);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header .nav-auth .login-trigger {
+  background: var(--tet-header-action);
+  color: #ffffff;
+  box-shadow: var(--tet-header-action-shadow);
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header .nav-auth .login-trigger:hover {
+  background: var(--tet-header-action-hover);
+}
+/* Nút Quản trị của admin trên trang khách: cùng màu nút chính của header Tết. */
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header .nav-studio.nav-admin {
+  background: var(--tet-header-action);
+  box-shadow: var(--tet-header-action-shadow);
+  color: #ffffff;
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header .nav-studio.nav-admin:is(:hover, :focus-visible, .is-current) {
+  background: var(--tet-header-action-hover);
+  color: #ffffff;
+}
+html[data-tet-home] body:not(.is-designing, .is-admin, .is-playing-gift) #site-header#site-header .nav-studio.nav-admin:focus-visible {
+  outline-color: var(--tet-header-accent);
+}
+
+/* Tablet dọc 761–1023px: cột chữ rộng hơn để tiêu đề luôn nằm trên hai dòng, cụm hình gọn bên phải. */
+@media (min-width: 761px) and (max-width: 1023px) {
+  .tet-hero .tet-hero__layout {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+  }
+}
+
 @media (max-width: 760px) {
   .tet-hero .tet-hero__layout {
     width: min(calc(100% - 36px), 530px);
@@ -2129,30 +2207,33 @@ html[data-color-mode="dark"] #main .tet-hero {
   }
 
   #main .tet-hero h1 {
-    font-size: clamp(25px, 7.7vw, 48px);
+    font-size: clamp(26px, 7.4vw, 40px);
+  }
+
+  /* Điện thoại: lời dẫn đã nói đủ giá trị, bỏ dòng cam kết và liên kết phụ để hero gọn, chỉ còn hai nút. */
+  .tet-hero .tet-hero__proof,
+  .tet-hero .tet-hero__how {
+    display: none;
+  }
+
+  .tet-hero .tet-hero__actions {
+    width: min(100%, 440px);
+    flex-wrap: nowrap;
+  }
+
+  .tet-hero .tet-hero__actions .landing-button {
+    flex: 1 1 0;
+    padding-inline: 12px;
   }
 
   .tet-hero__art {
-    width: min(100%, 380px);
+    width: min(100%, 330px);
+    margin-block-start: -6px;
   }
 
   .tet-hero__goat {
-    right: -9%;
-    width: 63%;
-  }
-
-  .tet-hero__branch {
-    top: auto;
-    bottom: clamp(194px, 63vw, 303px);
-    right: -8px;
-    width: clamp(125px, 36vw, 240px);
-  }
-
-  .tet-hero__branch--upper {
-    top: auto;
-    bottom: clamp(217px, 69vw, 332px);
-    right: -11px;
-    width: clamp(90px, 27vw, 170px);
+    right: -5%;
+    width: 50%;
   }
 
   .tet-hero__bloom:first-child {
@@ -2170,7 +2251,7 @@ html[data-color-mode="dark"] #main .tet-hero {
     right: 29%;
   }
 
-  .tet-hero__petal:nth-of-type(n+11) {
+  .tet-hero__petal:nth-of-type(n+7) {
     display: none;
   }
 }

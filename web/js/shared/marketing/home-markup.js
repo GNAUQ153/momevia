@@ -35,15 +35,14 @@ function fireworkBloom(colors, index) {
 export function createHomeMarkup({ buttonLink, text, attr, translate }) {
   function hero() {
     const stickers = '/assets/card-studio/reference-stickers/tet-2027-';
-    const petals = [1, 4, 8, 3, 7, 2, 5, 9, 6, 2, 5, 8, 1, 6, 4];
+    // Mười cánh hoa trên desktop, sáu trên điện thoại: đủ không khí Tết mà không che chữ.
+    const petals = [1, 4, 8, 3, 7, 2, 5, 9, 6, 2];
     const fireworks = [
       ['#cc7826', '#b95b50', '#dcc266', '#cb687c', '#a77dac'],
       ['#b85b79', '#ac73b4', '#cc922d', '#6691b8', '#bc6e51'],
       ['#b48937', '#52968b', '#598baa', '#bb6481', '#d9ae55'],
     ];
     return `<section class="landing-hero tet-hero" aria-labelledby="home-title" data-enter>
-      <img class="tet-hero__branch" data-hero-decoration-src="/assets/tet-hero-branch.webp" alt="" width="700" height="350" loading="lazy" fetchpriority="low" decoding="async" />
-      <img class="tet-hero__branch tet-hero__branch--upper" data-hero-decoration-src="/assets/tet-hero-branch.webp" alt="" width="700" height="350" loading="lazy" fetchpriority="low" decoding="async" />
       <div class="tet-hero__weather" aria-hidden="true">
         <div class="tet-hero__fireworks">
           ${fireworks.map(fireworkBloom).join('')}
@@ -73,6 +72,8 @@ export function createHomeMarkup({ buttonLink, text, attr, translate }) {
           <span class="tet-hero__glow" aria-hidden="true"></span>
           <span class="tet-hero__shadow" aria-hidden="true"></span>
           <div class="tet-hero__product cs-player" data-tet-hero-product hidden></div>
+          <img class="tet-hero__kumquat" data-hero-decoration-src="/assets/tet-hero-kumquat.webp" width="480" height="480" alt="" loading="lazy" fetchpriority="low" decoding="async" />
+          <img class="tet-hero__ingots" data-hero-decoration-src="/assets/tet-hero-ingots.webp" width="450" height="275" alt="" loading="lazy" fetchpriority="low" decoding="async" />
           <img class="tet-hero__goat" src="${homeHeroImage.src}"
             srcset="${homeHeroImage.srcset}" sizes="${homeHeroImage.sizes}"
             width="800" height="827" alt="" fetchpriority="high" decoding="async" />

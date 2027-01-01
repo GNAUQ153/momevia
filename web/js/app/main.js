@@ -131,10 +131,10 @@ async function mountFeaturedDesignSets(host, location, signal, homeCatalog) {
     featuredGroups: Object.fromEntries(placements.map(row => [row.setId, row.groupName])),
   });
 }
-let successPage, renderReplies, dashboard, studioDrafts, studioGifts, studioPlans, studioTrash, mountStudioSpace, giftViewsLoad;
+let successPage, renderReplies, dashboard, studioCreatorActions, studioDrafts, studioGifts, studioPlans, studioTrash, mountStudioSpace, giftViewsLoad;
 function loadGiftViews() {
   return giftViewsLoad ??= Promise.all([import('../pages/gifts.js'), import('../features/studio/studio-space.js')]).then(([gifts, studio]) => {
-    ({ successPage, renderReplies, dashboard, studioDrafts, studioGifts, studioPlans, studioTrash } = gifts.createGiftViews(viewContext)); ({ mountStudioSpace } = studio);
+    ({ successPage, renderReplies, dashboard, studioCreatorActions, studioDrafts, studioGifts, studioPlans, studioTrash } = gifts.createGiftViews(viewContext)); ({ mountStudioSpace } = studio);
   }).catch(error => { giftViewsLoad = null; throw error; });
 }
 const adminSections = createAdminSections({ setUser, render });
@@ -712,23 +712,12 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
           await finishAuthentication(state.user, null, { defaultTarget: null })) return;
         if (state.user.role === 'admin') return navigate('/admin', { replace: true });
         const studioUser = state.user;
-        const record = studioUser.role === 'sender' ? await creatorAccess(studioUser).catch(() => null) : null;
-        const flags = record?.flags ?? {};
         if (generation !== renderGeneration) return;
         // Admin không mua gói nên Studio không hiện dải sale.
         const buyer = studioUser.role !== 'admin';
-        main.innerHTML = dashboard(flags.profiles, flags.simulation,
-          { join: record?.profile === null && flags.accepting !== false && flags.profileIntake !== false,
-            library: record?.canUsePersonalAssets === true, sale: buyer });
+        main.innerHTML = dashboard(false, false, { sale: buyer });
         const studioLife = new AbortController();
         chromeDisposers.push(() => studioLife.abort());
-        if (buyer) mountHomeSale(main, api, studioLife.signal, 'studio');
-        const client = creatorApi(studioUser);
-        main.querySelector('[data-studio-library]')?.addEventListener('click', async () => {
-          const { openLibrary } = await import('../features/creator/library.js');
-          if (state.user !== studioUser || studioLife.signal.aborted) return;
-          openLibrary({ api: { ...client, access: options => creatorAccess(studioUser, options) }, signal: studioLife.signal });
-        }, { signal: studioLife.signal });
         routeController = mountStudioSpace(main, {
           ownerId: studioUser.sub || studioUser.id,
           recoverDraft: ({ id, cardMode, cardSet }) => {
@@ -740,6 +729,22 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
           get: (endpoint, options) => api.get(endpoint, options),
           views: { drafts: studioDrafts, gifts: studioGifts, plans: studioPlans, trash: studioTrash },
         });
+        const { signal } = studioLife;
+        if (buyer) mountHomeSale(main, api, signal, 'studio');
+        if (studioUser.role === 'sender') void creatorAccess(studioUser, { signal }).then(record => {
+          if (signal.aborted || generation !== renderGeneration || state.user !== studioUser) return;
+          const flags = record.flags ?? {};
+          const actions = studioCreatorActions(flags.profiles, flags.simulation, {
+            join: record.profile === null && flags.accepting !== false && flags.profileIntake !== false,
+            library: record.canUsePersonalAssets === true,
+          });
+          main.querySelector('.studio-space__hero-actions a[href="/studio/inbox"]')?.insertAdjacentHTML('beforebegin', actions);
+          main.querySelector('[data-studio-library]')?.addEventListener('click', async () => {
+            const { openLibrary } = await import('../features/creator/library.js');
+            if (state.user !== studioUser || signal.aborted) return;
+            openLibrary({ api: { ...creatorApi(studioUser), access: options => creatorAccess(studioUser, options) }, signal });
+          }, { signal });
+        }).catch(() => { /* Personal Studio remains available without Creator. */ });
         await routeController.ready;
         if (generation !== renderGeneration) return;
       }

@@ -54,11 +54,17 @@ function planTools() {
 }
 
 export function createStudioViews({ state, ownerGiftActions = () => '', ownerEventDetails = () => '' }) {
+  // Mobile actions keep their accessible labels even when only the icon is visible.
+  const action = (tag, attrs, symbol, key) => `<${tag} class="btn btn--outline studio-space__action" ${attrs} ${attr('title', key)}>${icon(symbol, 18)}<span class="studio-space__action-label">${text(key)}</span></${tag}>`;
+  function studioCreatorActions(creatorEnabled, simulation, { join, library }) {
+    return `${simulation ? action('a', 'href="/studio/creator/statement" data-link', 'receipt', 'creator.statement') : ''}
+        ${library ? action('button', 'type="button" data-studio-library', 'image', 'creator.library') : ''}
+        ${creatorEnabled ? action('a', 'href="/studio/creator" data-link', 'user', join ? 'creator.join' : 'creator.entry') : ''}`;
+  }
+
   function dashboard(creatorEnabled = false, simulation = false, { join = false, library = false, sale = false } = {}) {
     // Dải sale nằm trong khung nội dung, cùng bề rộng và khoảng cách với Trang chủ và Khám phá.
     const saleHost = sale ? '<div class="container"><div class="landing-sale-host landing-sale-host--page" data-home-sale hidden></div></div>' : '';
-    // Nút phụ: trên điện thoại chỉ còn biểu tượng (tên vẫn đọc được nhờ title và chữ ẩn) để cả hàng nằm gọn một dòng.
-    const action = (tag, attrs, symbol, key) => `<${tag} class="btn btn--outline studio-space__action" ${attrs} ${attr('title', key)}>${icon(symbol, 18)}<span class="studio-space__action-label">${text(key)}</span></${tag}>`;
     return `<section class="studio-space__hero">${saleHost}<div class="container studio-space__hero-inner">
       <div class="studio-space__intro">
         <p class="studio-space__greeting">${text('studio.space.welcome', { name: state.user.name })}</p>
@@ -67,9 +73,7 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
       <div class="studio-space__hero-actions">
         <a class="btn btn--dark" href="/design/new" data-link>${icon('pencil', 18)} ${text('studio.space.hero.create')}</a>
         ${action('a', 'href="/explore" data-link', 'layers', 'studio.space.hero.explore')}
-        ${simulation ? action('a', 'href="/studio/creator/statement" data-link', 'receipt', 'creator.statement') : ''}
-        ${library ? action('button', 'type="button" data-studio-library', 'image', 'creator.library') : ''}
-        ${creatorEnabled ? action('a', 'href="/studio/creator" data-link', 'user', join ? 'creator.join' : 'creator.entry') : ''}
+        ${studioCreatorActions(creatorEnabled, simulation, { join, library })}
         ${action('a', 'href="/studio/inbox" data-link', 'inbox', 'inbox.studio.title')}
       </div>
       <aside class="studio-next" aria-labelledby="studio-next-title">
@@ -267,5 +271,5 @@ export function createStudioViews({ state, ownerGiftActions = () => '', ownerEve
   }
 
 
-  return { dashboard, studioDrafts, studioGifts, studioPlans, studioTrash };
+  return { dashboard, studioCreatorActions, studioDrafts, studioGifts, studioPlans, studioTrash };
 }

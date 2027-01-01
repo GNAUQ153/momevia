@@ -1,3 +1,8 @@
+## Unreleased - Gỡ 9 ảnh Tết không còn dùng khỏi web/assets (2027-01-01)
+
+- Xóa `tet-collection-cloud.webp`, `tet-collection-longevity.webp`, năm ảnh dáng dê `tet-hero-goat-blink/cheer/pull/ready/relaxed.webp`, `tet-hero-ingots.webp` và `tet-hero-kumquat.webp` (khoảng 266 KB): không trang, script hay test nào còn gọi tới; ảnh hero dê `tet-hero-goat-360/520/800/1100.webp` và ảnh header Tết vẫn giữ.
+- Triển khai: chỉ đổi frontend. Upload Hostinger giải nén chồng nên không tự xóa file cũ; muốn gỡ hẳn thì xóa tay 9 file này trong `public_html/assets/` (để lại cũng không ảnh hưởng).
+
 ## Unreleased - Header Tết đồng bộ cho Trang chủ, Khám phá, Giới thiệu và Studio (2027-01-01)
 
 - Header Tết ở trang chủ, Khám phá và Giới thiệu: logo giữ hình gradient gốc (bỏ bộ lọc tô đỏ), chữ "momevia" màu mận và dấu chấm đỏ như header Tết ở các trang khác, ở cả chế độ tối.

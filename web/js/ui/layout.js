@@ -4,6 +4,7 @@ import { attr, localeSelection, message, text } from "../core/i18n.js";
 import { selectMarkup } from "./select.js";
 import { isDarkMode } from '../core/color-mode.js';
 import { exploreUrl } from '../core/design-set-url.js';
+import { footerOccasionColumn } from '../shared/marketing/occasion-markup.js';
 
 function localeControl() {
   const selected = localeSelection();
@@ -306,6 +307,7 @@ export function createLayout({ state, header, footer, loadExplorePreview }) {
         <div class="footer-about"><div class="footer-logo">momevia<span>.</span></div>
         <p>${text("shell.footer.pitch")}</p></div>
         <div class="footer-column"><h3>${text("shell.footer.discover")}</h3><a href="/explore" data-link>${text("shell.footer.library")}</a><a href="/design/new" data-link>${text("studio.space.hero.create")}</a></div>
+        ${footerOccasionColumn(text)}
         <div class="footer-column"><h3>${text("shell.footer.information")}</h3><a href="/about" data-link>${text("shell.nav.about")}</a>${isAdmin ? "" : `<button class="footer-contact" data-action="support">${text("common.actions.support")}</button>`}</div>
         <div class="footer-column"><h3>${text("shell.footer.policies")}</h3><a href="/policies/general" data-link>${text("shell.footer.general")}</a><a href="/policies/payment" data-link>${text("shell.footer.payments")}</a><a href="/policies/privacy" data-link>${text("shell.footer.privacy")}</a><a href="/policies/content" data-link>${text("shell.footer.content")}</a></div>
         ${contactColumn()}

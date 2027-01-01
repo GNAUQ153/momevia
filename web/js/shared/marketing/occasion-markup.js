@@ -18,6 +18,13 @@ export function articleLinks(text, translate, exclude) {
   </nav>`;
 }
 
+// Cột chân trang: link tới các trang dịp và bài viết (để Google tìm thấy), thay cho hàng link cũ ở Trang chủ và Khám phá.
+export function footerOccasionColumn(text) {
+  const pages = [...SEO_PAGES.filter(page => page.style && page.locale !== 'en'), ...SEO_PAGES.filter(page => page.article)];
+  return `<div class="footer-column footer-column--occasions"><h3>${text('seo.occasions.label')}</h3>${pages.map(({ path, key }) =>
+    `<a href="${path}" data-link>${text(`seo.${key}.label`)}</a>`).join('')}</div>`;
+}
+
 function breadcrumbMarkup(page, text, translate) {
   const breadcrumb = occasionBreadcrumb(page);
   return `<nav class="container wrap seo-occasion__breadcrumb" aria-label="${escapeHtml(translate('seo.breadcrumb'))}" data-i18n-aria-label="seo.breadcrumb">

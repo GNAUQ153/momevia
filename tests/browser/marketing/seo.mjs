@@ -42,7 +42,7 @@ async function expectFiltered(page) {
 async function openFilteredCatalog(page, base, occasion, { fromHome = false } = {}) {
   await page.goto(base + (fromHome ? '/' : occasion.path), { waitUntil: 'domcontentloaded' });
   if (fromHome) {
-    await page.locator(`main a[href="${occasion.path}"]`).first().click();
+    await page.locator(`#site-footer a[href="${occasion.path}"]`).first().click();
     await page.waitForURL(base + occasion.path);
   }
   await expectCurrentPage(page, occasion.path);
@@ -161,7 +161,7 @@ async function checkNavigation(page, base) {
   await page.waitForURL(url => url.searchParams.get('page') === '2');
   await expectFiltered(page);
   const documentStart = await page.evaluate(() => performance.timeOrigin);
-  await page.locator(`main a[href="${occasions[0].path}"]`).first().click();
+  await page.locator(`#site-footer a[href="${occasions[0].path}"]`).first().click();
   await page.waitForURL(base + occasions[0].path);
   await expectCurrentPage(page, occasions[0].path);
   assert.equal(await page.evaluate(() => performance.timeOrigin), documentStart, 'Editorial links remain SPA links');
@@ -263,12 +263,12 @@ async function checkEditorialNavigation(browser, base) {
     await page.locator('[data-home-explore]').click();
     await expectCurrentPage(page, '/explore');
     if (homeCss) await page.locator('[data-full-styles-ready]').waitFor({ state: 'attached' });
-    await page.locator('main a[href="/huong-dan-tao-thiep-online"]').click();
+    await page.locator('#site-footer a[href="/huong-dan-tao-thiep-online"]').click();
     await expectCurrentPage(page, '/huong-dan-tao-thiep-online');
     await page.locator('[data-seo-cta]').click();
     await expectCurrentPage(page, '/explore');
 
-    await page.locator('main a[href="/loi-chuc-sinh-nhat"]').click();
+    await page.locator('#site-footer a[href="/loi-chuc-sinh-nhat"]').click();
     await expectCurrentPage(page, '/loi-chuc-sinh-nhat');
     assert.equal(await page.locator('main blockquote').count(), 8);
     await page.locator('[data-seo-cta]').click();
@@ -310,7 +310,7 @@ async function checkEditorialNavigation(browser, base) {
     await expectCurrentPage(page, '/explore');
     await selectHeaderLocale(page, 'en');
     await page.locator('html[lang="en"]').waitFor();
-    await page.locator('main a[href="/thiep-sinh-nhat"]').first().click();
+    await page.locator('#site-footer a[href="/thiep-sinh-nhat"]').first().click();
     await expectCurrentPage(page, en);
     assert.equal(await page.locator('html').getAttribute('lang'), 'en');
     assert.deepEqual(errors, []);
@@ -341,7 +341,7 @@ async function checkCatalogFaults(page, base) {
     await page.goto(base + '/explore', { waitUntil: 'domcontentloaded' });
     await pending;
     await expectCurrentPage(page, '/explore');
-    await page.locator(`main a[href="${occasions[0].path}"]`).first().waitFor();
+    await page.locator(`#site-footer a[href="${occasions[0].path}"]`).first().waitFor();
   } finally {
     catalog.resolve();
   }

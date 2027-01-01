@@ -3,7 +3,7 @@ import { canonicalUiText, escapeHtml, translateUi } from './locale.js';
 import { canonicalMarkup, localizeShell, markupBindings } from './markup-i18n.js';
 import { seoPage } from './seo-routes.js';
 import { seoMetadata } from './seo-meta.js';
-import { publicBody, publicHeader, renderNotFound } from './marketing/public-markup.js';
+import { publicBody, publicFooter, publicHeader, renderNotFound } from './marketing/public-markup.js';
 import { homeHeroImage } from './marketing/home-markup.js';
 import { tetThemeOn } from './marketing/tet-theme.js';
 
@@ -40,6 +40,7 @@ export function renderSeoDocument(shell, pathname, { filtered = false } = {}) {
       .replace('<body>', () => bodyClass ? `<body class="${bodyClass}">` : '<body>')
       .replace('data-i18n="shell.announcement" hidden', 'data-i18n="shell.announcement"')
       .replace('id="site-header"></header>', () => `id="site-header">${publicHeader(markup)}</header>`)
+      .replace('id="site-footer"></footer>', () => `id="site-footer">${publicFooter(markup)}</footer>`)
       .replace('<main id="main" tabindex="-1"></main>', () =>
         `<main id="main" tabindex="-1" data-seo-page="${page.key}">${publicBody(page, markup)}</main>`);
   }

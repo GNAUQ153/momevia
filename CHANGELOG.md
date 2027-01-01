@@ -1,3 +1,10 @@
+## Unreleased - Chuyển link theo dịp xuống chân trang (2027-01-01)
+
+- Bỏ hàng link "Thiệp chúc sinh nhật · Thiệp mời sinh nhật · Thiệp mời cưới" ở mục "Hôm nay có dịp gì?" của Trang chủ, và hai hàng link dịp/bài viết dưới tiêu đề trang Khám phá.
+- Chân trang thêm cột "Thiệp cho các dịp" (sau cột "Khám phá") gồm 3 trang dịp và 2 bài viết hướng dẫn; khổ 901–1100px chân trang chia 3 cột × 2 hàng cho chữ khỏi xuống dòng.
+- Trang dựng sẵn cho Google (Trang chủ, Khám phá, Về chúng tôi, các trang dịp và bài viết) có sẵn cột này trong HTML nên vẫn giữ link nội bộ khi chưa chạy JS; trang chạy JS dựng lại đủ chân trang như cũ.
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+
 ## Unreleased - Gỡ Studio khỏi tài khoản admin (2027-01-01)
 
 - Tài khoản admin không còn Studio (`/studio`): mở `/studio` hoặc trang con (`/studio/inbox`, `/studio/card-plan/...`, `/studio/creator`) đều tự chuyển về Quản trị (`/admin`). Đăng nhập xong (email, Google, Zalo) admin vào thẳng `/admin`, trừ khi đang quay lại một trang cụ thể.

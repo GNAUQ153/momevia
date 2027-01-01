@@ -152,7 +152,7 @@ function filtersMarkup(templates = CARD_TEMPLATES, topics) {
 }
 
 export function explorePage(templates = CARD_TEMPLATES, topics, featuredGroups) {
-  return exploreShell(text, exploreContent(templates, topics, featuredGroups), t);
+  return exploreShell(text, exploreContent(templates, topics, featuredGroups));
 }
 
 export function mountInitialExploreCatalog(root, signal, onUrlChange) {

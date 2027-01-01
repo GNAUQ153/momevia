@@ -1,6 +1,5 @@
 import { exploreUrl } from '../explore-url.js';
 import { icon } from '../icons.js';
-import { occasionLinks } from './occasion-markup.js';
 
 const occasions = [
   { id: 'birthday', filter: 'birthday' },
@@ -29,7 +28,6 @@ export function renderOccasions({ text, attr, translate }) {
         <span class="landing-occasion__art" aria-hidden="true"></span>
       </li>`).join('')}</ul>
       <a class="landing-occasions__browse" href="${occasionPath(occasions[0].filter)}" data-link>${text('shell.nav.explore')}</a>
-      ${occasionLinks(text, translate)}
     </div>
   </section>`;
 }

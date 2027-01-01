@@ -26,6 +26,19 @@ test('Trang dựng sẵn chỉ gắn nền Tết đến hết 21/2/2027 theo gi�
   assert.equal(bodyClass('2027-02-21T17:00:00Z', '/explore'), '');
 });
 
+test('Link theo dịp nằm ở chân trang dựng sẵn, không còn hàng link trong Trang chủ và Khám phá', () => {
+  const expected = ['/thiep-sinh-nhat', '/thiep-moi-sinh-nhat', '/thiep-cuoi', '/huong-dan-tao-thiep-online', '/loi-chuc-sinh-nhat'];
+  for (const pathname of ['/', '/explore', '/about', '/thiep-cuoi']) {
+    const { window } = new JSDOM(renderSeoDocument(shell, pathname));
+    const { document } = window;
+    const links = [...document.querySelectorAll('#site-footer .footer-column--occasions a')].map(link => link.getAttribute('href'));
+    assert.deepEqual(links, expected, pathname);
+    assert.equal(document.querySelector('#site-footer h3').textContent, 'Thiệp cho các dịp', pathname);
+    if (pathname === '/' || pathname === '/explore') assert.equal(document.querySelector('main .seo-occasion-links'), null, pathname);
+    window.close();
+  }
+});
+
 test('Public HTML renders distinct heads, real links, and verified public social images without JS', async () => {
   const titles = new Set();
   const descriptions = new Set();

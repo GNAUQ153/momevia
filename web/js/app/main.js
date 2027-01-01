@@ -474,7 +474,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
     if (!route || ['explore', 'template', 'create', 'design'].includes(route)) trackVisit();
     trackSiteVisit(route);
     if (!route) showPublicPage('home', home);
-    else if (route === 'explore') showPublicPage('explore', () => exploreShell(text, '', t));
+    else if (route === 'explore') showPublicPage('explore', () => exploreShell(text));
     else if (route === 'about') showPublicPage('about', aboutPage);
     else if (editorial?.style) showPublicPage(editorial.key, () => occasionPage(editorial, text, t));
     else if (editorial?.article) showPublicPage(editorial.key, () => articlePage(editorial, text, t));

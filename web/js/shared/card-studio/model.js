@@ -15,7 +15,7 @@ import { enclosedStickerKeys, isEnclosedSticker, UPLOADED_STICKER } from './stic
 export { enclosedStickerKeys, isEnclosedSticker };
 import { INK_LIMITS, INK_TOOLS } from './ink.js';
 import { GIFT_MODES, GIFT_TOTAL } from './random-gift.js';
-import { ANIMAL_SKINS, PRINTED_BORDERS, isRetiredPrint } from './media/paper-prints.js';
+import { ANIMAL_SKINS, MEANDER_BORDERS, PRINTED_BORDERS, isRetiredPrint } from './media/paper-prints.js';
 
 export const CARD_STUDIO_VERSION = 1;
 export const CARD_RECORD_SECONDS = 10;
@@ -80,7 +80,7 @@ export const CARD_CHOICES = Object.freeze({
   background: ['solid', 'gingham', 'stripe', 'dots', 'paper', 'confetti', 'argyle', 'circus-sunburst',
     'floral', 'stars', 'trellis', 'birthday-liner', 'ruled-paper', 'leopard', 'leopard-bold',
     'leopard-wine', 'vertical-stripes', 'circus-checker', 'circus-diamonds', ...Object.keys(ANIMAL_SKINS)],
-  cardBorder: ['none', 'fine', 'double', 'deckle', 'scallop', 'ticket-corners', ...Object.keys(PRINTED_BORDERS)],
+  cardBorder: ['none', 'fine', 'double', 'deckle', 'scallop', 'ticket-corners', ...Object.keys(PRINTED_BORDERS), ...Object.keys(MEANDER_BORDERS)],
   elementType: ['text', 'image', 'sticker', 'shape', 'utility', 'randomGift'],
   font: [...new Set([...quickFontPresets, ...letteringFonts.map(([id]) => id)])],
   align: ['left', 'center', 'right'],

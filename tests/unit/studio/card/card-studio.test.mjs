@@ -12,9 +12,10 @@ import { retiredReferenceStickers } from '../../../../web/js/shared/card-studio/
 import { occasionPhotoUrl } from '../../../../web/js/shared/card-studio/media/occasion-photos.js';
 import { letteringFonts } from '../../../../web/js/shared/card-studio/media/fonts.js';
 import { CARD_PICKS, OPENING_EFFECTS, pageViewCard } from '../../../../web/js/shared/card-studio/model.js';
-import { RETIRED_SKINS, forgetRemovedPrints } from '../../../../web/js/shared/card-studio/media/paper-prints.js';
+import { MEANDER_BORDERS, RETIRED_SKINS, forgetRemovedPrints } from '../../../../web/js/shared/card-studio/media/paper-prints.js';
 import { availableOpeningEffects, effectiveOpeningEffect } from '../../../../web/js/shared/card-studio/opening-effects.js';
 import { PACKAGING_PRESETS } from '../../../../web/js/shared/card-studio/packaging.js';
+import { meanderFrame } from '../../../../web/js/shared/card-studio/render/meander-border.js';
 import { CARD_FONTS } from '../../../../web/js/features/card-studio/render/card.js';
 import { cardText } from '../../../../web/js/features/card-studio/player.js';
 import { addPrize, drawPrize, prizeGroups, removePrize, setPrizeWeight } from '../../../../web/js/shared/card-studio/random-gift.js';
@@ -38,6 +39,71 @@ function documentWith(design) {
   document.cardStudio = design;
   return document;
 }
+
+test('Meander borders can be selected and survive validation and publication', () => {
+  for (const border of Object.keys(MEANDER_BORDERS)) {
+    assert(CARD_PICKS.cardBorder.includes(border));
+    assert(vi['cardStudio.option.border.' + border]);
+    assert(en['cardStudio.option.border.' + border]);
+    const design = createCardDesign({ templateId: 'tet-homecoming', mode: 'greeting', copy });
+    Object.assign(design.card, { border, borderColor: '#b51f2d', borderOpacity: 70, borderThickness: 5 });
+    const document = documentWith(design);
+    validateDocument(document);
+    const card = publicDocument(document).cardStudio.card;
+    assert.equal(card.border, border);
+    assert.equal(card.borderColor, '#b51f2d');
+    assert.equal(card.borderOpacity, 70);
+    assert.equal(card.borderThickness, 5);
+  }
+});
+
+test('Supplied meander modules keep their proportions and meet the rotated corners', () => {
+  const matches = (a, b) => a?.length === b.length && a.every(([x, y], i) =>
+    Math.abs(x - b[i][0]) < 1e-5 && Math.abs(y - b[i][1]) < 1e-5);
+  for (const [border, art] of Object.entries(MEANDER_BORDERS)) {
+    for (const [height, paperShape] of [[600], [840], [1230], [840, 'square']]) {
+      for (const thickness of [2, 4, 8]) {
+        const width = 600;
+        const color = '#b51f2d';
+        const frame = meanderFrame({ border, paperShape, borderColor: color, borderThickness: thickness }, { width, height });
+        const [outer, inner, motif] = frame.children;
+        const paths = motif.attrs.d.slice(1).split('M').map(path => path.split('L').map(pair => pair.split(' ').map(Number)));
+        const scale = width * thickness / 3200;
+        const margin = width * .02;
+        const edge = margin + 32 * scale;
+        const top = paperShape === 'square' ? (height - width) / 2 : 0;
+        const bottom = height - top;
+        const sides = [
+          [width - 2 * edge, ([x, y]) => [edge + x, top + margin + y]],
+          [bottom - top - 2 * edge, ([x, y]) => [width - margin - y, top + edge + x]],
+          [width - 2 * edge, ([x, y]) => [width - edge - x, bottom - margin - y]],
+          [bottom - top - 2 * edge, ([x, y]) => [margin + y, bottom - edge - x]],
+        ];
+        const expected = [];
+        const scalePoint = ([x, y], offset) => [offset + x * scale, y * scale];
+        for (const [length, place] of sides) {
+          const pitch = art.pitch * scale;
+          const count = Math.floor(length / pitch);
+          const gap = (length - count * pitch) / (count + 1);
+          for (let index = 0; index < count; index++) {
+            const offset = gap + index * (pitch + gap);
+            expected.push(...art.edge.map(module => module.map(point => place(scalePoint(point, offset)))));
+          }
+          expected.push(...art.corner.map(module => module.map(point => place(scalePoint(point, length)))));
+        }
+        let index = 0;
+        for (const module of expected) {
+          while (art.port !== null && paths[index]?.length === 2 && !matches(paths[index], module)) index++;
+          assert(matches(paths[index++], module), border + ' keeps each edge and corner module');
+        }
+        assert.equal(index, paths.length);
+        assert.equal(Number(outer.attrs.x), margin);
+        assert(Math.abs(Number(inner.attrs.x) - margin - art.innerRail * scale) < 1e-8);
+        for (const node of [outer, inner, motif]) assert.equal(node.attrs.stroke, color);
+      }
+    }
+  }
+});
 
 test('Packaging finishes and custom colour survive validation and public projection', () => {
   const document = documentWith(createCardDesign({ templateId: 'cherry-post', copy }));

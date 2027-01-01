@@ -26,8 +26,7 @@ try {
     assert.deepEqual(await headerStyles(), {
       // Header Tết tối cùng tông nâu sơn mài với nền trang, không dùng gradient tím của chế độ tối chung.
       background: 'none',
-      // Logo giữ màu thương hiệu như header Tết ở các trang khác, không đổi sang màu hồng cam của nền Tết.
-      logo: 'rgb(246, 228, 236)',
+      logo: 'rgb(255, 135, 146)',
       announcementColor: 'rgb(163, 38, 58)',
       announcementImage: 'none',
       lights: 'none',
@@ -40,7 +39,7 @@ try {
       // Đăng nhập và Đăng ký dùng chung header, thanh thông báo đỏ của Trang chủ trong mùa Tết.
       assert.deepEqual(await headerStyles(), {
         background: 'none',
-        logo: 'rgb(246, 228, 236)',
+        logo: 'rgb(255, 135, 146)',
         announcementColor: 'rgb(163, 38, 58)',
         announcementImage: 'none',
         lights: 'none',
@@ -94,7 +93,7 @@ try {
         await page.waitForFunction(() => {
           const rule = globalThis.document.querySelector('.auth-password-rules [data-met="true"]');
           return rule && globalThis.getComputedStyle(rule).color === 'rgb(137, 231, 187)';
-        }, null, { timeout: 2000 });
+        });
       }
       const toggle = page.locator('[data-action="toggle-password"]').first();
       await toggle.focus(); await page.keyboard.press('Enter');

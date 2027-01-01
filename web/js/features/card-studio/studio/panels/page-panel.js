@@ -1,5 +1,5 @@
 import { REPLY_APPEARANCE, REPLY_COPY } from '../../../../shared/card-studio/details/reply-card.js';
-import { ANIMAL_SKINS, DEFAULT_SKIN_OPACITY, PRINTED_BORDERS } from '../../../../shared/card-studio/media/paper-prints.js';
+import { ANIMAL_SKINS, DEFAULT_SKIN_OPACITY, MEANDER_BORDERS, PRINTED_BORDERS } from '../../../../shared/card-studio/media/paper-prints.js';
 import { currentLocale, t } from '../../../../core/i18n.js';
 import { readRecipientFile } from '../recipient-plan-import.js';
 import { keepsakeBlocks } from '../../../../shared/card-studio/details/keepsake-blocks.js';
@@ -9,6 +9,7 @@ import { html } from '../../render/paint.js';
 import { CARD_FONTS, cardPhotoUrl, cardResponseColors } from '../../render/card.js';
 import { renderSticker } from '../../render/sticker.js';
 import { bindListOrder } from '../editing/list-order.js';
+import { meanderSwatch } from '../../../../shared/card-studio/render/meander-border.js';
 import { button, choiceMenu, choices, colorRow, dropdown, section, selectField, slider, swatches, textInput, toggle, transparencySlider } from '../controls.js';
 import { setSelectOptions } from '../../../../ui/select.js';
 import { icon } from '../icons.js';
@@ -307,7 +308,7 @@ function cardPaperPanel(api, set) {
     format: value => value + '%',
   });
   const borderThickness = set.add({ node: thickness.node, update(design) {
-    thickness.node.hidden = !Object.hasOwn(PRINTED_BORDERS, design.card.border);
+    thickness.node.hidden = !Object.hasOwn(PRINTED_BORDERS, design.card.border) && !Object.hasOwn(MEANDER_BORDERS, design.card.border);
     thickness.update(design);
   } });
   const template = cardTemplate(api.design().templateId);
@@ -328,7 +329,7 @@ function cardPaperPanel(api, set) {
       set.add(swatches({ label: t('cardStudio.envelope.patternColor'), colors: palette(template?.card.patternColor), custom: t('cardStudio.color.custom'),
         read: design => design.card.patternColor, write: write('patternColor') })))],
       border: () => [section(null,
-        set.add(choices({ label: t('cardStudio.card.border'), options: option('border', CARD_PICKS.cardBorder), read: design => design.card.border, write: write('border') })),
+        set.add(choices({ label: t('cardStudio.card.border'), options: option('border', CARD_PICKS.cardBorder).map(([value, label]) => [value, label, meanderSwatch(value)]), read: design => design.card.border, write: write('border') })),
         borderThickness, set.add(borderOpacity),
         set.add(swatches({ label: t('cardStudio.card.borderColor'), colors: palette(template?.card.borderColor), custom: t('cardStudio.color.custom'),
           read: design => design.card.borderColor, write: write('borderColor') })))],

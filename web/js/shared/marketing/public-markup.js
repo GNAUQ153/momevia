@@ -1,14 +1,10 @@
 import { escapeHtml } from '../locale.js';
 import { canonicalMarkup } from '../markup-i18n.js';
-import { icon } from '../icons.js';
 import { createHomeMarkup } from './home-markup.js';
 import { articlePage, footerOccasionColumn, occasionPage } from './occasion-markup.js';
 
 const { text: staticText } = canonicalMarkup;
-const { home, aboutPage } = createHomeMarkup({
-  ...canonicalMarkup,
-  buttonLink: (path, label) => `<a class="btn btn--dark" href="${path}" data-link>${label} ${icon('arrow-up-right', 17)}</a>`,
-});
+const { home, aboutPage } = createHomeMarkup(canonicalMarkup);
 
 export function exploreShell(text, catalog = '') {
   return `<div data-explore-root><section class="design-sets-page"><div class="container wrap">

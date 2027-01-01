@@ -1,7 +1,7 @@
+import { renderAboutPage } from './about-markup.js';
 import { icon } from '../icons.js';
-import { renderHorizonYear, renderOccasions, renderPurposeShowcase } from './home-sections.js';
+import { renderOccasions, renderPurposeShowcase } from './home-sections.js';
 
-const greetingDemoPhoto = '/assets/occasion-showcase/anniversary-couple.webp';
 export const homeHeroImage = '/assets/tet-header/drum.webp';
 const homeGoatImage = {
   src: '/assets/tet-hero-goat-800.webp',
@@ -27,13 +27,48 @@ function renderTetCollection({ text, attr }) {
   </section>`;
 }
 
-export function createHomeMarkup({ buttonLink, text, attr, translate }) {
+function renderInteractiveDemo({ text, attr }) {
+  return `<section class="landing-section landing-interactive" aria-labelledby="home-interactive-title" data-home-interactive>
+    <div class="container wrap landing-interactive__layout">
+      <div class="landing-interactive__copy" data-mkt-reveal>
+        <div class="landing-heading">
+          <h2 id="home-interactive-title">${text('home.interactive.title')}</h2>
+          <p>${text('home.interactive.lead')}</p>
+        </div>
+        <ul class="landing-interactive__features" role="list">
+          ${[['mail', 'envelope'], ['music', 'music'], ['image', 'media'], ['gift', 'gift']].map(([symbol, key]) =>
+            `<li>${icon(symbol, 18)} <span>${text(`home.interactive.${key}`)}</span></li>`).join('')}
+        </ul>
+        <button class="landing-button landing-button--primary" type="button" data-home-create aria-haspopup="dialog" disabled>
+          ${text('home.interactive.create')} ${icon('arrow-up-right', 17)}
+        </button>
+      </div>
+      <div class="landing-interactive__demo" role="group" ${attr('aria-label', 'home.interactive.demoLabel')}>
+        <div class="landing-interactive__stage">
+          <div class="landing-interactive__player" id="home-interactive-player" data-interactive-player hidden></div>
+          <div class="landing-interactive__loader" data-interactive-loader>
+            <button type="button" class="landing-button landing-button--secondary" data-interactive-load>${text('home.interactive.open')}</button>
+            <p role="status" data-interactive-status></p>
+          </div>
+        </div>
+        <div class="landing-interactive__toolbar">
+          <button class="landing-interactive__reset" type="button" data-interactive-reset aria-controls="home-interactive-player" disabled>
+            ${icon('rotate-ccw', 16)} ${text('home.interactive.reset')}
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>`;
+}
+
+export function createHomeMarkup({ text, attr, translate }) {
   function hero() {
     return `<section class="landing-hero tet-hero" aria-labelledby="home-title" data-enter>
       <div class="container wrap landing-hero__layout tet-hero__layout">
         <div class="landing-sale-host" data-home-sale hidden></div>
         <p class="landing-kicker tet-hero__kicker">${text('home.tet.label')}</p>
         <h1 id="home-title">${text('home.tet.title')}</h1>
+        <p class="tet-hero__lead">${text('home.tet.lead')}</p>
         <div class="tet-hero__art" data-tet-hero-stage>
           <div class="tet-hero__sky" aria-hidden="true">
             ${Array.from({ length: 6 }, () => '<span class="tet-hero__cloud"></span>').join('')}
@@ -60,37 +95,36 @@ export function createHomeMarkup({ buttonLink, text, attr, translate }) {
 
   function steps() {
     const items = [
-      { step: 'choose', symbol: 'layers' },
-      { step: 'personalize', symbol: 'pencil' },
-      { step: 'send', symbol: 'send' },
+      {
+        step: 'choose',
+        art: '<img src="/assets/occasion-showcase/guide-catalog.webp" width="1537" height="785" alt="" loading="lazy" decoding="async">',
+      },
+      {
+        step: 'personalize',
+        art: '<img src="/assets/occasion-showcase/guide-card-studio.webp" width="1100" height="690" alt="" loading="lazy" decoding="async">',
+      },
+      {
+        step: 'send',
+        art: `<span class="landing-guide__parcel landing-guide__parcel--closed">
+            <img src="/assets/occasion-showcase/guide-envelope-closed.webp" width="773" height="620" alt="" loading="lazy" decoding="async">
+          </span>
+          <span class="landing-guide__parcel landing-guide__parcel--open">
+            <img src="/assets/occasion-showcase/guide-envelope-open.webp" width="640" height="618" alt="" loading="lazy" decoding="async">
+          </span>`,
+      },
     ];
     return `<section id="how-it-works" class="landing-section landing-guide" aria-labelledby="home-guide">
       <div class="container wrap">
-        <div class="landing-guide__body">
-          <div class="landing-heading landing-guide__intro" data-mkt-reveal>
-            <h2 id="home-guide">${text('home.steps.heading')}</h2>
-            <p>${text('home.steps.intro')}</p>
-          </div>
-          <div class="landing-guide__journey" data-guide-state="choose">
-            <ol class="landing-guide__steps" role="list">${items.map(({ step, symbol }, index) => `<li data-mkt-reveal>
-              <button class="landing-guide__step" type="button" data-guide-step="${step}" aria-pressed="${index === 0}">
-                <span class="landing-guide__icon" aria-hidden="true">${icon(symbol, 21)}</span>
-                <span class="landing-guide__copy"><strong>${text(`home.steps.${step}.title`)}</strong><span>${text(`home.steps.${step}.body`)}</span></span>
-              </button>
-            </li>`).join('')}</ol>
-            <figure class="landing-guide__art" aria-hidden="true">
-              <img data-guide-art="choose" src="/assets/card-studio/occasion-art/y2k-starlight-closed.webp" width="550" height="510" alt="" loading="lazy" decoding="async" />
-              <div class="landing-guide__preview" data-guide-art="personalize" data-card-photo="${greetingDemoPhoto}" inert>
-                <img src="/assets/card-studio/occasion-art/cherry-post-closed.webp" width="550" height="510" alt="" loading="lazy" decoding="async" />
-                <div class="landing-guide__scene"></div>
-              </div>
-              <img data-guide-art="send" src="/assets/card-studio/occasion-art/cherry-post-closed.webp" width="550" height="510" alt="" loading="lazy" decoding="async" />
-              <span class="landing-guide__send">${icon('send', 28)}</span>
-            </figure>
-          </div>
-          <div class="landing-guide__footer">
-            <a class="landing-button landing-button--secondary" href="/explore" data-link>${text('shell.nav.explore')} ${icon('arrow-up-right', 17)}</a>
-          </div>
+        <div class="landing-heading landing-guide__intro" data-mkt-reveal>
+          <h2 id="home-guide">${text('home.steps.heading')}</h2>
+        </div>
+        <ol class="landing-guide__steps" role="list">${items.map(({ step, art }, index) => `<li data-mkt-reveal>
+          <div class="landing-guide__art landing-guide__art--${step}" aria-hidden="true">${art}</div>
+          <h3><span aria-hidden="true">${String(index + 1).padStart(2, '0')}.</span>${text(`home.steps.${step}.title`)}</h3>
+          <p>${text(`home.steps.${step}.body`)}</p>
+        </li>`).join('')}</ol>
+        <div class="landing-guide__footer">
+          <button class="landing-button landing-button--primary" type="button" data-home-create aria-haspopup="dialog" disabled>${text('home.steps.action')} ${icon('arrow-up-right', 17)}</button>
         </div>
       </div>
     </section>`;
@@ -122,56 +156,15 @@ export function createHomeMarkup({ buttonLink, text, attr, translate }) {
 
   function home() {
     return `${hero()}
-      ${renderTetCollection({ text, attr })}
-      ${renderOccasions({ text, attr, translate })}
       ${renderPurposeShowcase({ text, attr })}
-      ${renderHorizonYear({ text })}
+      ${renderTetCollection({ text, attr })}
+      ${renderInteractiveDemo({ text, attr })}
+      ${renderOccasions({ text, attr, translate })}
       ${steps()}
       <div data-home-featured></div>
       ${faq()}
       ${closing()}`;
   }
 
-  function aboutPage() {
-    const values = [
-      {
-        icon: "heart",
-        title: text("home.about.personal.title"),
-        description:
-          text("home.about.personal.body"),
-      },
-      {
-        icon: "gift",
-        title: text("home.about.experience.title"),
-        description:
-          text("home.about.experience.body"),
-      },
-      {
-        icon: "shield",
-        title: text("home.about.privacy.title"),
-        description:
-          text("home.about.privacy.body"),
-      },
-    ];
-    return `<section class="about-hero"><div class="container about-hero__inner">
-      <div>
-      <span class="eyebrow eyebrow--outlined">${text("home.about.badge")}</span>
-      <h1>${text("home.about.title")}<br><em>${text("home.about.emphasis")}</em></h1>
-      <p>${text("home.about.intro")}</p>
-      ${buttonLink("/explore", text("home.about.explore"))}
-      </div>
-      <div class="design-set__art about-hero__art" data-design-set-art="ivory-romance" data-clear-background aria-hidden="true"></div>
-    </div></section>
-    <section class="section section--white"><div class="container">
-      <div class="section-heading section-heading--center"><span class="eyebrow">${text("home.about.values.badge")}</span><h2>${text("home.about.values.title")} <em>${text("home.about.values.emphasis")}</em></h2><p>${text("home.about.values.body")}</p></div>
-      <div class="about-values">${values.map((value) => `<article class="about-value"><span class="about-value__icon">${icon(value.icon, 25)}</span><h2>${value.title}</h2><p>${value.description}</p></article>`).join("")}</div>
-    </div></section>
-    <section class="section section--cream"><div class="container about-story">
-      <div><span class="eyebrow">${text("home.about.story.badge")}</span><h2>${text("home.about.story.title")}<br><em>${text("home.about.story.emphasis")}</em></h2><p>${text("home.about.story.body")}</p><p>${text("home.about.story.roadmap")}</p></div>
-      <div class="about-story__card"><strong>${text("home.about.story.quote")}</strong><span>${text("home.about.story.byline")}</span></div>
-    </div></section>
-    <section class="section section--white"><div class="container about-cta"><h2>${text("home.about.closing.title")} <em>${text("home.about.closing.emphasis")}</em></h2><p>${text("home.about.closing.body")}</p>${buttonLink("/explore", text("home.about.closing.action"))}</div></section>`;
-  }
-
-  return { home, aboutPage };
+  return { home, aboutPage: () => renderAboutPage({ text }) };
 }

@@ -17,7 +17,6 @@ export function exploreShell(text, catalog = '') {
       <p class="design-sets-page__kicker">${text('designSets.kicker')}</p>
       <h1>${text('designSets.title')}</h1>
       <p class="design-sets-page__lead">${text('designSets.lead')}</p>
-      <a class="landing-text-link" href="/design/new" data-link>${text('studio.space.hero.create')}</a>
       <a class="btn btn--outline" href="/studio/creator" data-explore-creator data-link hidden></a>
     </header>
     <div data-explore-content>${catalog}</div>

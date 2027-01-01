@@ -1,3 +1,8 @@
+## Unreleased - Bỏ link "Tạo thiết kế mới" ở đầu trang Khám phá (2027-01-01)
+
+- Đầu trang Khám phá chỉ còn tiêu đề và câu phụ đề; link "Tạo thiết kế mới" trùng với nút "Tạo mẫu" trên thanh đầu trang (cùng mở `/design/new`) nên được bỏ. Chân trang vẫn giữ link này trong cột "Khám phá".
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+
 ## Unreleased - Chuyển link theo dịp xuống chân trang (2027-01-01)
 
 - Bỏ hàng link "Thiệp chúc sinh nhật · Thiệp mời sinh nhật · Thiệp mời cưới" ở mục "Hôm nay có dịp gì?" của Trang chủ, và hai hàng link dịp/bài viết dưới tiêu đề trang Khám phá.

@@ -110,7 +110,8 @@ async function mountFeaturedDesignSets(host, location, signal) {
     featuredOnly: location === 'home',
     creatorEntry: location === 'explore' && viewer?.role === 'sender'
       ? creatorAccess(viewer, { signal }).catch(() => null) : null,
-    showDrafts: location === 'explore' && Boolean(state.user),
+    // Admin không có Studio nên không hiện mục Thiệp đang chỉnh sửa (link Xem tất cả dẫn vào Studio).
+    showDrafts: location === 'explore' && Boolean(state.user) && state.user.role !== 'admin',
     onUrlChange: location === 'explore' ? updateExploreUrl : undefined,
     featuredIds: placements.map(row => row.setId),
     featuredGroups: Object.fromEntries(placements.map(row => [row.setId, row.groupName])),
@@ -299,7 +300,9 @@ async function finishAuthentication(user, notice, { defaultTarget = "/studio" } 
   const generation = renderGeneration;
   if (generation !== renderGeneration || state.user !== user) return true;
   if (notice) toast(notice);
-  navigate(intent?.path || defaultTarget, { replace: true, guest: intent?.guest });
+  // Admin không có Studio: đăng nhập xong vào thẳng Quản trị.
+  const target = intent?.path || (defaultTarget === '/studio' && user.role === 'admin' ? '/admin' : defaultTarget);
+  navigate(target, { replace: true, guest: intent?.guest });
   return true;
 }
 function mountHome() {
@@ -614,7 +617,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       const user = state.user;
       const { sessionPage, mountSessionInventory } = await import('../features/account/session-inventory.js');
       if (generation !== renderGeneration || state.user !== user) return;
-      showPage(sessionPage());
+      showPage(sessionPage({ admin: state.user?.role === 'admin' }));
       routeController = mountSessionInventory(main.querySelector('[data-session-inventory]'), {
         api, isCurrent: () => generation === renderGeneration && state.user === user,
       });
@@ -625,6 +628,10 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       if (generation !== renderGeneration) return;
       routeController = mountInboxLanding(main, { api, code: id, user: () => state.user, requireLogin, navigate });
       await routeController.ready;
+    } else if (route === 'studio' && state.user?.role === 'admin'
+      && !(segments.length === 1 && new URLSearchParams(location.search).get('login') === 'success')) {
+      // Admin không có Studio (/studio và các trang con): chuyển về Quản trị.
+      return navigate('/admin', { replace: true });
     } else if (route === 'studio' && id === 'creator' && segments[2] === 'statement' && segments.length === 3) {
       if (!requireLogin(location.pathname)) return;
       const flags = await creatorFlags();
@@ -672,6 +679,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       } else {
         if (new URLSearchParams(location.search).get("login") === "success" &&
           await finishAuthentication(state.user, null, { defaultTarget: null })) return;
+        if (state.user.role === 'admin') return navigate('/admin', { replace: true });
         const studioUser = state.user;
         const record = studioUser.role === 'sender' ? await creatorAccess(studioUser).catch(() => null) : null;
         const flags = record?.flags ?? {};

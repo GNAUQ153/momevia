@@ -50,7 +50,8 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
   const newSetQuery = newCatalogSet ? '?' + new URLSearchParams({ new: '1', ...(newSetType && { type: newSetType }),
     ...(newSetSource && { from: newSetSource }) }) : '';
   const loadDesign = () => request(designPath() + newSetQuery);
-  const backPath = catalogPath ? '/admin/studio-catalog' + (listQuery.size ? '?' + listQuery : '') : isGuest ? '/explore' : '/studio';
+  // Admin không có Studio (/studio): thiệp cá nhân của admin quay về Quản trị.
+  const backPath = catalogPath ? '/admin/studio-catalog' + (listQuery.size ? '?' + listQuery : '') : isGuest ? '/explore' : isAdmin ? '/admin' : '/studio';
   const publishLabel = () => message(catalogPath ? 'admin.studioCatalog.publishTemplate'
     : design?.publishedEdit ? 'gift.contentEdit.apply' : 'cardStudio.top.publish');
   // Thiệp admin đã gửi trước đây vẫn sửa nội dung được; bản nháp cá nhân thì không gửi.

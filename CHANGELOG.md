@@ -1,3 +1,10 @@
+## Unreleased - Gỡ Studio khỏi tài khoản admin (2027-01-01)
+
+- Tài khoản admin không còn Studio (`/studio`): mở `/studio` hoặc trang con (`/studio/inbox`, `/studio/card-plan/...`, `/studio/creator`) đều tự chuyển về Quản trị (`/admin`). Đăng nhập xong (email, Google, Zalo) admin vào thẳng `/admin`, trừ khi đang quay lại một trang cụ thể.
+- Bỏ link Studio trong menu tài khoản ("Món quà của tôi") và menu điện thoại của admin; trang Khám phá không hiện mục "Thiệp đang chỉnh sửa" cho admin; nút quay lại trong Studio thiết kế của admin, trang "Đã đăng nhập", trang xác minh email và trang Phiên đăng nhập dẫn về Quản trị.
+- Thiệp nháp và thiệp đã gửi admin tự tạo trước đây vẫn còn trong dữ liệu, chỉ không có chỗ xem trên giao diện. Tài khoản người gửi không đổi.
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+
 ## Unreleased - Đăng nhập và Đăng ký đồng bộ giao diện Tết với Trang chủ, Khám phá, Giới thiệu (2027-01-01)
 
 - Trong mùa Tết (đến hết 21/2/2027), `/login` và `/register` dùng chung header kem có viền hoa văn, thanh thông báo đỏ có mây vàng và nút "Đăng nhập" đỏ như Trang chủ, Khám phá, Giới thiệu; trước đó hai trang này dùng header Tết phụ và nền hồng tím.

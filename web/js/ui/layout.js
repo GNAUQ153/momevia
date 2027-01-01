@@ -234,7 +234,6 @@ export function createLayout({ state, header, footer, loadExplorePreview }) {
       </div>
       <div class="account-menu" id="account-menu" hidden>
         <div class="account-menu__meta"><strong>${e(state.user.name)}</strong><span>${text("common.roles.admin")}</span></div>
-        <a href="/studio" data-link>${icon("layers", 16)} ${text("shell.nav.myGifts")}</a>
         <a href="/account-sessions" data-link>${icon("shield", 16)} ${text("shell.pages.accountSessions")}</a>
         <a href="/privacy-center" data-link>${icon("shield", 16)} ${text("privacyCenter.title")}</a>
         <button type="button" data-action="logout">${icon("log-out", 16)} ${text("shell.nav.signOut")}</button>
@@ -276,7 +275,7 @@ export function createLayout({ state, header, footer, loadExplorePreview }) {
         signedIn
           ? `<div class="account-menu" id="account-menu" hidden>
         <div class="account-menu__meta"><strong>${e(state.user.name)}</strong><span>${text(state.user.role === "admin" ? "common.roles.admin" : "common.roles.sender")}</span></div>
-        <a href="/studio" data-link>${icon("layers", 16)} ${text("shell.nav.myGifts")}</a>
+        ${state.user.role === "admin" ? "" : `<a href="/studio" data-link>${icon("layers", 16)} ${text("shell.nav.myGifts")}</a>`}
         <a href="/account-sessions" data-link>${icon("shield", 16)} ${text("shell.pages.accountSessions")}</a>
         ${state.user.role === "admin" ? "" : `<a href="/support" data-link>${icon("message-circle", 16)} ${text("support.inbox")}</a>`}
         <a href="/privacy-center" data-link>${icon("shield", 16)} ${text("privacyCenter.title")}</a>
@@ -286,9 +285,8 @@ export function createLayout({ state, header, footer, loadExplorePreview }) {
       }
       <nav class="mobile-nav" id="mobile-nav" hidden ${attr("aria-label", "shell.nav.main")}>
         ${mobileLinks.join("")}
-        ${signedIn
-          ? `<a href="/studio" data-link>${text("shell.nav.studio")}</a><a href="/privacy-center" data-link>${text("privacyCenter.title")}</a>`
-          : ''}
+        ${signedIn && state.user.role !== "admin" ? `<a href="/studio" data-link>${text("shell.nav.studio")}</a>` : ''}
+        ${signedIn ? `<a href="/privacy-center" data-link>${text("privacyCenter.title")}</a>` : ''}
         ${signedIn ? `<a href="/account-sessions" data-link>${text("shell.pages.accountSessions")}</a>` : ""}
         ${signedIn && state.user.role !== "admin" ? `<a href="/support" data-link>${text("support.inbox")}</a>` : ""}
         ${state.user?.role === 'admin' ? `<a href="/admin" data-link>${text("shell.nav.moderation")}</a>` : ''}

@@ -4,9 +4,10 @@ const limit = 50;
 const date = value => text('accountSessions.date', { date: { format: 'date', value, options: { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' } } });
 const validDate = value => typeof value === 'string' && Number.isFinite(Date.parse(value));
 
-export function sessionPage() {
+// Admin không có Studio: link quay lại dẫn về Quản trị.
+export function sessionPage({ admin = false } = {}) {
   return `<section class="legal-hero"><div class="container"><h1>${text('shell.pages.accountSessions')}</h1><p>${text('accountSessions.intro')}</p></div></section>
-  <section class="legal-body"><div class="container session-inventory"><a href="/studio" data-link>${text('shell.nav.studio')}</a><div data-session-inventory aria-live="polite"></div></div></section>`;
+  <section class="legal-body"><div class="container session-inventory">${admin ? `<a href="/admin" data-link>${text('shell.nav.moderation')}</a>` : `<a href="/studio" data-link>${text('shell.nav.studio')}</a>`}<div data-session-inventory aria-live="polite"></div></div></section>`;
 }
 
 const validRef = value => typeof value === 'string' && value.length === 64 && /^[a-f0-9]{64}$/.test(value);

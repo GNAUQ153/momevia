@@ -223,8 +223,11 @@ onLocaleChange(updatePageMetadata);
 
 function syncExploreIntro() {
   const cardType = new URLSearchParams(location.search).get('cardType');
-  main.querySelector('.design-sets-page__header')?.toggleAttribute('hidden',
-    cardType === 'greeting' || cardType === 'invitation');
+  const filtered = cardType === 'greeting' || cardType === 'invitation';
+  const header = main.querySelector('.design-sets-page__header');
+  if (!header) return;
+  header.classList.toggle('design-sets-page__header--filtered', filtered);
+  setText(header.querySelector('h1'), filtered ? message(`shell.nav.exploreMenu.${cardType}`) : message('designSets.title'));
 }
 
 function updateExploreUrl({ cardTypeChanged } = {}) {

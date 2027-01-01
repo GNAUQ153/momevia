@@ -48,9 +48,13 @@ export async function runHomeBrowser(base) {
           assert.equal(await page.locator('html').getAttribute('lang'), language);
           assert.equal(await page.locator('#announcement').textContent(), messages['home.tet.announcement']);
           assert.equal(await page.locator('.landing-collection, .mkt-journey, .landing-personalize').count(), 0);
-          const guide = page.locator('.landing-guide__journey');
-          assert.equal(await guide.locator('li').count(), 3);
-          assert.equal(await guide.getAttribute('data-guide-state'), 'choose');
+          const guide = page.locator('.landing-guide__steps');
+          const steps = guide.locator(':scope > li');
+          assert.equal(await steps.count(), 3);
+          for (const [index, key] of ['choose', 'personalize', 'send'].entries()) {
+            assert((await steps.nth(index).locator('h3').textContent()).includes(messages[`home.steps.${key}.title`]));
+            assert.equal(await steps.nth(index).locator('p').textContent(), messages[`home.steps.${key}.body`]);
+          }
           // Đầu trang chỉ có nút hỗ trợ; nút Lên đầu trang ẩn cho đến khi cuộn xuống.
           assert.equal(await page.locator('.site-tools button:not([hidden])').count(), 1);
           const art = hero.locator('.tet-hero__art');
@@ -217,6 +221,7 @@ export async function runHomeBrowser(base) {
             // Chuột còn nằm trên liên kết vừa bấm nên menu theo dịp có thể mở lại; rời chuột để menu đóng.
             await page.mouse.move(10, 600);
             await exploreMenu.waitFor({ state: 'hidden' });
+            await verifyPublishedCatalogSize(page, sets.length);
             await page.locator('.design-sets-filters [type="reset"]').click();
             await page.waitForURL(new URL('/explore', base).href);
             assert.equal(await page.locator('[name="cardType"]:checked').count(), 0);
@@ -229,16 +234,22 @@ export async function runHomeBrowser(base) {
           await collection.waitFor({ state: 'visible' });
           assert.equal(await collection.locator('.tet-collection__card, .tet-collection__placeholder').count(), 8);
           assert.equal(await collection.locator('a[href="/design/new?selectedSet=tet-homecoming"]').count(), 1);
-          const personalize = guide.locator('[data-guide-step="personalize"]');
-          await personalize.click();
-          assert.equal(await guide.getAttribute('data-guide-state'), 'personalize');
-          assert.equal(await personalize.getAttribute('aria-pressed'), 'true');
-          const guidePreview = guide.locator('[data-guide-art="personalize"][data-preview-ready]');
-          const guidePhoto = guidePreview.locator('[data-item="card"] .cs-photo__window img');
-          assert.equal(await guidePhoto.getAttribute('src'), await guidePreview.getAttribute('data-card-photo'));
-          await guidePhoto.evaluate((image) => image.decode());
-          await guide.locator('[data-guide-step="send"]').press('Enter');
-          assert.equal(await guide.getAttribute('data-guide-state'), 'send');
+          await guide.scrollIntoViewIfNeeded();
+          const guideImages = guide.locator('img');
+          assert.equal(await guideImages.count(), 4);
+          for (const image of await guideImages.all()) {
+            await image.scrollIntoViewIfNeeded();
+            await image.evaluate(node => node.decode());
+          }
+          const [chooseBox, personalizeBox, sendBox] = await Promise.all(
+            [0, 1, 2].map(index => steps.nth(index).boundingBox()),
+          );
+          if (width === 1440) {
+            assert.equal(chooseBox.y, personalizeBox.y);
+            assert.equal(personalizeBox.y, sendBox.y);
+          } else {
+            assert(chooseBox.y < personalizeBox.y && personalizeBox.y < sendBox.y);
+          }
           // Nút Hero mở popup chọn loại dùng chung với mọi nút tạo thiệp; mỗi loại dẫn tới trang trống.
           const choices = page.locator('dialog.create-dialog');
           await primary.click();
@@ -287,7 +298,17 @@ export async function runHomeBrowser(base) {
         await page.goto(base + '/#how-it-works');
         await waitForHowHeading(page);
         // Khám phá mở trang bộ thiết kế; quay lại giữ trang chủ.
-        await page.locator('.landing-guide__footer a[href="/explore"]').click();
+        const guideAction = page.locator('.landing-guide__footer [data-home-create]');
+        await guideAction.press('Enter');
+        const guideChoices = page.locator('dialog.create-dialog[open]');
+        await guideChoices.waitFor();
+        for (const mode of ['greeting', 'invitation']) {
+          assert.equal(await guideChoices.locator(`[data-mode="${mode}"]`).getAttribute('href'), '/design/new?type=' + mode);
+        }
+        await page.keyboard.press('Escape');
+        await guideChoices.waitFor({ state: 'hidden' });
+        assert(await guideAction.evaluate(node => node === node.ownerDocument.activeElement));
+        await page.locator('.tet-hero [data-home-explore]').click();
         await page.waitForURL(new URL('/explore', base).href);
         await verifyPublishedCatalogSize(page, sets.length);
         await page.locator('.design-sets-page .cs-env.is-open').first().waitFor({ state: 'attached' });

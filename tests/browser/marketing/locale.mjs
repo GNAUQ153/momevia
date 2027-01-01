@@ -97,7 +97,7 @@ export async function runLocaleBrowser(base) {
       row: 72,
       gap: '10px',
       nav: '15px',
-      active: '600',
+      active: '800',
       other: '500',
       button: '14px',
       locale: '14px',

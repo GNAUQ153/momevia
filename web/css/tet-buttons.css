@@ -20,6 +20,12 @@ html[data-color-mode="dark"] {
   --tet-action-focus: #f5c86d;
 }
 
+/* Keep primary share actions distinct from their dark dialog surfaces. */
+html[data-color-mode="dark"] :is(.success-card, .social-panel) {
+  --tet-action-fill: #c43d4f;
+  --tet-action-hover: #c03b49;
+}
+
 html body :is(button, input[type="button"], input[type="reset"], input[type="submit"], [role="button"], .btn, .app-button, .landing-button, .floating-tool) {
   border-color: var(--tet-action-border);
 }
@@ -47,4 +53,8 @@ html:root :is(body, #main, #site-header):not([hidden]) :is(.btn--dark, .landing-
 
 html:root :is(body, #main, #site-header):not([hidden]) :is(.btn--outline, .btn--light, .landing-button--secondary, .cs-button:not(.is-primary), .color-mode-toggle, .nav-toggle, .floating-tool--top):hover:not(:where(:disabled, [aria-disabled="true"], .is-danger, .admin-sale__danger)) {
   background-color: var(--tet-action-soft-hover);
+}
+
+html[data-color-mode="dark"] :is(#main .success-card, #modal-root .social-panel) .btn--dark:hover:not(:disabled) {
+  color: var(--tet-action-ink);
 }

@@ -1,3 +1,9 @@
+## Unreleased - Giao diện Tết Đinh Mùi và trải nghiệm tạo thiệp (2027-01-01)
+
+- Cập nhật trang chủ Tết với phần giới thiệu thiệp mời, thiệp chúc, thiệp tương tác dùng thử và hướng dẫn tạo thiệp trong ba bước.
+- Làm mới trang Về chúng tôi, hộp thoại chọn loại thiệp và màu sắc thanh điều hướng ở chế độ sáng và tối.
+- Thêm viền hồi văn trong Card Studio. Trình phát đĩa than gọn hơn, hỗ trợ tua lùi hoặc tiến 5 giây. Máy chủ hỗ trợ tải từng phần tệp nhạc để tua khi phát.
+
 ## Unreleased - Studio trên màn hình thu gọn (2027-01-01)
 
 - Khi xoay ngang, thu gọn bảng để chuyển công cụ sang cạnh thiệp. Tab đang chọn vẫn hiện khi thay đổi chiều rộng. Thư viện sticker chừa vùng thao tác và giữ nút thêm trang trong tầm nhìn.

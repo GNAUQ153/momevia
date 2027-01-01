@@ -8,8 +8,6 @@ import { renderPurposeArt } from '../shared/marketing/home-sections.js';
 // thay vì chuyển sang trang chọn loại thiệp. Chọn xong đi thẳng vào Studio với đúng loại (và bộ thiết kế).
 // Cùng thứ tự với trang chọn loại thiệp: thiệp chúc (tông hồng) rồi thiệp mời (tông xanh).
 const MODES = ['greeting', 'invitation'];
-// Minh họa phong thư của từng loại (cùng ảnh với menu Thiệp chúc/Thiệp mời trên thanh điều hướng).
-const ART = { greeting: 'cherry-post', invitation: 'editorial-noir' };
 const SET_PATTERN = /^[a-z0-9][a-z0-9_-]{0,79}$/;
 
 // Link vào Studio cần hỏi loại thiệp: /design/new (không có ?type) và "Dùng bộ này" (?selectedSet=).

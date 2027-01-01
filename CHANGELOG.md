@@ -1,3 +1,15 @@
+## Unreleased - Tài nguyên Card Studio trong admin: chọn nhiều mục, kiểm tra nơi đang dùng trước khi ẩn (2027-01-01)
+
+- Bảng `/admin/studio-resources` có cột ô chọn và ô "chọn cả trang". Mục đã chọn vẫn giữ khi chuyển trang; đổi bộ lọc hoặc tab loại thì bỏ chọn hết để không thao tác nhầm trên mục không còn thấy.
+- Khi có mục được chọn, hiện thanh "Đã chọn N tài nguyên" với các nút Xuất bản / Ẩn / Hiện lại kèm số mục phù hợp từng thao tác, và nút "Bỏ chọn". Mục không hợp với thao tác được bỏ qua và báo trước.
+- Bảng xác nhận liệt kê các mục sẽ đổi. Không còn ô chọn lý do: bấm "Xác nhận" thì hỏi lại "Chắc chắn ẩn N tài nguyên?" để admin chốt lần hai, có nút "Quay lại". Nhật ký audit ghi lý do "Điều chỉnh vận hành" cho thao tác hàng loạt.
+- Trước khi ẩn (cả hàng loạt lẫn nút Ẩn trên từng hàng) trang kiểm tra nơi đang dùng và hiện số mẫu thiệp, bản nháp, thiệp đã gửi cho từng tài nguyên. Kèm ghi chú: chỉ gỡ khỏi danh sách chọn trong Card Studio, thiệp đã tạo, bản nháp và mẫu thiệp đang dùng không bị ảnh hưởng. Nút xác nhận ẩn chỉ bật sau khi kiểm tra xong (lỗi kiểm tra vẫn cho tiếp tục).
+- Sau khi chạy, trang báo kết quả từng mục. Mục đã bị người khác sửa trước đó được bỏ qua và báo lại, không ghi đè.
+- Trang chi tiết tài nguyên thêm "Người cập nhật cuối" và "Nguồn và giấy phép"; lịch sử phiên bản hiện tên người sửa (không xem được danh sách quản trị viên thì hiện mã tài khoản).
+- API mới: `POST /api/designs/admin/studio-catalog/bulk/resource/{publish|hide|restore}` (tối đa 100 mục, mỗi mục có `expectedRevision` riêng, một lý do audit, trả kết quả từng mục) và `POST /api/designs/admin/studio-resources/usage` (đếm nơi đang dùng cho nhiều tài nguyên trong một lần đọc).
+- Test: ẩn hàng loạt không chặn thiệp và bản nháp đã dùng tài nguyên đó, chỉ chặn lần chọn mới.
+- Triển khai: đổi cả backend và frontend, không có migration. Deploy Railway trước, rồi upload Hostinger.
+
 ## Unreleased - Trang Tài nguyên Card Studio trong admin: bảng phẳng, tab theo loại, phân trang đầy đủ (2027-01-01)
 
 - `/admin/studio-resources` chuyển từ danh sách thẻ bo góc sang bảng phẳng (chỉ đường kẻ mảnh giữa các hàng), mỗi hàng còn khoảng 45px; tên và mã tài nguyên cùng một dòng, tiêu đề trang nhỏ lại, bộ lọc gọn trên một hàng.

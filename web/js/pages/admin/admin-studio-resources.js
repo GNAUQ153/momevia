@@ -48,6 +48,19 @@ const requestError = error => `<p role="alert">${error.messageKey ? text(error.m
 const price = value => Number.isInteger(value) && value >= 0 ? priceText(value) : copy('commerce.unset');
 const pricingDiffers = item => item.publishedRevision != null &&
   (item.draft.priceVnd ?? null) !== (item.published?.priceVnd ?? null);
+// Thao tác hàng loạt: mỗi lần tối đa 100 mục (khớp giới hạn của máy chủ).
+const bulkActions = ['publish', 'hide', 'restore'];
+const bulkLimit = 100;
+// Thao tác hàng loạt không hỏi lý do: nhật ký audit ghi sẵn "Điều chỉnh vận hành", admin chỉ cần xác nhận hai lần.
+const bulkReason = 'operational_correction';
+const draftChanged = item => item.publishedRevision != null && JSON.stringify(item.draft) !== JSON.stringify(item.published);
+// Xuất bản hàng loạt chỉ áp dụng cho bản nháp mới hoặc mục có chỉnh sửa chưa xuất bản.
+const bulkFits = (item, action) => action === 'hide' ? item.status === 'published'
+  : action === 'restore' ? item.status === 'hidden'
+  : Boolean(item.draft.definition) && (item.status === 'draft' || draftChanged(item));
+const usageCount = entry => Number(entry?.matching) || 0;
+const inUse = entry => entry.capability === 'studio' && (entry.sets?.length > 0 || usageCount(entry.drafts) > 0 || usageCount(entry.publications) > 0);
+const usageLine = entry => copy('bulk.usageLine', { sets: entry.sets?.length ?? 0, drafts: usageCount(entry.drafts), publications: usageCount(entry.publications) });
 const catalogActions = item => [
   item.status === 'published' ? 'hide' : item.status === 'hidden' ? 'restore' : null,
   item.draft.definition ? 'publish' : null,
@@ -116,7 +129,7 @@ function rowPrice(item, writable) {
 // Trạng thái dạng huy hiệu màu kèm biểu tượng, phiên bản gọn "v3" và nhãn khi bản nháp khác bản đang xuất bản.
 function statusMarkup(item) {
   const [tone, glyph] = statusBadges[item.status] ?? [];
-  const changed = item.status !== 'draft' && item.publishedRevision != null && JSON.stringify(item.draft) !== JSON.stringify(item.published);
+  const changed = item.status !== 'draft' && draftChanged(item);
   return `<span class="admin-status${tone ? ' admin-status--' + tone : ''}" data-status="${e(item.status)}">${glyph ? icon(glyph, 13) : ''}${catalogCopy('status.' + item.status)}</span>
     <span class="resource-version" ${attr('title', 'admin.studioResources.list.version', { revision: item.revision })}>v${item.revision}</span>
     ${changed ? `<small class="resource-changed">${catalogCopy('unpublishedEdits')}</small>` : ''}`;
@@ -128,15 +141,17 @@ function sortHeader(column, label, sort, cls) {
   return `<th scope="col" class="${cls}" aria-sort="${state}"><button type="button" data-resource-sort="${column}">${label} ${icon('chevron-down', 14)}</button></th>`;
 }
 
-function resourceList({ items, pagination }, { selectedId, writable, canCommand, query }) {
+function resourceList({ items, pagination }, { selectedId, writable, canCommand, query, chosen }) {
   if (!items.length) return `<p class="admin-empty">${icon('inbox', 22)} ${text('adminLibrary.empty')}</p>`;
   // Đang xem một loại thì bỏ cột Loại cho bảng gọn hơn.
   const showType = !query.resourceType;
-  const columns = 5 + Number(showType) + Number(pricing);
+  const columns = 5 + Number(showType) + Number(pricing) + Number(canCommand);
+  const pickAll = canCommand ? `<th scope="col" class="resource-pick-cell"><input type="checkbox" data-resource-pick-page
+    ${attr('aria-label', 'admin.studioResources.bulk.pickPage')}></th>` : '';
   return `${pricing ? `<p class="resource-price-note" id="resource-price-note">${copy('inlinePriceHelp')}</p>` : ''}
     <div class="admin-table-scroll"><table class="admin-table admin-resource-table">
     <caption>${copy('comparison.caption')}</caption>
-    <thead><tr><th scope="col" class="resource-preview-cell">${copy('comparison.sample')}</th>
+    <thead><tr>${pickAll}<th scope="col" class="resource-preview-cell">${copy('comparison.sample')}</th>
       ${sortHeader('name', copy('nameColumn'), query.sort, 'resource-name-cell')}
       ${showType ? `<th scope="col" class="resource-type-cell is-optional">${catalogCopy('resourceType')}</th>` : ''}
       ${pricing ? `<th scope="col" class="resource-price-cell">${copy('commerce.priceField')}</th>` : ''}
@@ -147,7 +162,10 @@ function resourceList({ items, pagination }, { selectedId, writable, canCommand,
       const actions = canCommand ? catalogActions(item) : [];
       const publishChanged = actions[0] !== 'publish' && actions.includes('publish') &&
         JSON.stringify(item.draft) !== JSON.stringify(item.published);
-      return `<tr class="admin-resource-row">
+      const picked = chosen.has(item.id);
+      const pick = canCommand ? `<td class="resource-pick-cell"><input type="checkbox" data-resource-pick="${e(item.id)}"${picked ? ' checked' : ''}
+        ${attr('aria-label', 'admin.studioResources.bulk.pick', { name: item.draft.name[currentLocale()] })}></td>` : '';
+      return `<tr class="admin-resource-row${picked ? ' is-picked' : ''}">${pick}
         <td class="resource-preview-cell"><div class="admin-resource-compare__sample" data-resource-sample="${e(item.id)}"></div></td>
         <th scope="row" class="resource-name-cell"><strong>${local(item.draft.name)}</strong><small>${e(item.id)}</small></th>
         ${showType ? `<td class="resource-type-cell is-optional">${catalogCopy('resource.' + item.draft.resourceType)}</td>` : ''}
@@ -193,6 +211,8 @@ function detailMarkup(item, writable, reasons) {
       <div><dt>${catalogCopy('revision')}</dt><dd>${item.revision}</dd></div>
       <div><dt>${copy('publishedVersion')}</dt><dd>${item.publishedRevision ?? text('common.values.noData')}</dd></div>
       ${item.revision > 1 && item.updatedAt ? `<div><dt>${copy('lastChanged')}</dt><dd>${date(item.updatedAt)}</dd></div>` : ''}
+      <div><dt>${copy('lastActor')}</dt><dd data-resource-last-actor>…</dd></div>
+      <div><dt>${copy('rightsSummary')}</dt><dd>${rightsSummary(rights)}</dd></div>
       ${pricing ? `<div><dt>${copy(pricingDiffers(item) ? 'commerce.draftPrice' : 'commerce.price')}</dt><dd>${price(draft.priceVnd)}</dd></div>` : ''}
       ${pricing && pricingDiffers(item) ? `<div><dt>${copy('commerce.publishedPrice')}</dt><dd>${price(item.published?.priceVnd)}</dd></div>` : ''}
       ${draft.definition?.version ? `<div><dt>${copy('assetVersion')}</dt><dd>${e(draft.definition.version)}</dd></div>` : ''}
@@ -382,12 +402,57 @@ function usageMarkup(data) {
     ${data.setsLimited ? `<p>${copy('setsLimited')}</p>` : ''}`;
 }
 
+// Tóm tắt nguồn gốc để người duyệt thấy ngay mục nào còn thiếu giấy phép.
+function rightsSummary(rights) {
+  const parts = [rights.license, rights.author].filter(Boolean).map(value => e(value));
+  const source = /^https?:\/\//i.test(rights.sourceUrl ?? '')
+    ? `<a href="${e(rights.sourceUrl)}" target="_blank" rel="noopener noreferrer">${catalogCopy('rightsSource')}</a>` : '';
+  return parts.length || source ? [...parts, source].filter(Boolean).join(' · ') : copy('rightsMissing');
+}
+
+// Tên tài nguyên trong bảng xác nhận: hiện vài mục đầu, phần còn lại gộp thành "và N tài nguyên khác".
+function nameList(items, limit = 6) {
+  const shown = items.slice(0, limit).map(item => `<li>${local(item.draft.name)}</li>`).join('');
+  const more = items.length > limit ? `<li>${copy('bulk.more', { count: items.length - limit })}</li>` : '';
+  return `<ul class="admin-resource-bulk__names">${shown}${more}</ul>`;
+}
+
+// Kết quả kiểm tra phụ thuộc trước khi ẩn nhiều tài nguyên: liệt kê mục đang được dùng và số lượng ở từng nơi.
+function bulkUsageMarkup(data, items) {
+  const names = new Map(items.map(item => [item.id, item.draft.name]));
+  const used = data.items.filter(inUse);
+  const skipped = data.items.filter(entry => entry.capability !== 'studio').length;
+  const limited = data.items.some(entry => entry.drafts?.limited || entry.publications?.limited);
+  const offline = data.items.some(entry => entry.capability === 'studio' && entry.status !== 'available');
+  const rows = used.slice(0, 10).map(entry => `<li><strong>${local(names.get(entry.id))}</strong> <span>${usageLine(entry)}</span></li>`).join('');
+  return `${used.length ? `<p>${copy('bulk.usedCount', { count: used.length, total: data.items.length })}</p>
+      <ul class="admin-resource-bulk__usage">${rows}${used.length > 10 ? `<li>${copy('bulk.more', { count: used.length - 10 })}</li>` : ''}</ul>`
+    : `<p>${copy('bulk.unused')}</p>`}
+    ${skipped ? `<p>${copy('bulk.notChecked', { count: skipped })}</p>` : ''}
+    ${offline ? `<p>${copy('usageStorageUnavailable')}</p>` : ''}
+    ${limited ? `<p>${copy('bulk.sampleNote')}</p>` : ''}
+    ${data.setsLimited ? `<p>${copy('setsLimited')}</p>` : ''}`;
+}
+
+// Dòng phụ thuộc trong ô ẩn nhanh của một hàng.
+function inlineUsageMarkup(data) {
+  if (data.capability !== 'studio') return '';
+  return inUse(data) ? `${copy('bulk.inUse')} ${usageLine(data)}` : copy('bulk.unusedOne');
+}
+
+function bulkFailureReason(result) {
+  return result.status === 409 ? copy('bulk.conflict') : text(result.messageKey ?? 'errors.server');
+}
+
 export function mountAdminStudioResources(main, { api }) {
   const life = new AbortController();
   const { signal } = life;
   let listing, activeDetail, selected, reasons = [], saving = false, uploadTrigger, listPage = 1, searchTimer;
   let view = 'browse', previousView = 'browse', inlineSelection, inlineSaving = false, stopAudio;
   let listed = new Map();
+  // Mục đã chọn giữ qua các trang (mã → bản ghi mới nhất đã thấy); đổi bộ lọc hay loại thì bỏ chọn hết.
+  const chosen = new Map();
+  let bulkReady = false, bulkTarget = null, bulkRequest, bulkSaving = false, actorNames;
   // Bộ lọc, sắp xếp, cỡ trang và trang hiện tại nằm trên URL: tải lại hoặc gửi link vẫn giữ nguyên cách xem.
   const params = new URLSearchParams(location.search);
   const pick = (list, value, fallback = '') => list.includes(value) ? value : fallback;
@@ -427,6 +492,8 @@ export function mountAdminStudioResources(main, { api }) {
         <label class="admin-resource-size"><span>${text('admin.gifts.pageSize')}</span>
           <select name="size" data-resource-size>${pageSizes.map(value => `<option value="${value}"${selectedAttr(value, query.size)}>${value}</option>`).join('')}</select></label>
       </div>
+      <div class="admin-resource-bulk" data-resource-bulk role="region" ${attr('aria-label', 'admin.studioResources.bulk.region')} hidden></div>
+      <div id="admin-resource-bulk-panel" data-resource-bulk-panel hidden></div>
       <div role="status" data-resource-storage></div>
       <p role="status" data-resource-audio-error></p>
       <p role="status" data-resource-command-status></p>
@@ -445,6 +512,8 @@ export function mountAdminStudioResources(main, { api }) {
   const sizeSelect = main.querySelector('[data-resource-size]');
   const tabs = main.querySelector('.admin-resource-tabs');
   const browse = main.querySelector('[data-resource-browse]');
+  const bulkBar = main.querySelector('[data-resource-bulk]');
+  const bulkPanel = main.querySelector('[data-resource-bulk-panel]');
   const uploadHost = main.querySelector('[data-resource-upload-panel]');
   const uploadButton = main.querySelector('.admin-resource-toolbar [data-resource-upload]');
   const path = id => catalogPath + '/resource/' + encodeURIComponent(id);
@@ -504,6 +573,7 @@ export function mountAdminStudioResources(main, { api }) {
 
   async function load(page = 1, pendingPrices = new Map()) {
     listing?.abort();
+    inlineSelection?.usage?.abort();
     inlineSelection = null;
     const request = listing = new AbortController();
     audioError.replaceChildren();
@@ -526,8 +596,13 @@ export function mountAdminStudioResources(main, { api }) {
       upload.setAvailable(result.storage.available);
       uploadButton.disabled = !result.storage.available;
       listed = new Map(result.items.map(item => [item.id, item]));
+      bulkReady = result.storage.available && reasons.length > 0;
+      if (!bulkReady) chosen.clear();
+      // Mục đã chọn có mặt ở trang này thì lấy bản mới nhất (phiên bản mới) để thao tác hàng loạt không bị lệch.
+      for (const item of result.items) if (chosen.has(item.id)) chosen.set(item.id, item);
       list.innerHTML = resourceList(result, { selectedId: selected?.id, writable: result.storage.available,
-        canCommand: result.storage.available && reasons.length > 0, query });
+        canCommand: bulkReady, query, chosen });
+      renderBulk();
       for (const form of list.querySelectorAll('[data-row-price]')) {
         const pending = pendingPrices.get(form.dataset.rowPrice);
         if (pending && pending.revision === form.dataset.revision) {
@@ -547,6 +622,164 @@ export function mountAdminStudioResources(main, { api }) {
       }
     }
   }
+
+  // Thanh thao tác hàng loạt: số mục đã chọn và nút cho từng thao tác có mục phù hợp.
+  function renderBulk() {
+    const items = [...chosen.values()];
+    bulkBar.hidden = !items.length;
+    if (items.length) {
+      const counts = bulkActions.map(action => [action, items.filter(item => bulkFits(item, action)).length]).filter(([, count]) => count > 0);
+      bulkBar.innerHTML = `<p><strong>${copy('bulk.selected', { count: items.length })}</strong></p>
+        <div class="admin-resource-bulk__actions">
+          ${counts.map(([action, count]) => button(copy('bulk.action.' + action, { count }),
+            `type="button" data-resource-bulk-action="${action}" aria-controls="admin-resource-bulk-panel" aria-expanded="false"`)).join('')}
+          ${button(copy('bulk.clear'), 'type="button" data-resource-bulk-clear')}
+        </div>`;
+    } else bulkBar.replaceChildren();
+    const boxes = [...list.querySelectorAll('[data-resource-pick]')];
+    for (const box of boxes) {
+      box.checked = chosen.has(box.dataset.resourcePick);
+      box.closest('tr').classList.toggle('is-picked', box.checked);
+    }
+    const pageBox = list.querySelector('[data-resource-pick-page]');
+    if (pageBox) {
+      const on = boxes.filter(box => box.checked).length;
+      pageBox.checked = on > 0 && on === boxes.length;
+      pageBox.indeterminate = on > 0 && on < boxes.length;
+    }
+  }
+
+  function closeBulk() {
+    if (bulkSaving) return;
+    bulkRequest?.abort();
+    bulkRequest = null;
+    bulkTarget = null;
+    bulkPanel.hidden = true;
+    bulkPanel.replaceChildren();
+    for (const control of bulkBar.querySelectorAll('[data-resource-bulk-action]')) control.setAttribute('aria-expanded', 'false');
+  }
+
+  function clearChosen() {
+    chosen.clear();
+    closeBulk();
+    renderBulk();
+  }
+
+  // Khoá vùng duyệt trong lúc gửi lệnh hàng loạt để danh sách chọn không đổi giữa chừng.
+  function lockBrowse(locked) {
+    for (const node of [tabs, filters, bulkBar, list, sizeSelect]) node.inert = locked;
+  }
+
+  async function checkUsage(items, requestSignal) {
+    const host = bulkPanel.querySelector('[data-resource-bulk-usage]');
+    try {
+      const data = await api.post(resourcePath + '/usage', { ids: items.map(item => item.id) }, { signal: requestSignal });
+      if (!requestSignal.aborted) host.innerHTML = bulkUsageMarkup(data, items);
+    } catch {
+      if (!requestSignal.aborted) host.innerHTML = `<p role="alert">${copy('bulk.checkError')}</p>`;
+    } finally {
+      // Kiểm tra xong (kể cả lỗi) mới cho xác nhận ẩn, để người duyệt kịp đọc nơi đang dùng.
+      if (!requestSignal.aborted) bulkPanel.querySelector('[data-resource-bulk-step="first"] [type="submit"]').disabled = false;
+    }
+  }
+
+  function openBulk(action) {
+    const all = [...chosen.values()];
+    const items = all.filter(item => bulkFits(item, action));
+    if (!items.length || !reasons.length || bulkSaving) return;
+    bulkRequest?.abort();
+    const request = bulkRequest = new AbortController();
+    const tooMany = items.length > bulkLimit;
+    const hide = action === 'hide';
+    bulkTarget = { action, items };
+    for (const control of bulkBar.querySelectorAll('[data-resource-bulk-action]'))
+      control.setAttribute('aria-expanded', String(control.dataset.resourceBulkAction === action));
+    bulkPanel.hidden = false;
+    bulkPanel.innerHTML = `<form class="admin-resource-bulk__panel" data-resource-bulk-form aria-labelledby="admin-resource-bulk-title">
+      <h2 id="admin-resource-bulk-title" tabindex="-1">${copy('bulk.title.' + action, { count: items.length })}</h2>
+      ${nameList(items)}
+      ${all.length > items.length ? `<p>${copy('bulk.skipped', { count: all.length - items.length })}</p>` : ''}
+      ${hide ? `<div class="admin-resource-bulk__check" data-resource-bulk-usage aria-live="polite"><p role="status">${copy('bulk.checking')}</p></div>
+        <p class="admin-resource-bulk__note">${copy('bulk.hideNote')}</p>` : ''}
+      ${tooMany ? `<p role="alert">${copy('bulk.tooMany', { limit: bulkLimit })}</p>` : ''}
+      <div class="admin-resource-bulk__buttons" data-resource-bulk-step="first">
+        ${button(copy('bulk.confirm.' + action), `type="submit"${tooMany || hide ? ' disabled' : ''}`, 'dark')}
+        ${button(copy('bulk.cancel'), 'type="button" data-resource-bulk-cancel')}
+      </div>
+      <div class="admin-resource-bulk__ask" data-resource-bulk-step="final" hidden>
+        <p id="admin-resource-bulk-ask"><strong>${copy('bulk.ask.' + action, { count: items.length })}</strong></p>
+        <div class="admin-resource-bulk__buttons">
+          ${button(copy('bulk.title.' + action, { count: items.length }), 'type="submit" aria-describedby="admin-resource-bulk-ask"', 'dark')}
+          ${button(copy('bulk.back'), 'type="button" data-resource-bulk-back')}
+        </div>
+      </div>
+      <div data-resource-bulk-error></div>
+    </form>`;
+    bulkPanel.querySelector('h2').focus();
+    if (hide && !tooMany) void checkUsage(items, request.signal);
+  }
+
+  async function submitBulk(event) {
+    const form = event.target;
+    if (!form.matches('[data-resource-bulk-form]')) return;
+    event.preventDefault();
+    if (!bulkTarget || bulkSaving) return;
+    const { action, items } = bulkTarget;
+    if (!reasons.length || items.length > bulkLimit) return;
+    const first = form.querySelector('[data-resource-bulk-step="first"]');
+    const final = form.querySelector('[data-resource-bulk-step="final"]');
+    // Bước 1: hỏi lại để admin chốt; chỉ bước 2 mới gửi lệnh.
+    if (final.hidden) {
+      first.hidden = true;
+      final.hidden = false;
+      final.querySelector('[type="submit"]').focus();
+      return;
+    }
+    const reason = reasons.includes(bulkReason) ? bulkReason : reasons[0];
+    const submit = final.querySelector('[type="submit"]');
+    const feedback = form.querySelector('[data-resource-bulk-error]');
+    bulkSaving = true;
+    submit.disabled = true;
+    feedback.replaceChildren();
+    lockBrowse(true);
+    try {
+      const { results } = await api.post(catalogPath + '/bulk/resource/' + action,
+        { reason, items: items.map(item => ({ id: item.id, expectedRevision: item.revision })) }, { signal });
+      if (signal.aborted) return;
+      const names = new Map(items.map(item => [item.id, item.draft.name]));
+      const failed = results.filter(result => !result.ok);
+      bulkTarget = null;
+      chosen.clear();
+      // Báo kết quả từng mục: mục bị người khác sửa trước đó được bỏ qua, không ghi đè.
+      bulkPanel.innerHTML = `<section class="admin-resource-bulk__panel admin-resource-bulk__result" aria-labelledby="admin-resource-bulk-title">
+        <h2 id="admin-resource-bulk-title" tabindex="-1">${copy('bulk.done.' + action, { count: results.length - failed.length })}</h2>
+        ${failed.length ? `<p>${copy('bulk.failed', { count: failed.length })}</p>
+          <ul class="admin-resource-bulk__names">${failed.map(result => `<li><strong>${local(names.get(result.id))}</strong> · ${bulkFailureReason(result)}</li>`).join('')}</ul>` : ''}
+        <div class="admin-resource-bulk__buttons">${button(text('common.actions.close'), 'type="button" data-resource-bulk-cancel')}</div>
+      </section>`;
+      lockBrowse(false);
+      await load(listPage);
+      if (!signal.aborted) bulkPanel.querySelector('h2')?.focus();
+    } catch (error) {
+      if (!signal.aborted && feedback.isConnected) {
+        feedback.innerHTML = requestError(error);
+        submit.disabled = false;
+      }
+    } finally {
+      bulkSaving = false;
+      lockBrowse(false);
+    }
+  }
+
+  // Tên người cập nhật lấy từ danh sách quản trị viên; không có quyền xem danh sách thì hiện mã tài khoản.
+  function loadActors() {
+    actorNames ??= api.get('/support/admin/assignees', { signal })
+      .then(response => new Map((response.users ?? []).map(user => [user.id, user.name])))
+      .catch(() => new Map());
+    return actorNames;
+  }
+  const actorLabel = (names, version) => version.action === 'seed' ? catalogCopy('builtIn')
+    : version.actorId ? e(names.get(version.actorId) || version.actorId) : text('common.values.noData');
 
   async function show(id, changed = false, focus = true) {
     activeDetail?.abort();
@@ -592,14 +825,22 @@ export function mountAdminStudioResources(main, { api }) {
       async function loadHistory(page = 1) {
         history.setAttribute('aria-busy', 'true');
         try {
-          const { items, pagination } = await api.get(path(id) + '/history?page=' + page, { signal: request.signal });
-          if (!request.signal.aborted) history.innerHTML = `<ol>${items.map(version => `<li>
+          const [{ items, pagination }, names] = await Promise.all([
+            api.get(path(id) + '/history?page=' + page, { signal: request.signal }), loadActors()]);
+          if (request.signal.aborted) return;
+          // Lịch sử xếp mới nhất trước: mục đầu trang 1 là lần cập nhật cuối.
+          const lastActor = detail.querySelector('[data-resource-last-actor]');
+          if (page === 1 && lastActor) lastActor.innerHTML = items[0] ? actorLabel(names, items[0]) : text('common.values.noData');
+          history.innerHTML = `<ol>${items.map(version => `<li>
             ${catalogCopy('revision')} ${version.revision} · ${catalogCopy('event.' + version.action)}
-            · ${version.action === 'seed' ? catalogCopy('builtIn') : date(version.at)}
+            · ${version.action === 'seed' ? catalogCopy('builtIn') : `${date(version.at)} · ${actorLabel(names, version)}`}
             ${pricing && version.content ? ` · ${copy('commerce.price')} · ${price(version.content.priceVnd)}` : ''}
           </li>`).join('')}</ol>${paged(pagination, 'data-resource-history-page')}`;
         } catch (error) {
-          if (!request.signal.aborted) history.innerHTML = requestError(error) + retry(`data-resource-history-page="${page}"`);
+          if (request.signal.aborted) return;
+          history.innerHTML = requestError(error) + retry(`data-resource-history-page="${page}"`);
+          const lastActor = detail.querySelector('[data-resource-last-actor]');
+          if (lastActor?.textContent === '…') lastActor.innerHTML = text('common.values.noData');
         } finally {
           if (!request.signal.aborted) history.removeAttribute('aria-busy');
         }
@@ -622,7 +863,8 @@ export function mountAdminStudioResources(main, { api }) {
 
   function closeInline(restoreFocus = false) {
     if (!inlineSelection) return;
-    const { row, trigger } = inlineSelection;
+    const { row, trigger, usage } = inlineSelection;
+    usage?.abort();
     inlineSelection = null;
     row.hidden = true;
     row.cells[0].replaceChildren();
@@ -640,11 +882,24 @@ export function mountAdminStudioResources(main, { api }) {
     const item = listed.get(id);
     const row = trigger.ownerDocument.getElementById(trigger.getAttribute('aria-controls'));
     if (!item || !row || !reasons.length || !catalogActions(item).includes(action)) return;
-    inlineSelection = { item, row, trigger };
+    inlineSelection = { item, row, trigger, usage: action === 'hide' ? new AbortController() : null };
     row.hidden = false;
-    row.cells[0].innerHTML = commandForm([action], reasons, true) + '<div data-inline-error></div>';
+    row.cells[0].innerHTML = commandForm([action], reasons, true) + (action === 'hide'
+      ? `<p class="admin-resource-inline-usage" data-inline-usage aria-live="polite">${copy('bulk.checking')}</p>
+        <p class="admin-resource-bulk__note">${copy('bulk.hideNote')}</p>` : '') + '<div data-inline-error></div>';
     trigger.setAttribute('aria-expanded', 'true');
     row.querySelector('select').focus();
+    if (inlineSelection.usage) void inlineUsage(item, row.querySelector('[data-inline-usage]'), inlineSelection.usage.signal);
+  }
+
+  // Ẩn nhanh một hàng cũng cho thấy tài nguyên đang được dùng ở đâu trước khi xác nhận.
+  async function inlineUsage(item, host, usageSignal) {
+    try {
+      const data = await api.get(resourcePath + '/' + encodeURIComponent(item.id) + '/usage', { signal: usageSignal });
+      if (!usageSignal.aborted) host.innerHTML = inlineUsageMarkup(data);
+    } catch {
+      if (!usageSignal.aborted) host.innerHTML = copy('bulk.checkError');
+    }
   }
 
   function postCommand(item, action, reason, options) {
@@ -769,6 +1024,7 @@ export function mountAdminStudioResources(main, { api }) {
     query.status = pick(statuses, values.status.value);
     query.pricing = pricing ? pick(pricingStates, values.pricing?.value) : '';
     closeDetail();
+    clearChosen();
     commandStatus.replaceChildren();
     void load();
   }
@@ -800,9 +1056,49 @@ export function mountAdminStudioResources(main, { api }) {
     query.resourceType = pick(resourceTypes, tab.dataset.resourceType);
     renderCounts(null);
     closeDetail();
+    clearChosen();
     commandStatus.replaceChildren();
     void load();
   }, { signal });
+  list.addEventListener('change', event => {
+    const box = event.target;
+    if (box.matches('[data-resource-pick]')) {
+      const item = listed.get(box.dataset.resourcePick);
+      if (!item) return;
+      if (box.checked) chosen.set(item.id, item);
+      else chosen.delete(item.id);
+    } else if (box.matches('[data-resource-pick-page]')) {
+      for (const item of listed.values()) {
+        if (box.checked) chosen.set(item.id, item);
+        else chosen.delete(item.id);
+      }
+    } else return;
+    closeBulk();
+    renderBulk();
+  }, { signal });
+  bulkBar.addEventListener('click', event => {
+    const control = event.target.closest('button');
+    if (control?.dataset.resourceBulkAction) return openBulk(control.dataset.resourceBulkAction);
+    if (control?.hasAttribute('data-resource-bulk-clear')) {
+      clearChosen();
+      (list.querySelector('[data-resource-pick-page]') ?? filters.elements.q).focus();
+    }
+  }, { signal });
+  bulkPanel.addEventListener('click', event => {
+    if (event.target.closest('[data-resource-bulk-back]') && !bulkSaving) {
+      bulkPanel.querySelector('[data-resource-bulk-step="final"]').hidden = true;
+      const first = bulkPanel.querySelector('[data-resource-bulk-step="first"]');
+      first.hidden = false;
+      first.querySelector('[type="submit"]').focus();
+      return;
+    }
+    if (!event.target.closest('[data-resource-bulk-cancel]') || bulkSaving) return;
+    const action = bulkTarget?.action;
+    closeBulk();
+    const back = action ? bulkBar.querySelector(`[data-resource-bulk-action="${action}"]`) : null;
+    (back ?? list.querySelector('[data-resource-pick-page]') ?? filters.elements.q).focus();
+  }, { signal });
+  bulkPanel.addEventListener('submit', submitBulk, { signal });
   sizeSelect.addEventListener('change', () => {
     query.size = pick(pageSizes, Number(sizeSelect.value), defaultPageSize);
     void load();

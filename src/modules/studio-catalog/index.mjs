@@ -9,6 +9,7 @@ import { musicBody } from '../designs/music.service.mjs';
 import { catalogError } from './validation.mjs';
 
 export { createStudioCatalog } from './service.mjs';
+export { requireCatalogIds } from './validation.mjs';
 
 export function registerStudioCatalogRoutes(router, { catalog, resolveUser, designs }) {
   const prefix = '/admin/studio-catalog';
@@ -20,6 +21,11 @@ export function registerStudioCatalogRoutes(router, { catalog, resolveUser, desi
     sendJson(res, 200, await catalog.detail(await resolveUser(req), params.kind, params.id)));
   router.on('GET', prefix + '/:kind/:id/history', async ({ req, res, params, url }) =>
     sendJson(res, 200, await catalog.history(await resolveUser(req), params.kind, params.id, Object.fromEntries(url.searchParams))));
+  // Thao tác hàng loạt (xuất bản, ẩn, hiện lại); đăng ký trước các route /:kind/:id để "bulk" không bị hiểu là một loại.
+  router.on('POST', prefix + '/bulk/:kind/:action', async ({ req, res, params }) => {
+    const actor = requireAdminPermission(await resolveUser(req), 'publish');
+    sendJson(res, 200, await catalog.bulkCommand(actor, params.kind, params.action, await parseJson(req, 16_000)));
+  });
   // Nhập mẫu thiệp từ file JSON (cùng giới hạn kích thước với lần lưu thiết kế trong Studio).
   router.on('POST', prefix + '/import-set', async ({ req, res }) => {
     const actor = requireAdminPermission(await resolveUser(req), 'content');

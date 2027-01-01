@@ -103,6 +103,76 @@
   "admin.studioResources.list.jumpGo": "Đi",
   "admin.studioResources.list.updated": "Cập nhật",
   "admin.studioResources.list.version": "Phiên bản {revision}",
+  "admin.studioResources.bulk.region": "Thao tác hàng loạt",
+  "admin.studioResources.bulk.pickPage": "Chọn tất cả tài nguyên trên trang này",
+  "admin.studioResources.bulk.pick": "Chọn {name}",
+  "admin.studioResources.bulk.selected": {
+    "other": "Đã chọn {count} tài nguyên"
+  },
+  "admin.studioResources.bulk.clear": "Bỏ chọn",
+  "admin.studioResources.bulk.action.publish": "Xuất bản ({count})",
+  "admin.studioResources.bulk.action.hide": "Ẩn ({count})",
+  "admin.studioResources.bulk.action.restore": "Hiện lại ({count})",
+  "admin.studioResources.bulk.title.publish": {
+    "other": "Xuất bản {count} tài nguyên"
+  },
+  "admin.studioResources.bulk.title.hide": {
+    "other": "Ẩn {count} tài nguyên"
+  },
+  "admin.studioResources.bulk.title.restore": {
+    "other": "Hiện lại {count} tài nguyên"
+  },
+  "admin.studioResources.bulk.more": {
+    "other": "và {count} tài nguyên khác"
+  },
+  "admin.studioResources.bulk.skipped": {
+    "other": "{count} mục đã chọn không áp dụng được thao tác này nên sẽ được bỏ qua."
+  },
+  "admin.studioResources.bulk.tooMany": "Mỗi lần chỉ thao tác tối đa {limit} tài nguyên. Hãy bỏ bớt mục đã chọn.",
+  "admin.studioResources.bulk.hideNote": "Chỉ gỡ khỏi danh sách chọn trong Card Studio. Thiệp đã tạo, bản nháp và mẫu thiệp đang dùng vẫn giữ nguyên, không bị ảnh hưởng.",
+  "admin.studioResources.bulk.checking": "Đang kiểm tra nơi đang dùng…",
+  "admin.studioResources.bulk.checkError": "Không kiểm tra được nơi đang dùng. Bạn vẫn có thể tiếp tục.",
+  "admin.studioResources.bulk.unused": "Chưa thấy mẫu thiệp, bản nháp hay thiệp đã gửi nào dùng các tài nguyên này.",
+  "admin.studioResources.bulk.unusedOne": "Chưa thấy mẫu thiệp, bản nháp hay thiệp đã gửi nào dùng tài nguyên này.",
+  "admin.studioResources.bulk.inUse": "Đang được dùng:",
+  "admin.studioResources.bulk.usedCount": {
+    "other": "{count} trên {total} tài nguyên đang được dùng:"
+  },
+  "admin.studioResources.bulk.usageLine": "{sets} mẫu thiệp · {drafts} bản nháp · {publications} thiệp đã gửi",
+  "admin.studioResources.bulk.notChecked": {
+    "other": "{count} tài nguyên không phải lựa chọn của Card Studio nên không cần kiểm tra."
+  },
+  "admin.studioResources.bulk.sampleNote": "Bản nháp và thiệp đã gửi được đếm trong 500 mục gần nhất.",
+  "admin.studioResources.bulk.confirm.publish": "Xác nhận xuất bản",
+  "admin.studioResources.bulk.confirm.hide": "Xác nhận ẩn",
+  "admin.studioResources.bulk.confirm.restore": "Xác nhận hiện lại",
+  "admin.studioResources.bulk.cancel": "Hủy",
+  "admin.studioResources.bulk.ask.publish": {
+    "other": "Chắc chắn xuất bản {count} tài nguyên?"
+  },
+  "admin.studioResources.bulk.ask.hide": {
+    "other": "Chắc chắn ẩn {count} tài nguyên? Có thể hiện lại bất cứ lúc nào."
+  },
+  "admin.studioResources.bulk.ask.restore": {
+    "other": "Chắc chắn hiện lại {count} tài nguyên trong Card Studio?"
+  },
+  "admin.studioResources.bulk.back": "Quay lại",
+  "admin.studioResources.bulk.done.publish": {
+    "other": "Đã xuất bản {count} tài nguyên."
+  },
+  "admin.studioResources.bulk.done.hide": {
+    "other": "Đã ẩn {count} tài nguyên."
+  },
+  "admin.studioResources.bulk.done.restore": {
+    "other": "Đã hiện lại {count} tài nguyên."
+  },
+  "admin.studioResources.bulk.failed": {
+    "other": "{count} mục chưa thực hiện được:"
+  },
+  "admin.studioResources.bulk.conflict": "đã bị thay đổi trước đó nên được bỏ qua, tải lại để xem bản mới",
+  "admin.studioResources.lastActor": "Người cập nhật cuối",
+  "admin.studioResources.rightsSummary": "Nguồn và giấy phép",
+  "admin.studioResources.rightsMissing": "Chưa ghi nguồn hay giấy phép",
   "admin.studioResources.settings": "Cài đặt",
   "admin.studioResources.inlinePriceHelp": "Để trống nếu chưa đặt giá, nhập 0 nếu miễn phí. Lưu giá sẽ cập nhật bản nháp.",
   "admin.studioResources.savePrice": "Lưu giá",

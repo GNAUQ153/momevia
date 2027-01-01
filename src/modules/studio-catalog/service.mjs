@@ -15,7 +15,7 @@ import { createSetAssets } from './set-assets.mjs';
 import { hash } from '../designs/document-hash.mjs';
 import { uuid } from '../designs/errors.mjs';
 import { JsonStudioCatalog, MySqlStudioCatalog, studioCatalogMigration } from './repositories.mjs';
-import { CATALOG_KINDS, CATALOG_RESOURCE_TYPES, catalogError, catalogKey, catalogKindHasPrice, catalogListOptions, draftContent, requireCatalogCommand, requireCatalogRevision } from './validation.mjs';
+import { CATALOG_KINDS, CATALOG_RESOURCE_TYPES, catalogError, catalogKey, catalogKindHasPrice, catalogListOptions, draftContent, requireCatalogBulk, requireCatalogCommand, requireCatalogRevision } from './validation.mjs';
 
 const actions = Object.freeze({ publish: 'published', hide: 'hidden', restore: 'restored' });
 const groupNames = { set: 'sets', sticker: 'stickers', topic: 'topics', resource: 'resources' };
@@ -323,6 +323,12 @@ export function createStudioCatalog({
       return { ...pageStudioItems(items, { page: query.page, terms: [], pageSize: query.pageSize }, searchable),
         ...(typeCounts ? { typeCounts } : {}), storage: storage() };
     },
+    // Nhiều mục theo mã trong một lần đọc danh mục (kiểm tra phụ thuộc hàng loạt); mã không tồn tại bị bỏ qua.
+    async adminItems(actor, kind, ids) {
+      requireAdminPermission(actor, 'content');
+      const wanted = new Set(ids);
+      return (await all(kind)).filter(item => wanted.has(item.id)).map(adminView);
+    },
     async detail(actor, kind, id) {
       requireAdminPermission(actor, 'content');
       const item = await get(kind, id);
@@ -492,6 +498,25 @@ export function createStudioCatalog({
           throw catalogError(409, 'STUDIO_CATALOG_TRANSITION_CONFLICT');
         return { patch: { visible: command === 'restore' }, action: actions[command], reason };
       });
+    },
+    // Thao tác hàng loạt: chạy lần lượt đúng lệnh từng mục (kiểm tra phiên bản, ghi audit riêng từng mục).
+    // Mục nào lỗi (đã bị người khác sửa, không đủ điều kiện...) thì ghi lại và chạy tiếp mục sau, không hoàn tác mục đã xong.
+    async bulkCommand(actor, kind, command, input) {
+      requireAdminPermission(actor, 'publish');
+      if (!CATALOG_KINDS.includes(kind) || !Object.hasOwn(actions, command)) throw notFound();
+      const { items, reason } = requireCatalogBulk(input);
+      requireAdminAuditReason(reason);
+      const results = [];
+      for (const { id, expectedRevision } of items) {
+        try {
+          results.push({ id, ok: true, item: await this.command(actor, kind, id, command, { expectedRevision, reason }) });
+        } catch (error) {
+          if (!error?.status || error.status >= 500) console.error('[studio-catalog] bulk command failed', kind, id, command, error?.message);
+          results.push({ id, ok: false, status: error?.status && error.status < 500 ? error.status : 500,
+            code: error?.code ?? null, messageKey: error?.status && error.status < 500 ? error.messageKey ?? null : 'errors.server' });
+        }
+      }
+      return { results };
     },
   };
 }

@@ -274,6 +274,134 @@
   background: var(--resource-paper);
 }
 
+/* Cột chọn để thao tác hàng loạt; hàng đã chọn tô nền nhạt giống hàng đang mở. */
+.admin-resource-table .resource-pick-cell {
+  width: 2.5rem;
+  text-align: center;
+}
+
+.admin-resource-table .resource-pick-cell input {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin: 0;
+  accent-color: var(--resource-accent);
+  cursor: pointer;
+}
+
+.admin-resource-row.is-picked > :is(td, th) {
+  background: var(--resource-active);
+}
+
+/* Thanh thao tác hàng loạt: hiện khi có mục được chọn, dính trên đầu vùng cuộn. */
+.admin-resource-bulk {
+  position: sticky;
+  z-index: 2;
+  top: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-block-end: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--resource-accent);
+  border-radius: 0.75rem;
+  background: var(--resource-surface);
+  box-shadow: 0 6px 18px rgb(48 36 59 / 0.08);
+}
+
+.admin-resource-bulk > p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-resource-bulk__actions,
+.admin-resource-bulk__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.admin-resource-bulk__actions {
+  margin-inline-start: auto;
+}
+
+.admin-resource-bulk .btn,
+.admin-resource-bulk__buttons .btn {
+  min-height: 36px;
+  padding-inline: 0.875rem;
+  font-size: 0.875rem;
+}
+
+/* Bảng xác nhận: danh sách mục, kiểm tra nơi đang dùng, lý do và nút xác nhận. */
+.admin-resource-bulk__panel {
+  display: grid;
+  gap: 0.75rem;
+  margin-block-end: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--resource-line);
+  border-radius: 0.75rem;
+  background: var(--resource-paper);
+  font-size: 0.875rem;
+}
+
+.admin-resource-bulk__panel h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.admin-resource-bulk__panel p {
+  margin: 0;
+}
+
+.admin-resource-bulk__names,
+.admin-resource-bulk__usage {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+.admin-resource-bulk__usage span {
+  color: var(--admin-muted, var(--muted));
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bước chốt: câu hỏi xác nhận lần hai thay cho ô chọn lý do. */
+.admin-resource-bulk__ask {
+  display: grid;
+  gap: 0.625rem;
+  padding: 0.75rem;
+  border: 1px solid var(--resource-accent);
+  border-radius: 0.625rem;
+  background: var(--resource-surface);
+}
+
+.admin-resource-bulk__panel [data-resource-bulk-step][hidden] {
+  display: none;
+}
+
+.admin-resource-bulk__check {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.admin-resource-bulk__note {
+  padding: 0.5rem 0.75rem;
+  border-inline-start: 3px solid var(--resource-accent);
+  border-radius: 0.375rem;
+  background: var(--resource-surface);
+}
+
+.admin-resource-inline-usage {
+  margin: 0.5rem 0 0.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-resource-command .admin-resource-bulk__note {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
 /* Thanh phân trang: đầu/cuối, trước/sau, số trang và ô nhảy tới trang. */
 .admin-resource-pager {
   gap: 0.5rem;
@@ -523,7 +651,7 @@
   min-height: 2.5rem;
 }
 
-.admin-studio-resources :is([data-resource-browse], [data-resource-detail], [data-resource-upload-panel], [data-resource-upload], [data-resource-command-row])[hidden] {
+.admin-studio-resources :is([data-resource-browse], [data-resource-detail], [data-resource-upload-panel], [data-resource-upload], [data-resource-command-row], [data-resource-bulk], [data-resource-bulk-panel])[hidden] {
   display: none;
 }
 
@@ -651,6 +779,10 @@
 @container (max-width: 52rem) {
   .admin-resource-table .is-optional {
     display: none;
+  }
+
+  .admin-resource-bulk__actions {
+    margin-inline-start: 0;
   }
 
   .admin-table.admin-resource-table {

@@ -93,6 +93,67 @@ test('Admin resources report bounded current drafts, pinned snapshots and matchi
   assert.equal(history.items.length, 5);
 });
 
+test('Bulk usage counts many resources in one pass, skips unknown ids and keeps private content out', async t => {
+  const { call } = await setup(t, { profile: { mode: 'json' }, repository: { read: () => ({
+    designs: { one: { id: 'one', updatedAt: date, document: sampleDocument } },
+    versions: { version: { document: sampleDocument } },
+    publications: { first: { result: { gift: { id: 'secret-gift-id', designVersionId: 'version', createdAt: date } } } },
+  }) } });
+  const bulk = '/admin/studio-resources/usage';
+  await call(bulk, 401, null, { ids: ['font-display'] });
+  await call(bulk, 403, 'sender', { ids: ['font-display'] });
+  for (const body of [{ ids: [] }, { ids: ['font-display', 'font-display'] }, { ids: ['Bad Id'] }, { ids: Array.from({ length: 101 }, (_, i) => 'font-' + i) }, { ids: ['font-display'], extra: 1 }])
+    await call(bulk, 422, 'admin', body);
+  const result = await call(bulk, 200, 'admin', { ids: ['font-display', 'frame-arch', 'font-arial', 'sfx-2-seal-peel', 'unknown'] });
+  const byId = Object.fromEntries(result.items.map(item => [item.id, item]));
+  assert.deepEqual(result.missing, ['unknown']);
+  assert.deepEqual(byId['font-display'].drafts, { scanned: 1, matching: 1, limited: false });
+  assert.equal(byId['font-display'].publications.matching, 1);
+  assert.equal(byId['frame-arch'].publications.matching, 1);
+  assert.equal(byId['font-arial'].drafts.matching, 0);
+  assert.equal(byId['sfx-2-seal-peel'].capability, 'library');
+  assert.equal(byId['sfx-2-seal-peel'].drafts, null);
+  // Khớp đúng kết quả của API một mục.
+  const single = await call(usagePath('font-display'), 200);
+  assert.deepEqual({ ...byId['font-display'], id: undefined, setsLimited: result.setsLimited }, { ...single, id: undefined });
+  assert.doesNotMatch(JSON.stringify(result), /private recipient text|secret-gift-id/);
+});
+
+test('Bulk commands run each item with its own revision and audit, reporting per-item failures', async t => {
+  const { call, catalog } = await setup(t, { profile: { mode: 'json' }, repository: { read: () => ({ designs: {}, versions: {}, publications: {} }) } });
+  const bulk = action => '/admin/studio-catalog/bulk/resource/' + action;
+  const reason = 'operational_correction';
+  const items = [{ id: 'font-arial', expectedRevision: 1 }, { id: 'font-georgia', expectedRevision: 1 }];
+  await call(bulk('hide'), 401, null, { items, reason });
+  await call(bulk('hide'), 403, 'sender', { items, reason });
+  await call(bulk('explode'), 404, 'admin', { items, reason });
+  await call('/admin/studio-catalog/bulk/planet/hide', 404, 'admin', { items, reason });
+  await call(bulk('hide'), 422, 'admin', { items, reason: 'because' });
+  await call(bulk('hide'), 422, 'admin', { items: [...items, items[0]], reason });
+  const hidden = await call(bulk('hide'), 200, 'admin', { items: [...items, { id: 'font-georgia-x', expectedRevision: 1 }], reason });
+  assert.deepEqual(hidden.results.map(result => [result.id, result.ok]), [['font-arial', true], ['font-georgia', true], ['font-georgia-x', false]]);
+  // Mã không tồn tại được báo giống lệnh một mục (xung đột phiên bản), không làm hỏng cả lô.
+  assert.equal(hidden.results[2].status, 409);
+  assert.equal(hidden.results[0].item.status, 'hidden');
+  assert.equal(await catalog.getPublished('resource', 'font-arial'), null);
+  // Ẩn hàng loạt chỉ gỡ khỏi danh sách chọn: thiệp và bản nháp đã dùng phông này vẫn lưu, vẫn hiển thị được;
+  // chỉ lần chọn mới bị chặn. Bản đã công bố trước đó vẫn đọc được cho thiệp đã gửi.
+  const card = {
+    envelope: { pattern: 'none' }, liner: { pattern: 'none' }, background: { kind: 'paper' }, openEffect: { kind: 'none' }, items: {},
+    card: { pattern: 'none', elements: [{ type: 'text', id: 'one', props: { font: 'arial' } }] },
+  };
+  await assert.doesNotReject(catalog.requireSelectableResources(card, card));
+  const before = structuredClone(card);
+  before.card.elements[0].props.font = 'serif';
+  await assert.rejects(catalog.requireSelectableResources(before, card), { status: 422, code: 'STUDIO_CATALOG_RESOURCE_UNAVAILABLE' });
+  assert.ok(await catalog.getPublishedVersion('resource', 'font-arial', 1));
+  // Phiên bản cũ (đã bị người khác đổi) và mục đã ẩn thì báo lỗi riêng, mục hợp lệ vẫn chạy.
+  const again = await call(bulk('restore'), 200, 'admin', { items: [{ id: 'font-arial', expectedRevision: 1 }, { id: 'font-georgia', expectedRevision: 2 }], reason });
+  assert.deepEqual(again.results.map(result => [result.ok, result.status ?? 200]), [[false, 409], [true, 200]]);
+  const history = await call('/admin/studio-catalog/resource/font-georgia/history', 200);
+  assert.deepEqual(history.items.slice(0, 2).map(version => version.action), ['restored', 'hidden']);
+});
+
 test('Resource references are bounded and projected in MySQL before leaving the database', {
   skip: process.env.TEST_ADMIN_RESOURCES_MYSQL !== '1',
 }, async t => {
@@ -126,6 +187,14 @@ test('Resource references are bounded and projected in MySQL before leaving the 
   assert.equal(result.publications.matching, 1);
   assert.doesNotMatch(JSON.stringify(result), /Private QA|private recipient text/);
   assert.equal((await call(usagePath('frame-arch'), 200)).publications.matching, 1);
+  // Kiểm tra nhiều mục trong một truy vấn cho ra cùng số đếm với từng mục.
+  const bulk = await call('/admin/studio-resources/usage', 200, 'admin', { ids: ['font-display', 'frame-arch', 'font-arial', 'music-music-wintery'] });
+  const byId = Object.fromEntries(bulk.items.map(item => [item.id, item]));
+  assert.equal(byId['font-display'].drafts.matching, 1);
+  assert.equal(byId['frame-arch'].publications.matching, 1);
+  assert.equal(byId['font-arial'].publications.matching, 0);
+  assert.equal(byId['music-music-wintery'].drafts.matching, 1);
+  assert.doesNotMatch(JSON.stringify(bulk), /Private QA|private recipient text/);
 });
 
 test('Unavailable usage storage suppresses counts without obscuring catalog set references', async t => {

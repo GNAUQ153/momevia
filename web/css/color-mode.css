@@ -957,6 +957,10 @@ html[data-color-mode="dark"] .admin-studio-resources {
   --resource-paper: var(--mode-raised);
 }
 
+html[data-color-mode="dark"] .admin-resource-bulk {
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.35);
+}
+
 html[data-color-mode="dark"] .admin-workspace .admin-segmented button[aria-pressed="true"] {
   color: var(--mode-text);
   background: var(--mode-action);

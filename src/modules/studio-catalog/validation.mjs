@@ -115,6 +115,26 @@ export function requireCatalogCommand(input) {
   return requireCatalogRevision(input.expectedRevision);
 }
 
+// Tối đa số mục một lần thao tác hàng loạt, bằng cỡ trang lớn nhất admin chọn được.
+export const CATALOG_BULK_LIMIT = 100;
+
+const uniqueIds = ids => new Set(ids).size === ids.length;
+
+// Danh sách mã tài nguyên cần kiểm tra phụ thuộc: 1..100 mã hợp lệ, không trùng.
+export function requireCatalogIds(input) {
+  assertValid(allowedKeys(['ids'])(input) && Array.isArray(input.ids) && input.ids.length >= 1 &&
+    input.ids.length <= CATALOG_BULK_LIMIT && input.ids.every(matchesIdPattern) && uniqueIds(input.ids));
+  return input.ids;
+}
+
+// Thao tác hàng loạt: một lý do cho cả nhóm, mỗi mục kèm số phiên bản admin đang thấy để không ghi đè thay đổi khác.
+export function requireCatalogBulk(input) {
+  assertValid(allowedKeys(['items', 'reason'])(input) && Array.isArray(input.items) && input.items.length >= 1 &&
+    input.items.length <= CATALOG_BULK_LIMIT && input.items.every(entry => allowedKeys(['id', 'expectedRevision'])(entry) &&
+      matchesIdPattern(entry.id) && validRevision(entry.expectedRevision)) && uniqueIds(input.items.map(entry => entry.id)));
+  return { items: input.items.map(({ id, expectedRevision }) => ({ id, expectedRevision })), reason: input.reason };
+}
+
 // sort: '' giữ thứ tự danh mục; updated-desc/updated-asc xếp theo lần cập nhật gần nhất; name-asc/name-desc theo tên.
 const listSorts = new Set(['', 'updated-desc', 'updated-asc', 'name-asc', 'name-desc']);
 // Số dòng mỗi trang admin chọn được; bỏ trống giữ mặc định 10 của các trang quản trị khác.

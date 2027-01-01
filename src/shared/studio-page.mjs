@@ -39,15 +39,20 @@ export function pageInfo(total, requestedPage, pageSize = STUDIO_PAGE_SIZE) {
   return { page: Math.min(requestedPage, totalPages), pageSize, total, totalPages };
 }
 
-export function pageStudioItems(items, { page, terms }, searchable) {
-  const matches = terms.length ? items.filter(item => {
+// Các mục khớp mọi từ khóa (không phân biệt dấu, hoa thường) ở ít nhất một giá trị tìm kiếm.
+export function studioMatches(items, terms, searchable) {
+  return terms.length ? items.filter(item => {
     const values = searchable(item);
     return (Array.isArray(values) ? values : [values]).some(value => {
       const normalized = folded(value);
       return terms.every(term => normalized.includes(term));
     });
   }) : items;
-  const pagination = pageInfo(matches.length, page);
+}
+
+export function pageStudioItems(items, { page, terms, pageSize }, searchable) {
+  const matches = studioMatches(items, terms, searchable);
+  const pagination = pageInfo(matches.length, page, pageSize);
   const offset = (pagination.page - 1) * pagination.pageSize;
   return { items: matches.slice(offset, offset + pagination.pageSize), pagination };
 }

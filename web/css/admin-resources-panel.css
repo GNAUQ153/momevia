@@ -25,46 +25,131 @@
 }
 
 .admin-resource-toolbar {
-  margin-block-end: 1rem;
+  margin-block-end: 0.75rem;
+}
+
+/* Trang quản trị: tiêu đề vừa phải, nút tải tệp gọn, dành chỗ cho bảng. */
+.admin-studio-resources .admin-resource-toolbar h1 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.admin-studio-resources .admin-resource-toolbar .btn {
+  min-height: 40px;
+  padding-inline: 1rem;
+}
+
+/* Tab loại tài nguyên kèm số đếm; cuộn ngang khi hẹp thay vì xuống nhiều dòng. */
+.admin-resource-tabs {
+  display: flex;
+  max-width: 100%;
+  margin-block-end: 0.75rem;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+}
+
+.admin-resource-tabs button {
+  flex: none;
+  white-space: nowrap;
+}
+
+.admin-resource-tabs__count {
+  margin-inline-start: 0.25rem;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+
+.admin-resource-tabs__count:empty {
+  display: none;
 }
 
 .admin-studio-resources .admin-studio-resources__filters {
-  grid-template-columns: minmax(0, 0.88fr) minmax(0, 0.78fr) minmax(0, 0.8fr) minmax(0, 1.32fr) max-content;
-  align-items: end;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.625rem;
+  margin-block: 0 0.75rem;
 }
 
 .admin-studio-resources__filters > .field {
+  flex: 0 1 11rem;
+  min-width: 0;
   margin: 0;
+}
+
+.admin-studio-resources__filters > .field:first-child {
+  flex: 1 1 16rem;
 }
 
 .admin-studio-resources__filters :is(input, select),
 .admin-resource-filters__actions > button {
-  height: 48px;
+  height: 40px;
+  min-height: 40px;
   box-sizing: border-box;
 }
 
 .admin-resource-filters__actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
+  gap: 0.375rem;
 }
 
 .admin-resource-filters__actions > button {
-  min-width: 0;
-  min-height: 48px;
-  width: auto;
   margin: 0;
+  padding-inline: 0.75rem;
   white-space: nowrap;
 }
 
-.admin-resource-compare {
-  width: 100%;
-  border-collapse: separate;
-  border-spacing: 0 0.3rem;
-  table-layout: fixed;
+.admin-resource-filters__actions > button[hidden] {
+  display: none;
 }
 
-.admin-resource-compare caption {
+.admin-resource-results {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-block-end: 0.5rem;
+  color: var(--admin-muted, var(--muted));
+  font-size: 0.875rem;
+}
+
+.admin-resource-results > p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-resource-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+.admin-resource-size select {
+  min-height: 36px;
+  padding-inline: 0.625rem;
+  border: 1px solid var(--resource-line);
+  border-radius: 9px;
+  background: var(--resource-surface);
+  color: inherit;
+  font: inherit;
+}
+
+.admin-studio-resources [data-resource-list] {
+  transition: opacity 0.15s ease;
+}
+
+.admin-studio-resources [data-resource-list][aria-busy='true'] {
+  opacity: 0.6;
+}
+
+/* Bảng phẳng: chỉ đường kẻ mảnh giữa các hàng, không đóng khung từng tài nguyên. */
+.admin-table.admin-resource-table {
+  min-width: 44rem;
+}
+
+.admin-resource-table caption {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -73,36 +158,291 @@
   white-space: nowrap;
 }
 
-.resource-settings-table .col-preview {
-  width: 4.25rem;
+.admin-table.admin-resource-table :is(th, td) {
+  padding: 0.375rem 0.75rem;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
 }
 
-.resource-settings-table .col-type {
-  width: 13%;
+.admin-resource-table tbody tr:last-child > :is(th, td) {
+  border-block-end: 0;
 }
 
-.resource-settings-table .col-price {
-  width: 24%;
+.admin-resource-table .resource-preview-cell {
+  width: 4.5rem;
 }
 
-.resource-settings-table .col-status {
-  width: 13%;
-}
-
-.resource-settings-table .col-actions {
-  width: 9rem;
-}
-
-.resource-settings-table .resource-name-cell {
-  text-align: start;
-}
-
-.resource-name-cell small,
-.resource-state-cell small {
-  display: block;
-  color: var(--muted);
-  font-size: 0.78rem;
+.admin-resource-table .resource-name-cell {
   font-weight: 400;
+}
+
+/* Tên và mã trên cùng một dòng (mã chữ nhỏ màu phụ) để mỗi hàng chỉ cao một dòng chữ. */
+.admin-resource-table .resource-name-cell strong {
+  font-weight: 650;
+}
+
+.admin-resource-table .resource-name-cell small {
+  display: inline;
+  margin-inline-start: 0.5rem;
+}
+
+.admin-resource-table .resource-type-cell {
+  width: 7.5rem;
+  white-space: nowrap;
+}
+
+.admin-resource-table .resource-price-cell {
+  width: 15rem;
+}
+
+.admin-resource-table .resource-state-cell {
+  width: 12.5rem;
+}
+
+.admin-resource-table .resource-updated-cell {
+  width: 7rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin-resource-table .resource-action-cell {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.admin-resource-table .resource-action-cell > div {
+  flex-wrap: nowrap;
+}
+
+.admin-resource-table thead button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  white-space: nowrap;
+}
+
+.admin-resource-table thead button:hover {
+  color: var(--admin-accent-deep, var(--resource-accent));
+}
+
+.admin-resource-table th[aria-sort] svg {
+  opacity: 0.3;
+  transition: rotate 0.15s ease;
+}
+
+.admin-resource-table th:is([aria-sort='ascending'], [aria-sort='descending']) {
+  color: var(--admin-accent-deep, var(--resource-accent));
+}
+
+.admin-resource-table th:is([aria-sort='ascending'], [aria-sort='descending']) svg {
+  opacity: 1;
+}
+
+.admin-resource-table th[aria-sort='ascending'] svg {
+  rotate: 180deg;
+}
+
+.admin-resource-table .admin-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.resource-version {
+  margin-inline-start: 0.375rem;
+  color: var(--admin-muted, var(--muted));
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-resource-table .resource-changed {
+  color: var(--admin-accent-deep, var(--resource-accent));
+}
+
+.admin-resource-row:has([aria-current='true']) > :is(td, th) {
+  background: var(--resource-active);
+}
+
+.admin-resource-command > td {
+  padding: 0.55rem 0.75rem;
+  background: var(--resource-paper);
+}
+
+/* Cột chọn để thao tác hàng loạt; hàng đã chọn tô nền nhạt giống hàng đang mở. */
+.admin-resource-table .resource-pick-cell {
+  width: 2.5rem;
+  text-align: center;
+}
+
+.admin-resource-table .resource-pick-cell input {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  margin: 0;
+  accent-color: var(--resource-accent);
+  cursor: pointer;
+}
+
+.admin-resource-row.is-picked > :is(td, th) {
+  background: var(--resource-active);
+}
+
+/* Thanh thao tác hàng loạt: hiện khi có mục được chọn, dính trên đầu vùng cuộn. */
+.admin-resource-bulk {
+  position: sticky;
+  z-index: 2;
+  top: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-block-end: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--resource-accent);
+  border-radius: 0.75rem;
+  background: var(--resource-surface);
+  box-shadow: 0 6px 18px rgb(48 36 59 / 0.08);
+}
+
+.admin-resource-bulk > p {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-resource-bulk__actions,
+.admin-resource-bulk__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.admin-resource-bulk__actions {
+  margin-inline-start: auto;
+}
+
+.admin-resource-bulk .btn,
+.admin-resource-bulk__buttons .btn {
+  min-height: 36px;
+  padding-inline: 0.875rem;
+  font-size: 0.875rem;
+}
+
+/* Bảng xác nhận: danh sách mục, kiểm tra nơi đang dùng, lý do và nút xác nhận. */
+.admin-resource-bulk__panel {
+  display: grid;
+  gap: 0.75rem;
+  margin-block-end: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--resource-line);
+  border-radius: 0.75rem;
+  background: var(--resource-paper);
+  font-size: 0.875rem;
+}
+
+.admin-resource-bulk__panel h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+.admin-resource-bulk__panel p {
+  margin: 0;
+}
+
+.admin-resource-bulk__names,
+.admin-resource-bulk__usage {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding-inline-start: 1.25rem;
+}
+
+.admin-resource-bulk__usage span {
+  color: var(--admin-muted, var(--muted));
+  font-variant-numeric: tabular-nums;
+}
+
+/* Bước chốt: câu hỏi xác nhận lần hai thay cho ô chọn lý do. */
+.admin-resource-bulk__ask {
+  display: grid;
+  gap: 0.625rem;
+  padding: 0.75rem;
+  border: 1px solid var(--resource-accent);
+  border-radius: 0.625rem;
+  background: var(--resource-surface);
+}
+
+.admin-resource-bulk__panel [data-resource-bulk-step][hidden] {
+  display: none;
+}
+
+.admin-resource-bulk__check {
+  display: grid;
+  gap: 0.375rem;
+}
+
+.admin-resource-bulk__note {
+  padding: 0.5rem 0.75rem;
+  border-inline-start: 3px solid var(--resource-accent);
+  border-radius: 0.375rem;
+  background: var(--resource-surface);
+}
+
+.admin-resource-inline-usage {
+  margin: 0.5rem 0 0.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-resource-command .admin-resource-bulk__note {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+/* Thanh phân trang: đầu/cuối, trước/sau, số trang và ô nhảy tới trang. */
+.admin-resource-pager {
+  gap: 0.5rem;
+}
+
+.admin-resource-pager .admin-pager__step {
+  min-height: 36px;
+  padding-inline: 0.625rem;
+  font-size: 0.875rem;
+}
+
+.admin-resource-pager .admin-pager__step:is(.is-first, .is-last) svg + svg {
+  margin-inline-start: -0.625rem;
+}
+
+.admin-pager__jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0;
+}
+
+.admin-pager__jump label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--admin-muted, var(--muted));
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.admin-workspace .admin-pager__jump input {
+  width: 4.5rem;
+  min-height: 36px;
+  padding: 0.25rem 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-pager__jump .btn {
+  min-height: 36px;
+  padding-inline: 0.75rem;
 }
 
 .resource-price-note {
@@ -168,107 +508,6 @@
   color: var(--purple-deep);
 }
 
-.resource-mobile-label {
-  display: none;
-}
-
-@container admin-content (max-width: 52rem) {
-  .resource-settings-table,
-  .resource-settings-table tbody {
-    display: block;
-  }
-
-  .resource-settings-table :is(colgroup, thead) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-
-  .resource-settings-table .admin-resource-compare__row {
-    display: grid;
-    grid-template-columns: 3.5rem minmax(0, 1fr) auto;
-    grid-template-areas: 'sample name state' 'sample type state' 'price price price' 'actions actions actions';
-    gap: 0.2rem 0.55rem;
-    padding: 0.55rem;
-    margin-block: 0.5rem 0;
-    background: var(--resource-surface);
-    border: 1px solid var(--resource-line);
-    border-radius: var(--radius-sm);
-  }
-
-  .resource-settings-table .admin-resource-compare__row > :is(td, th) {
-    border: 0;
-    padding: 0;
-  }
-
-  .resource-preview-cell {
-    grid-area: sample;
-  }
-  .resource-name-cell {
-    grid-area: name;
-  }
-  .resource-type-cell {
-    grid-area: type;
-  }
-  .resource-state-cell {
-    grid-area: state;
-  }
-  .resource-price-cell {
-    grid-area: price;
-  }
-  .resource-action-cell {
-    grid-area: actions;
-  }
-
-  .resource-mobile-label {
-    display: inline-block;
-    margin-inline-end: 0.45rem;
-    font-size: 0.78rem;
-    color: var(--muted);
-  }
-
-  .resource-action-cell > div {
-    justify-content: flex-end;
-  }
-
-  .resource-settings-table tr[data-resource-command-row]:not([hidden]),
-  .resource-settings-table tr[data-resource-command-row] > td {
-    display: block;
-  }
-}
-
-.admin-resource-compare thead th {
-  padding: 0.35rem 0.55rem;
-  color: var(--color-muted, #62566d);
-  font-size: 0.85rem;
-  font-weight: 650;
-  text-align: start;
-}
-
-.admin-resource-compare__row :is(td, th) {
-  padding: 0.18rem 0.5rem;
-  border-block: 1px solid var(--resource-line);
-  background: var(--resource-surface);
-  overflow-wrap: anywhere;
-}
-
-.admin-resource-compare__row td:first-child {
-  border-inline-start: 1px solid var(--resource-line);
-  border-radius: 0.75rem 0 0 0.75rem;
-}
-
-.admin-resource-compare__row td:last-child {
-  border-inline-end: 1px solid var(--resource-line);
-  border-radius: 0 0.75rem 0.75rem 0;
-}
-
-.admin-resource-compare__row:has([aria-current='true']) :is(td, th) {
-  border-color: var(--resource-accent);
-  background: var(--resource-active);
-}
-
 .admin-resource-compare__command {
   min-height: 2rem;
   padding: 0.16rem 0.42rem;
@@ -287,7 +526,7 @@
 .admin-resource-compare__sample {
   display: grid;
   min-width: 0;
-  height: 2.25rem;
+  height: 2rem;
   place-items: center;
   overflow: hidden;
   border-radius: 0.5rem;
@@ -297,7 +536,7 @@
 .admin-resource-compare__sample > .admin-studio-resources__swatch,
 .admin-resource-compare__sample > .admin-studio-resources__frame {
   width: 100%;
-  height: 2.25rem;
+  height: 2rem;
   min-height: 0;
 }
 
@@ -336,7 +575,7 @@
 
 .admin-resource-compare__sample > img {
   width: 100%;
-  height: 2.25rem;
+  height: 2rem;
   object-fit: contain;
 }
 
@@ -403,13 +642,6 @@
   margin: 0;
 }
 
-.admin-resource-compare [data-resource-command-row] > td {
-  padding: 0.55rem;
-  border: 1px solid var(--resource-line);
-  border-radius: 0.65rem;
-  background: var(--resource-paper);
-}
-
 .admin-resource-inline-form > .field {
   min-width: min(100%, 12rem);
   margin: 0;
@@ -419,7 +651,7 @@
   min-height: 2.5rem;
 }
 
-.admin-studio-resources :is([data-resource-browse], [data-resource-detail], [data-resource-upload-panel], [data-resource-upload], [data-resource-command-row])[hidden] {
+.admin-studio-resources :is([data-resource-browse], [data-resource-detail], [data-resource-upload-panel], [data-resource-upload], [data-resource-command-row], [data-resource-bulk], [data-resource-bulk-panel])[hidden] {
   display: none;
 }
 
@@ -543,22 +775,45 @@
   display: none;
 }
 
-@container admin-content (max-width: 51rem) {
-  .admin-studio-resources .admin-studio-resources__filters {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+/* Vùng nội dung hẹp: ẩn cột phụ (loại, ngày cập nhật), nút phân trang chỉ còn mũi tên. */
+@container (max-width: 52rem) {
+  .admin-resource-table .is-optional {
+    display: none;
   }
 
-  .admin-resource-filters__actions {
-    grid-column: 1 / -1;
+  .admin-resource-bulk__actions {
+    margin-inline-start: 0;
+  }
+
+  .admin-table.admin-resource-table {
+    min-width: 34rem;
+  }
+
+  /* Hẹp: mã xuống dòng dưới tên, cột trạng thái co theo nội dung để tên không bị bẻ chữ. */
+  .admin-resource-table .resource-name-cell {
+    min-width: 10rem;
+  }
+
+  .admin-resource-table .resource-name-cell small {
+    display: block;
+    margin-inline-start: 0;
+  }
+
+  .admin-resource-table .resource-state-cell {
+    width: auto;
+  }
+
+  .admin-resource-pager .admin-pager__step span {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
 @media (max-width: 540px) {
-  .admin-resource-compare thead th,
-  .admin-resource-compare__row :is(td, th) {
-    padding-inline: 0.34rem;
-  }
-
   .admin-resource-upload__columns,
   .admin-resource-upload__result {
     grid-template-columns: minmax(0, 1fr);

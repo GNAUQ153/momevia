@@ -95,6 +95,99 @@
   "admin.studioResources.mediaFiles": "Files and preview",
   "admin.studioResources.settingsFor": "Settings for {name}",
   "admin.studioResources.nameColumn": "Resource name",
+  "admin.studioResources.list.all": "All",
+  "admin.studioResources.list.range": "{from}–{to} of {total} resources",
+  "admin.studioResources.list.first": "First page",
+  "admin.studioResources.list.last": "Last page",
+  "admin.studioResources.list.jump": "Go to page",
+  "admin.studioResources.list.jumpGo": "Go",
+  "admin.studioResources.list.updated": "Updated",
+  "admin.studioResources.list.version": "Version {revision}",
+  "admin.studioResources.bulk.region": "Bulk actions",
+  "admin.studioResources.bulk.pickPage": "Select every resource on this page",
+  "admin.studioResources.bulk.pick": "Select {name}",
+  "admin.studioResources.bulk.selected": {
+    "one": "{count} resource selected",
+    "other": "{count} resources selected"
+  },
+  "admin.studioResources.bulk.clear": "Clear selection",
+  "admin.studioResources.bulk.action.publish": "Publish ({count})",
+  "admin.studioResources.bulk.action.hide": "Hide ({count})",
+  "admin.studioResources.bulk.action.restore": "Show again ({count})",
+  "admin.studioResources.bulk.title.publish": {
+    "one": "Publish {count} resource",
+    "other": "Publish {count} resources"
+  },
+  "admin.studioResources.bulk.title.hide": {
+    "one": "Hide {count} resource",
+    "other": "Hide {count} resources"
+  },
+  "admin.studioResources.bulk.title.restore": {
+    "one": "Show {count} resource again",
+    "other": "Show {count} resources again"
+  },
+  "admin.studioResources.bulk.more": {
+    "one": "and {count} more resource",
+    "other": "and {count} more resources"
+  },
+  "admin.studioResources.bulk.skipped": {
+    "one": "{count} selected item can’t take this action and will be skipped.",
+    "other": "{count} selected items can’t take this action and will be skipped."
+  },
+  "admin.studioResources.bulk.tooMany": "You can act on at most {limit} resources at a time. Deselect some items.",
+  "admin.studioResources.bulk.hideNote": "This only removes them from the Card Studio picker. Cards already made, drafts and design sets that use them stay unchanged.",
+  "admin.studioResources.bulk.checking": "Checking where these are used…",
+  "admin.studioResources.bulk.checkError": "Couldn’t check where these are used. You can still continue.",
+  "admin.studioResources.bulk.unused": "No design set, draft or sent card uses these resources.",
+  "admin.studioResources.bulk.unusedOne": "No design set, draft or sent card uses this resource.",
+  "admin.studioResources.bulk.inUse": "In use:",
+  "admin.studioResources.bulk.usedCount": {
+    "one": "{count} of {total} resources is in use:",
+    "other": "{count} of {total} resources are in use:"
+  },
+  "admin.studioResources.bulk.usageLine": "{sets} design sets · {drafts} drafts · {publications} sent cards",
+  "admin.studioResources.bulk.notChecked": {
+    "one": "{count} resource isn’t a Card Studio pick, so there is nothing to check.",
+    "other": "{count} resources aren’t Card Studio picks, so there is nothing to check."
+  },
+  "admin.studioResources.bulk.sampleNote": "Drafts and sent cards are counted among the 500 most recent.",
+  "admin.studioResources.bulk.confirm.publish": "Confirm publish",
+  "admin.studioResources.bulk.confirm.hide": "Confirm hide",
+  "admin.studioResources.bulk.confirm.restore": "Confirm show again",
+  "admin.studioResources.bulk.cancel": "Cancel",
+  "admin.studioResources.bulk.ask.publish": {
+    "one": "Publish {count} resource?",
+    "other": "Publish {count} resources?"
+  },
+  "admin.studioResources.bulk.ask.hide": {
+    "one": "Hide {count} resource? You can show it again at any time.",
+    "other": "Hide {count} resources? You can show them again at any time."
+  },
+  "admin.studioResources.bulk.ask.restore": {
+    "one": "Show {count} resource in Card Studio again?",
+    "other": "Show {count} resources in Card Studio again?"
+  },
+  "admin.studioResources.bulk.back": "Go back",
+  "admin.studioResources.bulk.done.publish": {
+    "one": "Published {count} resource.",
+    "other": "Published {count} resources."
+  },
+  "admin.studioResources.bulk.done.hide": {
+    "one": "Hid {count} resource.",
+    "other": "Hid {count} resources."
+  },
+  "admin.studioResources.bulk.done.restore": {
+    "one": "Showed {count} resource again.",
+    "other": "Showed {count} resources again."
+  },
+  "admin.studioResources.bulk.failed": {
+    "one": "{count} item was not changed:",
+    "other": "{count} items were not changed:"
+  },
+  "admin.studioResources.bulk.conflict": "was changed in the meantime, so it was skipped; reload to see the latest version",
+  "admin.studioResources.lastActor": "Last updated by",
+  "admin.studioResources.rightsSummary": "Source and license",
+  "admin.studioResources.rightsMissing": "No source or license recorded",
   "admin.studioResources.settings": "Settings",
   "admin.studioResources.inlinePriceHelp": "Leave blank for unset, or enter 0 for free. Saving a price updates the draft.",
   "admin.studioResources.savePrice": "Save price",

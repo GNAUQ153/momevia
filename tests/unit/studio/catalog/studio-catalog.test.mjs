@@ -168,6 +168,36 @@ test('Admin catalog list sorts by update time with undated seeds last and reject
   await assert.rejects(catalog.adminList(admin, { kind: 'set', sort: 'name' }), error => error.status === 400);
 });
 
+test('Admin resource list: page size, name order by admin locale and per-type counts under the other filters', async t => {
+  const { catalog } = await fixture(t);
+  const all = await catalog.adminList(admin, { kind: 'resource', size: '25' });
+  assert.equal(all.items.length, 25);
+  assert.equal(all.pagination.pageSize, 25);
+  const counts = all.typeCounts;
+  assert.equal(counts.all, all.pagination.total);
+  assert.equal(Object.entries(counts).filter(([key]) => key !== 'all').reduce((sum, [, value]) => sum + value, 0), counts.all);
+  // Số đếm theo loại không phụ thuộc tab loại đang chọn, nhưng theo từ khóa và trạng thái.
+  const fonts = await catalog.adminList(admin, { kind: 'resource', resourceType: 'font', size: '100' });
+  assert.deepEqual(fonts.typeCounts, counts);
+  assert.equal(fonts.pagination.total, counts.font);
+  const caro = await catalog.adminList(admin, { kind: 'resource', q: 'gingham' });
+  assert.equal(caro.typeCounts.all, caro.items.length);
+  assert.equal(caro.typeCounts.font, 0);
+  const names = list => list.items.map(item => item.draft.name.vi);
+  const collator = new Intl.Collator('vi', { sensitivity: 'base', numeric: true });
+  const ascending = names(await catalog.adminList(admin, { kind: 'resource', resourceType: 'font', sort: 'name-asc', size: '100' }));
+  assert.deepEqual(ascending, [...ascending].sort(collator.compare));
+  const descending = names(await catalog.adminList(admin, { kind: 'resource', resourceType: 'font', sort: 'name-desc', size: '100' }));
+  assert.equal(descending[0], ascending.at(-1));
+  // Không gửi cỡ trang thì giữ 10 dòng như các trang quản trị khác; trang khác không có số đếm theo loại.
+  const stickers = await catalog.adminList(admin, { kind: 'sticker' });
+  assert.equal(stickers.pagination.pageSize, 10);
+  assert.equal('typeCounts' in stickers, false);
+  for (const size of ['30', '0', 'abc']) {
+    await assert.rejects(catalog.adminList(admin, { kind: 'resource', size }), error => error.status === 400);
+  }
+});
+
 test('Public catalog works without a session and Admin routes guard before input processing', async t => {
   const { catalog } = await fixture(t);
   const router = new Router();

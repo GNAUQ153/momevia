@@ -59,6 +59,31 @@
 - Nền làm dịu họa tiết của lời hồi đáp bám theo đường cắt giấy và chừa viền in.
 - Cập nhật cùng lúc trình soạn, trình xem và bộ kiểm tra dữ liệu trên máy chủ. Trường tùy chọn `paperLayout` đánh dấu các trang đã lưu theo tọa độ giấy.
 
+## Unreleased - Tài nguyên Card Studio trong admin: chọn nhiều mục, kiểm tra nơi đang dùng trước khi ẩn (2027-01-01)
+
+- Bảng `/admin/studio-resources` có cột ô chọn và ô "chọn cả trang". Mục đã chọn vẫn giữ khi chuyển trang; đổi bộ lọc hoặc tab loại thì bỏ chọn hết để không thao tác nhầm trên mục không còn thấy.
+- Khi có mục được chọn, hiện thanh "Đã chọn N tài nguyên" với các nút Xuất bản / Ẩn / Hiện lại kèm số mục phù hợp từng thao tác, và nút "Bỏ chọn". Mục không hợp với thao tác được bỏ qua và báo trước.
+- Bảng xác nhận liệt kê các mục sẽ đổi. Không còn ô chọn lý do: bấm "Xác nhận" thì hỏi lại "Chắc chắn ẩn N tài nguyên?" để admin chốt lần hai, có nút "Quay lại". Nhật ký audit ghi lý do "Điều chỉnh vận hành" cho thao tác hàng loạt.
+- Trước khi ẩn (cả hàng loạt lẫn nút Ẩn trên từng hàng) trang kiểm tra nơi đang dùng và hiện số mẫu thiệp, bản nháp, thiệp đã gửi cho từng tài nguyên. Kèm ghi chú: chỉ gỡ khỏi danh sách chọn trong Card Studio, thiệp đã tạo, bản nháp và mẫu thiệp đang dùng không bị ảnh hưởng. Nút xác nhận ẩn chỉ bật sau khi kiểm tra xong (lỗi kiểm tra vẫn cho tiếp tục).
+- Sau khi chạy, trang báo kết quả từng mục. Mục đã bị người khác sửa trước đó được bỏ qua và báo lại, không ghi đè.
+- Trang chi tiết tài nguyên thêm "Người cập nhật cuối" và "Nguồn và giấy phép"; lịch sử phiên bản hiện tên người sửa (không xem được danh sách quản trị viên thì hiện mã tài khoản).
+- API mới: `POST /api/designs/admin/studio-catalog/bulk/resource/{publish|hide|restore}` (tối đa 100 mục, mỗi mục có `expectedRevision` riêng, một lý do audit, trả kết quả từng mục) và `POST /api/designs/admin/studio-resources/usage` (đếm nơi đang dùng cho nhiều tài nguyên trong một lần đọc).
+- Test: ẩn hàng loạt không chặn thiệp và bản nháp đã dùng tài nguyên đó, chỉ chặn lần chọn mới.
+- Triển khai: đổi cả backend và frontend, không có migration. Deploy Railway trước, rồi upload Hostinger.
+
+## Unreleased - Trang Tài nguyên Card Studio trong admin: bảng phẳng, tab theo loại, phân trang đầy đủ (2027-01-01)
+
+- `/admin/studio-resources` chuyển từ danh sách thẻ bo góc sang bảng phẳng (chỉ đường kẻ mảnh giữa các hàng), mỗi hàng còn khoảng 45px; tên và mã tài nguyên cùng một dòng, tiêu đề trang nhỏ lại, bộ lọc gọn trên một hàng.
+- Tab theo loại kèm số đếm (Tất cả, Nền, Hoa văn, Khung ảnh, Phông chữ, Nhạc, Âm thanh, Hiệu ứng) thay cho ô chọn loại; đang xem một loại thì bỏ cột Loại.
+- Tìm kiếm và lọc trạng thái tự áp dụng (bỏ nút "Tìm"), có nút "Xóa lọc".
+- Phân trang: hiện "1–25 trên 239 tài nguyên", chọn 10/25/50/100 dòng (mặc định 25), có trang đầu/cuối, số trang và ô "Đến trang".
+- Sắp xếp theo tên (theo ngôn ngữ admin đang dùng) hoặc ngày cập nhật bằng cách bấm tiêu đề cột; bấm lần ba về thứ tự mặc định.
+- Trạng thái dạng huy hiệu màu: "Đã xuất bản" xanh, "Bản nháp" xám, "Đã ẩn" cam; phiên bản hiện gọn "v3"; nhãn "Có chỉnh sửa chưa công bố" khi bản nháp khác bản đang xuất bản.
+- Bộ lọc, sắp xếp, cỡ trang và trang hiện tại nằm trên URL, tải lại hoặc gửi link vẫn giữ cách xem.
+- API `GET /api/designs/admin/studio-catalog` nhận thêm `size` (10/25/50/100) và `sort=name-asc|name-desc`, trả `typeCounts` khi `kind=resource`. Không gửi `size` thì giữ 10 dòng như cũ, nên các trang quản trị khác không đổi.
+- Dark mode: số trang đang xem trên thanh phân trang admin (cả `/admin/gifts`) dùng màu tương phản rõ hơn.
+- Triển khai: đổi cả backend và frontend, không có migration. Deploy Railway trước, rồi upload Hostinger.
+
 ## Unreleased - Form lời đáp trên thiệp tim không còn đè lên viền (2027-01-01)
 
 - Thiệp tim có hoa văn (chấm bi, kẻ...) lót một lớp nền nhạt dưới form lời đáp cho dễ đọc. Lớp nền này trước đây là hình chữ nhật kéo xuống tận nút "Gửi lời đáp", nên ở mũi tim (chỗ hẹp dần) nó đè lên viền tim, rõ nhất với viền da báo.

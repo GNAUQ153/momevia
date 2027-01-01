@@ -40,18 +40,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `private-con
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Thiệp tim có hoa văn (chấm bi, kẻ...) lót một lớp nền nhạt dưới form lời đáp cho dễ đọc. Lớp nền này trước đây là hình chữ nhật kéo xuống tận nút "Gửi lời đáp", nên ở mũi tim (chỗ hẹp dần) nó đè lên viền tim, rõ nhất với viền da báo.
-- Lớp nền giờ chỉ phủ phần rộng có các ô nhập; nút Gửi ở mũi tim vẫn có nền riêng. Thiệp chữ nhật và các hình khác không đổi.
-- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+- Bảng `/admin/studio-resources` có cột ô chọn và ô "chọn cả trang". Mục đã chọn vẫn giữ khi chuyển trang; đổi bộ lọc hoặc tab loại thì bỏ chọn hết để không thao tác nhầm trên mục không còn thấy.
+- Khi có mục được chọn, hiện thanh "Đã chọn N tài nguyên" với các nút Xuất bản / Ẩn / Hiện lại kèm số mục phù hợp từng thao tác, và nút "Bỏ chọn". Mục không hợp với thao tác được bỏ qua và báo trước.
+- Bảng xác nhận liệt kê các mục sẽ đổi. Không còn ô chọn lý do: bấm "Xác nhận" thì hỏi lại "Chắc chắn ẩn N tài nguyên?" để admin chốt lần hai, có nút "Quay lại". Nhật ký audit ghi lý do "Điều chỉnh vận hành" cho thao tác hàng loạt.
+- Trước khi ẩn (cả hàng loạt lẫn nút Ẩn trên từng hàng) trang kiểm tra nơi đang dùng và hiện số mẫu thiệp, bản nháp, thiệp đã gửi cho từng tài nguyên. Kèm ghi chú: chỉ gỡ khỏi danh sách chọn trong Card Studio, thiệp đã tạo, bản nháp và mẫu thiệp đang dùng không bị ảnh hưởng. Nút xác nhận ẩn chỉ bật sau khi kiểm tra xong (lỗi kiểm tra vẫn cho tiếp tục).
 
 **Các commit gần nhất trên `main`:**
 
+- `e6e7a70` - feat(admin): bulk actions and usage check for Studio resources (2027-01-01)
+- `3900848` - feat(admin): flat table, type tabs and full paging for Studio resources (2027-01-01)
 - `990e046` - fix(reply): keep the shaded reply panel off the heart border (2027-01-01)
 - `08ac6b9` - feat(seo): suggested designs and copy buttons on occasion pages (2027-01-01)
 - `80666d6` - fix(footer): align the logo with the column headings (2027-01-01)
 - `46a5952` - feat(seo): Tet theme and richer layout for occasion and guide pages (2027-01-01)
-- `84cecad` - feat(explore): drop the duplicate create link from the page header (2027-01-01)
-- `eba4e96` - feat(seo): move occasion and guide links to a footer column (2027-01-01)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

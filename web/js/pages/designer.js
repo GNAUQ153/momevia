@@ -31,7 +31,7 @@ const newId = () => globalThis.crypto.randomUUID();
  * Trang này giữ phần hạ tầng: tải/tạo bản nháp, lịch sử Hoàn tác, phiên lưu (khôi phục, xung đột),
  * tải ảnh, xem trước và xuất bản (link + QR ở trang thành công). Giao diện chỉnh sửa nằm trong CardStudio.
  */
-export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary = null, creator = null, cardMode = null, catalogSetId = null, newCatalogSet = false, user, api, navigate, toast = () => {}, mountEditorHeader, onRouteReplace, guestIntent, inboxIntent, authenticateGuest } = {}) {
+export function mountDesigner(main, { id = null, cardSet = null, catalogs, creatorLibrary = null, creator = null, cardMode = null, catalogSetId = null, newCatalogSet = false, user, api, navigate, toast = () => {}, mountEditorHeader, onRouteReplace, guestIntent, inboxIntent, authenticateGuest } = {}) {
   const lifecycle = new AbortController();
   const { signal } = lifecycle;
   const ownerId = user?.sub || user?.id;
@@ -986,9 +986,14 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
 
   const ready = (async () => {
     if (!ownerId && !isGuest) throw new Error(t("editor.interface.notReady"));
-    const library = (kind, key) => request('/designs/studio-catalog?kind=' + kind).then(result => result[key] ?? null, () => null);
-    [catalogSets, catalogStickers, catalogTopics, catalogResources, cardPlan] = await Promise.all([
-      library('set', 'sets'), library('sticker', 'stickers'), library('topic', 'topics'), library('resource', 'resources'),
+    // Attach the error handler now, even if a slower library is still pending.
+    const initialDesign = id || catalogPath ? Promise.allSettled([loadDesign()]) : null;
+    const library = (kind, key) => (catalogs?.get(kind) ?? request('/designs/studio-catalog?kind=' + kind))
+      .then(result => result?.[key] ?? null, () => null);
+    catalogTopics = library('topic', 'topics');
+    catalogTopics.then(topics => { catalogTopics = topics; });
+    [catalogSets, catalogStickers, catalogResources, cardPlan] = await Promise.all([
+      library('set', 'sets'), library('sticker', 'stickers'), library('resource', 'resources'),
       catalogPath || isAdmin ? null : request('/designs/card-plan/config').catch(() => null),
     ]);
     if (disposed) return;
@@ -1009,8 +1014,10 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
         },
       });
     }
-    if (id || catalogPath) {
-      await initialize(await loadDesign());
+    if (initialDesign) {
+      const [result] = await initialDesign;
+      if (result.status === 'rejected') throw result.reason;
+      await initialize(result.value);
       // Quay lại từ payOS sau khi gói đã mở: tiếp tục bước gửi thiệp.
       if (id && store && new URLSearchParams(location.search).get('plan') === 'paid') {
         history.replaceState(history.state, '', location.pathname);

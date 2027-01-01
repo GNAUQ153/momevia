@@ -565,7 +565,13 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         navigate(template, { replace: true });
         return;
       }
-      const { mountDesigner } = await import("../pages/designer.js");
+      const designer = import("../pages/designer.js");
+      const catalogLife = new AbortController();
+      chromeDisposers.push(() => catalogLife.abort());
+      const catalogs = new Map(['set', 'resource', 'topic', 'sticker'].map(kind => [
+        kind, api.get('/designs/studio-catalog?kind=' + kind, { signal: catalogLife.signal }).catch(() => null),
+      ]));
+      const { mountDesigner } = await designer;
       if (generation !== renderGeneration) return;
       document.body.classList.add("is-designing");
       const selectedSet = id === "new" ? search.get("selectedSet") : null;
@@ -573,6 +579,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       routeController = mountDesigner(main, {
         id: route === "design" && id !== "new" ? id : null,
         cardSet: selectedSet,
+        catalogs,
         creatorLibrary: designUser?.role === 'sender' ? creatorLibrary(designUser) : null,
         creator: designUser?.role === 'sender' ? { api: creatorApi(designUser), access: options => creatorAccess(designUser, options) } : null,
         inboxIntent: id === 'new' && state.user ? inboxIntent : null,

@@ -1,3 +1,12 @@
+## Unreleased - Sửa lỗi giao diện Tết 2027 (PR #115): màu nút, hộp thoại Tạo mẫu, phát nhạc (2027-01-02)
+
+- Màu nút Tết (đỏ, viền vàng) chỉ bật trong khung Tết như nền Tết: tự tắt sau 21/2/2027, ngày 22/2 nút trở về màu thường. Trước đó quy tắc không gắn ngày nên hết Tết vẫn giữ.
+- Nút nằm trong thiệp (trang hồi đáp, xác nhận tham dự, khung thiết kế, phong thư, xem thiệp) giữ màu theo thiệp, không bị màu Tết đè. Trước đó khách mở thiệp mời thấy nút xác nhận tham dự màu kem/đỏ thay vì màu của thiệp.
+- Viền vàng chỉ áp cho nút của app (.btn, .app-button, .landing-button, nút nổi), không áp cho mọi nút (ô màu, ô lựa chọn, nút Thêm trang trong Studio giữ viền riêng).
+- Hộp thoại Tạo mẫu của admin hiện lại tên loại thiệp và gợi ý "Bắt đầu với thiệp chúc/thiệp mời trắng", thay cho lời chào của người gửi.
+- Nhạc công khai: Range sai dạng hoặc xin nhiều đoạn được bỏ qua và trả cả tệp (200) thay vì lỗi 416; chỉ trả 416 khi đoạn xin nằm ngoài cỡ tệp. Áp dụng chung cho tệp riêng tư.
+- Triển khai: có sửa máy chủ (src/shared/asset-response.mjs), deploy Railway trước rồi Hostinger.
+
 ## Unreleased - Studio: tab Lời hồi đáp trên canvas, nút Vừa khung, ô nhập nhẹ hơn (2027-01-02)
 
 - Thanh Phong thư / Thiệp chính phía trên canvas có thêm tab "Lời hồi đáp" khi thiệp đã bật lời hồi đáp (thiệp mời: đã bật xác nhận tham dự). Bấm là mở thẳng trang hồi đáp và mục soạn bên trái.

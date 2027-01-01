@@ -48,12 +48,10 @@ export function streamMediaAsset(res, { filePath, range, headers: responseHeader
   let start = 0,
     end = size - 1,
     status = 200;
-  if (range) {
-    const m = /^bytes=(\d*)-(\d*)$/.exec(range);
-    if (!m || (!m[1] && !m[2])) {
-      res.writeHead(416, { ...headers, 'content-range': 'bytes */' + size });
-      return res.end();
-    }
+  // Range sai dạng hoặc xin nhiều đoạn (bytes=0-1,5-9): bỏ qua và trả cả tệp (200), như trước khi hỗ trợ Range.
+  // Chỉ trả 416 khi đúng dạng một đoạn nhưng nằm ngoài cỡ tệp.
+  const m = range ? /^bytes=(\d*)-(\d*)$/.exec(range) : null;
+  if (m && (m[1] || m[2])) {
     start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
     end = m[1] && m[2] ? Math.min(size - 1, Number(m[2])) : size - 1;
     if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start >= size || end < start) {

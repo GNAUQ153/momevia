@@ -43,19 +43,23 @@ export function templateRedirect(search) {
 // Admin được hỏi tạo mẫu nào; người gửi được hỏi gửi thiệp nào. mountCreateDialog gắn cách nhận biết admin.
 let templateAudience = () => false;
 
-function choiceMarkup(mode, href, action) {
+// Người gửi thấy lời mời gửi thiệp; admin thấy tên loại và gợi ý bắt đầu mẫu trắng (truyền title/hint riêng).
+function choiceMarkup(mode, href, action, copy = {}) {
   const kind = mode === 'invitation' ? 'invite' : 'greet';
+  const title = copy.title ?? `home.landing.${kind}Title`;
+  const hint = copy.hint ?? `home.landing.${kind}Lead`;
   return `<a class="create-choice create-choice--${mode} landing-purpose--${kind}" data-mode="${mode}" href="${e(href)}" data-link>
     ${renderPurposeArt(mode)}
-    <strong>${text(`home.landing.${kind}Title`)}</strong>
-    <span class="create-choice__hint">${text(`home.landing.${kind}Lead`)}</span>
+    <strong>${text(title)}</strong>
+    <span class="create-choice__hint">${text(hint)}</span>
     <span class="create-choice__go">${text(action)} ${icon('arrow', 18)}</span>
   </a>`;
 }
 
 function templateMarkup(set, localizedName) {
   const choices = MODES.map(mode => choiceMarkup(mode, templateHref(mode, set),
-    'admin.studioCatalog.createDialog.start')).join('');
+    'admin.studioCatalog.createDialog.start',
+    { title: `home.openMe.${mode}`, hint: `admin.studioCatalog.createDialog.${mode}Hint` })).join('');
   return `<div class="create-dialog__heading">
       <div>
         <span class="create-dialog__kicker">${icon('crown', 15)} ${text('admin.studioCatalog.createDialog.kicker')}</span>

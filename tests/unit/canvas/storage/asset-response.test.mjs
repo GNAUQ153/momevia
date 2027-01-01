@@ -6,7 +6,7 @@ import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Writable } from 'node:stream';
-import { matchesEntityTag, sendBuiltinThumbnail, streamPrivateAsset } from '../../../../src/shared/asset-response.mjs';
+import { matchesEntityTag, sendBuiltinThumbnail, streamMediaAsset, streamPrivateAsset } from '../../../../src/shared/asset-response.mjs';
 
 async function withServer(handler, run) {
   const server = createServer(handler);
@@ -120,4 +120,32 @@ test('Response đã đóng không mở file hoặc gửi thumbnail', () => {
     assert.equal(streamPrivateAsset(res, {}), undefined);
     assert.equal(sendBuiltinThumbnail({}, res, null), undefined);
   }
+});
+
+test('Nhạc công khai: một đoạn Range trả 206, Range sai dạng hoặc nhiều đoạn trả cả tệp, ngoài cỡ tệp trả 416', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'momevia-media-'));
+  try {
+    const filePath = join(dir, 'track.mp3'), bytes = Buffer.from('0123456789');
+    await writeFile(filePath, bytes);
+    await withServer((req, res) => streamMediaAsset(res, { filePath, range: req.headers.range, headers: { 'content-type': 'audio/mpeg' } }), async port => {
+      const part = await get(port, { Range: 'bytes=2-4' });
+      assert.equal(part.status, 206);
+      assert.equal(part.headers['content-range'], 'bytes 2-4/10');
+      assert.equal(part.bytes.toString(), '234');
+      const tail = await get(port, { Range: 'bytes=-3' });
+      assert.equal(tail.status, 206);
+      assert.equal(tail.bytes.toString(), '789');
+      for (const range of ['bytes=0-1,5-6', 'items=0-3', 'bytes=-', 'bytes=abc']) {
+        const whole = await get(port, { Range: range });
+        assert.equal(whole.status, 200, range);
+        assert.equal(whole.headers['content-range'], undefined, range);
+        assert.deepEqual(whole.bytes, bytes, range);
+      }
+      for (const range of ['bytes=10-', 'bytes=5-2', 'bytes=-0']) {
+        const outside = await get(port, { Range: range });
+        assert.equal(outside.status, 416, range);
+        assert.equal(outside.headers['content-range'], 'bytes */10', range);
+      }
+    });
+  } finally { await rm(dir, { recursive: true, force: true }); }
 });

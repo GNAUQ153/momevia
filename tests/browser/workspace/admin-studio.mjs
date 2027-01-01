@@ -55,6 +55,15 @@ export async function runAdminStudioBrowser(base, cookie) {
     assert.equal((await action('publish').innerText()).trim(), 'Xuất bản mẫu');
     assert.equal(await popup.count(), 0);
 
+    // Link dùng bộ chưa chọn loại cũng phải vào trình soạn mẫu của Admin.
+    await page.goto(base + '/design/new?selectedSet=editorial-noir');
+    await page.locator('[data-card-mode="invitation"]').click();
+    await page.waitForURL(templateUrl);
+    assert.equal(new URL(page.url()).searchParams.get('from'), 'editorial-noir');
+    await action('set-cover').waitFor();
+    await action('save-draft').waitFor();
+    assert.equal((await action('publish').innerText()).trim(), 'Xuất bản mẫu');
+
     // "Dùng bộ này" dựng mẫu mới từ bộ đã chọn, lưu rồi xuất bản.
     await page.goto(base + '/explore');
     const use = page.locator('.design-sets-results [data-design-set-name][href*="selectedSet=cherry-post"]');

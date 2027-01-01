@@ -74,11 +74,46 @@ export async function checkPageTurn(browser, base) {
     assert.equal(await insert.evaluate((node) => node.ownerDocument.activeElement === node), true);
     await checkStudioZoom(page);
     await checkTornPaper(page);
+    await checkShapedLayers(page);
+    await checkUploadedSticker(page, base);
     assert.deepEqual(errors, []);
   } finally {
     await page.close();
   }
   await checkPageAction(browser, base);
+}
+
+async function checkUploadedSticker(page, base) {
+  await page.setViewportSize({ width: 375, height: 705 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(base + '/qa-card-pages');
+  await page.evaluate(async () => {
+    const { createCardDesign, UPLOADED_STICKER } = await import('/js/shared/card-studio/index.js');
+    const { createDocument, publicDocument, validateDocument } = await import('/js/shared/canvas/index.js');
+    const { mountCardPlayer } = await import('/js/features/card-studio/player.js');
+    const draft = createDocument({ presetId: 'envelope-basic' });
+    const assetId = globalThis.crypto.randomUUID();
+    draft.assets = [{ assetId, kind: 'image' }];
+    draft.cardStudio = createCardDesign({ mode: 'greeting' });
+    draft.cardStudio.items.sticker = {
+      kind: 'sticker', stickerId: UPLOADED_STICKER, assetId, rotation: 37, note: 'QA note', animate: true,
+    };
+    mountCardPlayer(globalThis.document.querySelector('main'), {
+      mode: 'public',
+      document: publicDocument(validateDocument(JSON.parse(JSON.stringify(draft)))),
+      assetUrl: () => '/assets/card-studio/reference-stickers/tet-2027-goat-mini-blossom-face.webp',
+    });
+  });
+  await page.locator('.cs-env__open-surface, .cs-env__seal').first().press('Enter');
+  await page.locator('.cs-env__items.is-settled [data-item="sticker"]').press('Enter');
+  const sticker = page.locator('.cs-viewer__sticker');
+  assert.equal(await sticker.innerText(), 'QA note');
+  assert.equal(await sticker.evaluate((node) => node.matches('.cs-viewer__sheet')), false);
+  const art = sticker.locator('.cs-viewer__sticker-art');
+  assert.equal(await art.evaluate((node) => globalThis.getComputedStyle(node).rotate), '37deg');
+  const image = await art.boundingBox();
+  const note = await sticker.locator('.cs-viewer__intro').boundingBox();
+  assert.ok(image.y + image.height <= note.y);
 }
 
 // Trang người nhận: nút chia sẻ nằm cùng hàng mũi tên chuyển trang, không đè lên nhau ở mọi bề ngang.
@@ -226,6 +261,64 @@ async function checkTornPaper(page) {
     result.every((row) => row.saved === 'deckle' && row.edge && row.irregular && row.shaped),
     JSON.stringify(result),
   );
+}
+
+async function checkShapedLayers(page) {
+  const result = await page.evaluate(async () => {
+    const { createCardDesign } = await import('/js/shared/card-studio/index.js');
+    const { createDocument, publicDocument, validateDocument } = await import('/js/shared/canvas/index.js');
+    const { CardView, applyCardResponseTheme } = await import('/js/features/card-studio/render/card.js');
+    const { changePaperShape, paperMoveLimit } = await import('/js/features/card-studio/studio/editing/paper-bounds.js');
+    const draft = createDocument({ presetId: 'envelope-basic' });
+    const design = createCardDesign({ mode: 'greeting', templateId: 'editorial-noir' });
+    draft.cardStudio = design;
+    const card = changePaperShape(design.card, 'heart');
+    design.card = card;
+    const photo = card.elements.find((item) => item.type === 'image');
+    const view = new CardView({ text: () => '', assetUrl: () => '' });
+    globalThis.document.body.append(view.render(design));
+    const positions = () =>
+      card.elements
+        .filter((item) => item !== photo)
+        .map((item) => view.node(item.id).getBoundingClientRect().toJSON());
+    const before = positions();
+    const move = (x, y) => {
+      const [dx, dy] = paperMoveLimit(card, [photo])(x - photo.x - photo.width / 2, y - photo.y - photo.height / 2);
+      photo.x += dx;
+      photo.y += dy;
+      return Math.round(photo.x + photo.width / 2);
+    };
+    const right = move(450, 280);
+    const left = move(150, 280);
+    const saved = publicDocument(validateDocument(JSON.parse(JSON.stringify(draft))));
+    view.render(saved.cardStudio);
+    const after = positions();
+    view.dispose();
+    view.element.remove();
+    const response = globalThis.document.createElement('section');
+    response.className = 'cs-detail--response';
+    response.innerHTML = '<form class="reply-card"></form>';
+    applyCardResponseTheme(response, { ...card, pattern: 'leopard-wine', border: 'leopard-print' });
+    const tint = response.querySelector('.reply-card__paper path[opacity=".9"]');
+    const circle = { paperShape: 'circle' };
+    const box = { x: 254, y: 374, width: 92, height: 92, rotation: 0 };
+    const [toEdge] = paperMoveLimit(circle, [box])(400, 0);
+    box.x += toEdge;
+    const [pastEdge] = paperMoveLimit(circle, [box])(400, 0);
+    return {
+      left,
+      right,
+      before,
+      after,
+      pastEdge,
+      tintedHeart: Boolean(tint?.hasAttribute('transform')) && !response.hasAttribute('data-response-shade'),
+    };
+  });
+  assert.equal(result.right, 450);
+  assert.equal(result.left, 150);
+  assert.deepEqual(result.after, result.before);
+  assert.equal(result.pastEdge, 0);
+  assert.ok(result.tintedHeart);
 }
 
 async function checkStudioZoom(page) {

@@ -141,6 +141,7 @@ export class CardExperience {
    *   selectCard?: (origin: HTMLElement) => void,
    *   onItemMove?: (kind: string, position: object) => void, onItemRemove?: (kind: string) => void,
    *   details?: () => HTMLElement | null, photoPlaceholder?: boolean, preparePagePhotos?: boolean, viewerZoom?: boolean,
+   *   quietPreview?: boolean,
    *   recipientRendering?: { safe: boolean }, onDetailsVisibility?: (visible: boolean) => void }} options
    * `details` (thiệp mời): vùng nội dung chi tiết đặt ngay dưới thiệp chính khi chạm vào thiệp, người nhận lướt xuống để đọc.
    * `paintBackground: false` (Studio): không tự vẽ phông nền; khung chứa vẽ một lớp phủ kín, không co theo mức thu phóng.
@@ -352,7 +353,7 @@ export class CardExperience {
     this.#document = document;
     this.#design = document.cardStudio;
     this.#quality?.setCost(recipientRenderCost(this.#design, element => this.#options.text(document, element)));
-    if (!this.#quality && opening && isFlowerBloom(opening)) {
+    if (!this.#quality && !this.#options.quietPreview && opening && isFlowerBloom(opening)) {
       if (!reducedMotion()) this.#flowerTextures ??= preloadFlowerTextures();
     } else {
       this.#flowerTextures = null;

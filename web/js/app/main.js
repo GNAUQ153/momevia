@@ -822,7 +822,10 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         await routeController.ready;
       } else if (enabled) {
         renderAdmin('');
-        const controller = await enabled.mount(adminContent, { api, navigate, user: state.user, isCurrent: () => generation === renderGeneration });
+        const controller = await enabled.mount(adminContent, {
+          api, navigate, user: state.user, isCurrent: () => generation === renderGeneration,
+          reviewOrders: id === 'plan-orders' ? badgeReads.orders : undefined,
+        });
         if (generation !== renderGeneration) controller?.dispose?.();
         else {
           routeController = controller;

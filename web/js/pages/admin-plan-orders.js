@@ -52,7 +52,7 @@ function row(item) {
   </tr>`;
 }
 
-export function mountAdminPlanOrders(host, { api }) {
+export function mountAdminPlanOrders(host, { api, reviewOrders }) {
   const life = new AbortController();
   const { signal } = life;
   const params = new URLSearchParams(location.search);
@@ -100,14 +100,14 @@ export function mountAdminPlanOrders(host, { api }) {
     return '/designs/admin/card-plan/orders?' + search;
   };
 
-  async function load() {
+  async function load(initial) {
     pending?.abort();
     pending = new AbortController();
     const requestSignal = AbortSignal.any([signal, pending.signal]);
     syncUrl();
     list.setAttribute('aria-busy', 'true');
     try {
-      const data = await api.get(path(query.page), { signal: requestSignal });
+      const data = await (initial ?? api.get(path(query.page), { signal: requestSignal }));
       if (requestSignal.aborted) return;
       if (!data.storage) {
         list.innerHTML = `<p class="admin-empty">${text('admin.planOrders.noStorage')}</p>`;
@@ -224,5 +224,6 @@ export function mountAdminPlanOrders(host, { api }) {
     void load();
   }, { signal });
 
-  return { ready: load(), dispose: () => { pending?.abort(); life.abort(); } };
+  const initial = query.status === 'review' && query.page === 1 && !query.q.trim() ? reviewOrders : null;
+  return { ready: load(initial), dispose: () => { pending?.abort(); life.abort(); } };
 }

@@ -167,7 +167,7 @@ export function refreshAdminBadges(root, api, signal) {
   };
   void overview.then(data => update(data.queues, false), () => update(null, false));
   void orders.then(data => update({ planOrders: data.pagination?.total ?? 0 }, true), () => update(null, true));
-  return { overview };
+  return { overview, orders };
 }
 
 // Bảng lệnh: gõ để tìm trang quản trị, mũi tên chọn, Enter mở. Tìm không phân biệt dấu.

@@ -23,40 +23,40 @@ html[data-color-mode="dark"] {
 }
 
 /* Keep primary share actions distinct from their dark dialog surfaces. */
-html[data-color-mode="dark"][data-tet-home] :is(.success-card, .social-panel) {
+html[data-color-mode="dark"]:where([data-tet-home]) :is(.success-card, .social-panel) {
   --tet-action-fill: #c43d4f;
   --tet-action-hover: #c03b49;
 }
 
-html[data-tet-home] body :is(.btn, .app-button, .landing-button, .floating-tool):not(:is(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *) {
+html:where([data-tet-home]) body :is(.btn, .app-button, .landing-button, .floating-tool):not(:where(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *) {
   border-color: var(--tet-action-border);
 }
 
-html[data-tet-home] body :is(.btn, .app-button, .landing-button, .floating-tool):not(:is(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *):focus-visible {
+html:where([data-tet-home]) body :is(.btn, .app-button, .landing-button, .floating-tool):not(:where(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *):focus-visible {
   outline: 2px solid var(--tet-action-focus);
   outline-offset: 3px;
 }
 
-html[data-tet-home] :is(body, #main, #site-header):not([hidden]) :is(.btn--dark, .landing-button--primary, .editor-primary, .cs-button.is-primary, .auth-panel .auth-submit, .nav-create, .nav-studio:not(.nav-admin), .login-trigger, .floating-tool--support):not(:where(.is-danger, .admin-sale__danger)):not(:is(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *) {
+html:where([data-tet-home]):root :is(body, #main, #site-header):not([hidden]) :is(.btn--dark, .landing-button--primary, .editor-primary, .cs-button.is-primary, .auth-panel .auth-submit, .nav-create, .nav-studio:not(.nav-admin), .login-trigger, .floating-tool--support):not(:where(.is-danger, .admin-sale__danger)):not(:where(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *) {
   border-color: var(--tet-action-border);
   background: var(--tet-action-fill);
   color: var(--tet-action-ink);
 }
 
-html[data-tet-home] :is(body, #main, #site-header):not([hidden]) :is(.btn--outline, .btn--light, .landing-button--secondary, .cs-button:not(.is-primary), .color-mode-toggle, .nav-toggle, .floating-tool--top):not(:where(.is-danger, .admin-sale__danger)):not(:is(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *) {
+html:where([data-tet-home]):root :is(body, #main, #site-header):not([hidden]) :is(.btn--outline, .btn--light, .landing-button--secondary, .cs-button:not(.is-primary), .color-mode-toggle, .nav-toggle, .floating-tool--top):not(:where(.is-danger, .admin-sale__danger)):not(:where(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *) {
   border-color: var(--tet-action-border);
   background: var(--tet-action-soft);
   color: var(--tet-action-soft-ink);
 }
 
-html[data-tet-home] :is(body, #main, #site-header):not([hidden]) :is(.btn--dark, .landing-button--primary, .editor-primary, .cs-button.is-primary, .auth-panel .auth-submit, .nav-create, .nav-studio:not(.nav-admin), .login-trigger, .floating-tool--support):hover:not(:where(:disabled, [aria-disabled="true"], .is-danger, .admin-sale__danger)):not(:is(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *) {
+html:where([data-tet-home]):root :is(body, #main, #site-header):not([hidden]) :is(.btn--dark, .landing-button--primary, .editor-primary, .cs-button.is-primary, .auth-panel .auth-submit, .nav-create, .nav-studio:not(.nav-admin), .login-trigger, .floating-tool--support):hover:not(:where(:disabled, [aria-disabled="true"], .is-danger, .admin-sale__danger)):not(:where(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *) {
   background-color: var(--tet-action-hover);
 }
 
-html[data-tet-home] :is(body, #main, #site-header):not([hidden]) :is(.btn--outline, .btn--light, .landing-button--secondary, .cs-button:not(.is-primary), .color-mode-toggle, .nav-toggle, .floating-tool--top):hover:not(:where(:disabled, [aria-disabled="true"], .is-danger, .admin-sale__danger)):not(:is(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *) {
+html:where([data-tet-home]):root :is(body, #main, #site-header):not([hidden]) :is(.btn--outline, .btn--light, .landing-button--secondary, .cs-button:not(.is-primary), .color-mode-toggle, .nav-toggle, .floating-tool--top):hover:not(:where(:disabled, [aria-disabled="true"], .is-danger, .admin-sale__danger)):not(:where(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *) {
   background-color: var(--tet-action-soft-hover);
 }
 
-html[data-color-mode="dark"][data-tet-home] :is(#main .success-card, #modal-root .social-panel) .btn--dark:hover:not(:disabled) {
+html[data-color-mode="dark"]:where([data-tet-home]) :is(#main .success-card, #modal-root .social-panel) .btn--dark:hover:not(:disabled) {
   color: var(--tet-action-ink);
 }

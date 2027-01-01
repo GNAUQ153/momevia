@@ -5,6 +5,7 @@
 - Viền vàng chỉ áp cho nút của app (.btn, .app-button, .landing-button, nút nổi), không áp cho mọi nút (ô màu, ô lựa chọn, nút Thêm trang trong Studio giữ viền riêng).
 - Hộp thoại Tạo mẫu của admin hiện lại tên loại thiệp và gợi ý "Bắt đầu với thiệp chúc/thiệp mời trắng", thay cho lời chào của người gửi.
 - Nhạc công khai: Range sai dạng hoặc xin nhiều đoạn được bỏ qua và trả cả tệp (200) thay vì lỗi 416; chỉ trả 416 khi đoạn xin nằm ngoài cỡ tệp. Áp dụng chung cho tệp riêng tư.
+- Giữ nguyên độ ưu tiên CSS của màu nút Tết như bản gốc: nút Đăng nhập/Đăng ký ở chế độ tối mùa Tết vẫn dùng nền chuyển màu (sửa lỗi CI auth-dark-style).
 - Triển khai: có sửa máy chủ (src/shared/asset-response.mjs), deploy Railway trước rồi Hostinger.
 
 ## Unreleased - Studio: tab Lời hồi đáp trên canvas, nút Vừa khung, ô nhập nhẹ hơn (2027-01-02)

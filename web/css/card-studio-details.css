@@ -850,8 +850,7 @@
   }
 }
 
-/* 8. Studio: thanh biểu tượng kèm bảng theo ngữ cảnh (Icon Rail with Contextual Side Panel).
-   Mặc định: icon + nhãn nhỏ xếp dọc; nút cuối thanh mở rộng thành icon + tên một hàng. */
+/* 8. Trên máy tính chỉ danh sách nhóm cuộn. Nút đóng/mở bảng luôn ở chân thanh. */
 .cs-rail__expand {
   display: none;
 }
@@ -864,8 +863,14 @@
   .cs-studio__tools {
     --cs-rail-width: 88px;
   }
-  .cs-studio[data-rail-expanded] .cs-studio__tools {
-    --cs-rail-width: 184px;
+  .cs-rail-stack {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    min-height: 0;
+    background: #faf7fc;
+  }
+  html[data-color-mode="dark"] .cs-rail-stack {
+    background: var(--mode-panel);
   }
   .cs-rail {
     gap: 6px;
@@ -917,31 +922,22 @@
     content: "";
   }
   .cs-rail__expand {
-    display: flex;
-    margin-top: auto;
-    border-top: 1px solid #e9e0ef;
-    border-radius: 0 0 14px 14px;
+    margin: 0 8px 8px;
+    border-top: 1px solid var(--cs-line);
+    border-radius: 0 0 12px 12px;
+  }
+  .cs-rail__expand:hover {
+    background: var(--mode-active, #f0e9f7);
+  }
+  .cs-rail__expand:focus-visible {
+    outline: 2px solid var(--cs-focus);
+    outline-offset: 1px;
   }
   .cs-rail__expand svg {
     transition: transform 180ms ease;
   }
-  .cs-studio[data-rail-expanded] .cs-rail__expand svg {
+  .cs-rail__expand[aria-expanded="true"] svg {
     transform: rotate(180deg);
-  }
-  .cs-studio[data-rail-expanded] :is(.cs-rail__item, .cs-rail__expand) {
-    flex-direction: row;
-    justify-content: flex-start;
-    gap: 10px;
-    min-height: 46px;
-    padding: 8px 12px;
-    font-size: 14px;
-    text-align: start;
-  }
-  .cs-studio[data-rail-expanded] :is(.cs-rail__item, .cs-rail__expand) .cs-rail__label {
-    white-space: nowrap;
-  }
-  .cs-studio[data-panel-collapsed] .cs-rail__expand {
-    display: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1381,8 +1377,8 @@
   outline: 3px solid var(--color-focus, #5939d0);
   outline-offset: 1px;
 }
-/* Màn hẹp: 3 tab chia đều bề ngang, bỏ biểu tượng để chữ không bị cắt. */
-@media (max-width: 560px) {
+/* Màn hẹp hoặc bảng nằm cạnh canvas khi xoay ngang: chia đều chỗ cho hai nhãn. */
+@media (max-width: 560px), (max-width: 860px) and (max-height: 500px) and (orientation: landscape) {
   .cs-stage-tabs {
     width: 100%;
   }
@@ -3489,10 +3485,6 @@
   transform: translateX(-50%) scale(var(--fit));
   transform-origin: top center;
   scrollbar-width: thin;
-}
-
-.cs-detail--response[data-response-shape] .reply-card::before {
-  inset: 0;
 }
 
 /* Form lời đáp trên thiệp tim: nút Gửi xuống mũi tim (khoảng hẹp phía dưới), lời nhắn trạng thái ở trên nút. */

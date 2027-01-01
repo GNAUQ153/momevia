@@ -134,7 +134,23 @@ try {
       await page.goto(fixture.base + route);
       await page.locator('main :is(h1, .empty-state)').first().waitFor();
       assert.equal(await mode.getAttribute('aria-pressed'), 'true');
-      assert.equal(await page.locator('body').evaluate(n => globalThis.getComputedStyle(n).backgroundColor), 'rgb(24, 17, 36)');
+      // Máy CI chậm có lúc đọc màu nền trước khi trình duyệt áp xong CSS chế độ tối: chờ tối đa 5 giây rồi mới so,
+      // sai thật thì báo kèm chế độ màu, class body và file CSS chưa tải được để biết nguyên nhân.
+      const darkPage = 'rgb(24, 17, 36)';
+      await page.waitForFunction(color => globalThis.getComputedStyle(globalThis.document.body).backgroundColor === color, darkPage, { timeout: 5000 }).catch(() => {});
+      const pageState = await page.evaluate(() => ({
+        background: globalThis.getComputedStyle(globalThis.document.body).backgroundColor,
+        mode: globalThis.document.documentElement.dataset.colorMode,
+        body: globalThis.document.body.className,
+        missingStyles: [...globalThis.document.querySelectorAll('link[rel="stylesheet"]')].filter(link => {
+          try {
+            return !link.sheet?.cssRules.length;
+          } catch {
+            return true;
+          }
+        }).map(link => link.getAttribute('href')),
+      }));
+      assert.equal(pageState.background, darkPage, `${route} ${JSON.stringify(pageState)}`);
       if (await page.locator('.recovery-panel').count()) {
         assert.equal(await page.locator('.recovery-panel').evaluate(n => globalThis.getComputedStyle(n).backgroundColor), 'rgb(33, 24, 50)');
       }

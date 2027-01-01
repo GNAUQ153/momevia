@@ -116,6 +116,8 @@ export class CardStudio {
   #panelKey = '';
   /** @type {{ key: string, scrollTop: number, folds: Map<string, boolean> } | null} */
   #panelBackState = null;
+  // Tiện ích: lưới các mục chỉ mở khi vào nhóm từ thanh bên; chọn một mục thì thu lại thành một dòng.
+  #utilityListOpen = true;
   #railButtons = [];
   #horizontalRail = globalThis.matchMedia(horizontalRail);
   #railToggle;
@@ -999,6 +1001,7 @@ export class CardStudio {
       },
       showTab(tab, key) {
         if (tab === 'stickers' && isEnclosedSticker(key)) selectedSticker = key;
+        if (groupOf(tab) === 'utilities') studio.#utilityListOpen = false;
         studio.#showTab(tab);
       },
       // Nhạc nền: một bài trong thư viện hoặc tệp người gửi tải từ máy; đổi nguồn thì bỏ khai báo tệp cũ.
@@ -1177,6 +1180,7 @@ export class CardStudio {
         return;
       }
       const next = this.#groupTabs(tab)[0];
+      if (tab === 'utilities') this.#utilityListOpen = true;
       // Đổi nhóm trên thanh bên thì bỏ chọn phần tử để hiện danh sách của nhóm; riêng Nội dung giữ phần tử đang sửa.
       if (next !== 'card') this.#select(null);
       if (next === 'draw' && !this.#customPage()) this.#detailsPage = 'hub';
@@ -2351,8 +2355,15 @@ export class CardStudio {
       options: entries,
       current: designGroups(this.#tab).length ? this.#tab + ':' + currentGroup(this.#tab) : this.#tab,
       variant: group === 'design' ? 'tabs' : undefined,
+      collapsed: group === 'utilities' && !this.#utilityListOpen,
+      onExpand: () => {
+        this.#utilityListOpen = true;
+        this.#renderPanel(true);
+        this.#focusSection();
+      },
       onSelect: entry => {
         const [tab, part] = entry.split(':');
+        if (group === 'utilities') this.#utilityListOpen = false;
         if (part) chooseGroup(tab, part);
         // Đổi nhóm trong cùng bảng: chỉ vẽ lại bảng, không đặt lại phong thư như khi đổi mục.
         if (part && tab === this.#tab) {
@@ -2385,7 +2396,8 @@ export class CardStudio {
   }
 
   #focusSection() {
-    const selector = this.#horizontalRail.matches ? '.cs-subnav__select' : '.cs-subnav__button[aria-pressed="true"]';
+    const selector = this.#horizontalRail.matches ? '.cs-subnav__select'
+      : ':is(.cs-subnav__button[aria-pressed="true"], .cs-subnav__trail)';
     this.#panelBody.querySelector(selector)?.focus({ preventScroll: true });
   }
 

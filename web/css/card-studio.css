@@ -8857,3 +8857,282 @@ body.is-designing:has(.cs-workspace) {
     transition: none;
   }
 }
+
+/* Tiện ích: đang sửa một mục thì lưới các mục thu thành một dòng "‹ Tiện ích / Thiệp phản hồi". */
+.cs-subnav--collapsed {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.cs-subnav__trail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--cs-line);
+  border-radius: 9px;
+  background: #ffffff;
+  color: var(--cs-ink);
+  font: inherit;
+  font-size: .8125rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cs-subnav__trail svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.cs-subnav__trail:hover {
+  border-color: #e3d8f3;
+  background: #faf7fd;
+}
+
+.cs-subnav__parent,
+.cs-subnav__divider {
+  color: var(--cs-muted);
+}
+
+.cs-subnav__trail strong {
+  overflow: hidden;
+  color: #5631a4;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  .cs-subnav__trail {
+    display: none;
+  }
+}
+
+/* Thiệp phản hồi: hai tab Nội dung / Giao diện. */
+.cs-reply-tabs {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  margin-block: 10px 14px;
+  padding: 3px;
+  border: 1px solid #eae2f2;
+  border-radius: 12px;
+  background: #f6f1fb;
+}
+
+.cs-reply-tabs__tab {
+  min-height: 38px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: #5e5367;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.cs-reply-tabs__tab:hover {
+  background: #ffffff;
+}
+
+.cs-reply-tabs__tab[aria-selected="true"] {
+  border-color: #e5dcf0;
+  background: #ffffff;
+  box-shadow: 0 4px 10px -6px rgb(40 20 60 / 35%);
+  color: #5631a4;
+}
+
+.cs-reply-pane[hidden] {
+  display: none;
+}
+
+.cs-reply-fields,
+.cs-reply-appearance {
+  display: grid;
+  gap: 14px;
+}
+
+.cs-reply-fields textarea {
+  min-height: 72px;
+  height: 88px;
+}
+
+/* Ô chữ có giá trị mặc định: nhãn "Mặc định" khi để trống, nút "Khôi phục" khi đã sửa. */
+.cs-field__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 22px;
+}
+
+.cs-field__default {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #f1ecf6;
+  color: #6b5f78;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.cs-field__reset.cs-button {
+  min-height: 24px;
+  margin-inline-start: auto;
+  padding: 0 8px;
+  border-color: transparent;
+  background: transparent;
+  color: #5631a4;
+  font-size: 12px;
+}
+
+.cs-field__reset.cs-button:hover {
+  background: #f4effa;
+}
+
+.cs-field__reset svg {
+  width: 14px;
+  height: 14px;
+}
+
+.cs-field__head [hidden] {
+  display: none;
+}
+
+/* Trạng thái kế thừa thiết kế thiệp chính ở đầu tab Giao diện. */
+.cs-reply-inherit {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid #e7dff0;
+  border-radius: 10px;
+  background: #faf7fd;
+}
+
+.cs-reply-inherit.is-custom {
+  border-color: #eadcc4;
+  background: #fffaf1;
+}
+
+.cs-reply-inherit__note {
+  margin: 0;
+  color: var(--cs-ink);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.cs-reply-inherit__reset.cs-button {
+  justify-self: start;
+  min-height: 34px;
+  padding-inline: 12px;
+  font-size: 13px;
+}
+
+.cs-reply-inherit__reset svg {
+  width: 15px;
+  height: 15px;
+}
+
+.cs-reply-inherit__reset[hidden] {
+  display: none;
+}
+
+/* Màu gọn: ba ô tròn trên một hàng, bấm ô nào mới mở bảng màu của ô đó. */
+.cs-color-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cs-color-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 68px;
+  padding: 8px 4px 6px;
+  border: 1px solid var(--cs-line);
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--cs-ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.cs-color-chip:hover {
+  border-color: #e3d8f3;
+}
+
+.cs-color-chip[aria-expanded="true"] {
+  border-color: #b9a4de;
+  box-shadow: 0 0 0 2px #efe7fa;
+}
+
+.cs-color-chip__dot {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 16%);
+}
+
+.cs-color-chip__dot.is-inherited {
+  outline: 1.5px dashed #a99bb5;
+  outline-offset: 2px;
+}
+
+.cs-color-chip__text {
+  display: grid;
+  justify-items: center;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.cs-color-chip__label {
+  overflow: hidden;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cs-color-chip__state {
+  overflow: hidden;
+  color: var(--cs-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cs-color-row__picker {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--cs-line);
+  border-radius: 10px;
+  background: #fdfbff;
+}
+
+.cs-color-row__picker[hidden],
+.cs-color-row__inherit[hidden] {
+  display: none;
+}
+
+.cs-color-row__picker .cs-field__label {
+  display: none;
+}
+
+.cs-color-row__inherit.cs-button {
+  justify-self: start;
+  min-height: 32px;
+  font-size: 12.5px;
+}

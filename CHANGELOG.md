@@ -1,3 +1,13 @@
+## Unreleased - Studio: mục Lời hồi đáp gọn hơn, chia tab Nội dung và Giao diện (2027-01-01)
+
+- Tiện ích: khi đang sửa một mục, hàng nút các mục thu thành một dòng "‹ Tiện ích / Lời hồi đáp"; bấm dòng đó để mở lại và đổi mục. Vào Tiện ích từ thanh bên thì hàng nút vẫn mở sẵn. Điện thoại vẫn dùng ô chọn như cũ.
+- Lời hồi đáp chia hai tab Nội dung và Giao diện thay cho hai mục gập dài; tab đang mở được giữ khi quay lại.
+- Ô chữ không còn để trống: chưa sửa thì hiện mờ đúng chữ đang có trên thiệp (Lời hồi đáp, Tên của bạn, Lời đáp, Gửi lời đáp; thiệp mời dùng chữ xác nhận tham dự) kèm nhãn "Mặc định"; đã sửa thì có nút "Khôi phục". Chữ mặc định không được lưu vào thiệp, nên người nhận xem tiếng Anh vẫn thấy bản tiếng Anh.
+- Thiệp mời: ba nhãn lựa chọn tham dự gộp vào mục gập "Nhãn lựa chọn tham dự", tự mở khi đã có nhãn riêng.
+- Màu giấy, màu chữ, màu nhấn thành ba ô màu trên một hàng, hiện màu đang dùng (kể cả màu lấy theo thiệp chính, viền nét đứt); bấm ô nào mới mở bảng màu của ô đó, có nút "Theo thiệp chính".
+- Đầu tab Giao diện ghi rõ đang dùng font, màu, họa tiết của thiệp chính hay đã có giao diện riêng, kèm nút "Dùng lại thiết kế thiệp chính".
+- Triển khai: chỉ đổi frontend, upload Hostinger.
+
 ## Unreleased - Studio trên màn hình thu gọn (2027-01-01)
 
 - Khi xoay ngang, thu gọn bảng để chuyển công cụ sang cạnh thiệp. Tab đang chọn vẫn hiện khi thay đổi chiều rộng. Thư viện sticker chừa vùng thao tác và giữ nút thêm trang trong tầm nhìn.

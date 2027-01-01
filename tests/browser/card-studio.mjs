@@ -535,6 +535,22 @@ export async function runCardStudioBrowser(
         await editor.locator('[data-sub-tab="reply"]').click();
         const settings = editor.locator('.cs-panel');
         await settings.getByText('Bật lời hồi đáp', { exact: true }).waitFor();
+        // Lời hồi đáp: tab Nội dung/Giao diện, ô trống hiện chữ mặc định trên thiệp, nhãn tham dự gập lại,
+        // màu thu thành ba ô và chỉ mở bảng màu khi bấm.
+        const replyTitle = settings.getByRole('textbox', { name: 'Tiêu đề', exact: true });
+        assert.equal(await replyTitle.getAttribute('placeholder'), 'Lời hồi đáp');
+        await settings.locator('.cs-reply-pane:not([hidden]) .cs-field__default').first().waitFor();
+        assert.equal(
+          await settings.locator('details[data-panel-fold="cardStudio.replyCard.choices"]').evaluate((node) => node.open),
+          false,
+        );
+        await settings.getByRole('tab', { name: 'Giao diện', exact: true }).click();
+        const paperChip = settings.locator('.cs-color-chip[data-color-key="paper"]');
+        assert.equal(await settings.locator('.cs-color-row__picker:not([hidden])').count(), 0);
+        await paperChip.click();
+        assert.equal(await paperChip.getAttribute('aria-expanded'), 'true');
+        await settings.locator('.cs-color-row__picker:not([hidden]) .cs-swatch').first().waitFor();
+        await settings.getByRole('tab', { name: 'Nội dung', exact: true }).click();
         // Người nhận tự điền tên khi mở thiệp (bộ chọn ba cách điền tên thay cho công tắc cũ).
         await editor.locator('.cs-rail__item[data-tab="card"]').click();
         await sendDetails(settings);
@@ -671,6 +687,9 @@ export async function runCardStudioBrowser(
       }
       if ((await tab(group).getAttribute('aria-expanded')) !== 'true') await tab(group).click();
       if (await studio.locator('.cs-panel__back').count()) await studio.locator('.cs-panel__back').click();
+      // Tiện ích đang sửa một mục thì lưới thu thành một dòng: bấm dòng đó để mở lại lưới.
+      const trail = studio.locator('.cs-subnav__trail');
+      if ((await trail.count()) && (await trail.isVisible())) await trail.click();
       // Mục có nhóm (Phong thư, Giấy thiệp) hiện thành nhiều nút "mục:nhóm"; mục đang mở ở nhóm nào cũng được.
       const entries = studio.locator(`[data-sub-tab="${name}"], [data-sub-tab^="${name}:"]`);
       if (!(await entries.count())) return;
@@ -843,7 +862,13 @@ export async function runCardStudioBrowser(
     await openPanel('items', 'stickers');
     assert.deepEqual(await subTabs(), ['card-item', 'loose-paper', 'photos', 'stickers', 'gift', 'countdown', 'sound', 'video']);
     await openPanel('items', 'reply');
+    // Đang sửa Lời hồi đáp: lưới tiện ích thu thành một dòng, bấm vào mới mở lại đủ các mục.
+    const trail = studio.locator('.cs-subnav__trail');
+    assert.equal((await trail.innerText()).replace(/\s+/g, ' '), 'Tiện ích / Lời hồi đáp');
+    assert.deepEqual(await subTabs(), []);
+    await trail.click();
     assert.deepEqual(await subTabs(), ['card-utilities', 'reply']);
+    assert.equal(await studio.locator('.cs-subnav__button[aria-pressed="true"]').evaluate((node) => node === globalThis.document.activeElement), true);
     await openPanel('items');
     assert.equal(await subTab('decor').count(), 0);
     await openPanel('items', 'countdown');

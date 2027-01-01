@@ -90,6 +90,59 @@ export function swatches({ label, colors, read, write, custom, limit = 9 }) {
 }
 
 /**
+ * Bảng chọn màu gọn: mỗi màu là một ô tròn nhỏ trên cùng một hàng (kèm nhãn và trạng thái "Theo thiệp"),
+ * bấm ô nào mới mở bảng màu của ô đó ngay bên dưới; bấm lại để đóng. Nút "Theo thiệp chính" bỏ màu tự chọn.
+ * @param {{ label: string, colors: string[], custom: string, inherit: string, auto: string,
+ *   items: { key: string, label: string, read: Function, effective: Function, write: Function }[] }} options
+ */
+export function colorRow({ label, colors, custom, inherit, auto, items }) {
+  const row = html('div', 'cs-color-row');
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', label);
+  const pickers = html('div', 'cs-color-row__pickers');
+  let open = null;
+  const entries = items.map(item => {
+    const dot = html('span', 'cs-color-chip__dot');
+    dot.setAttribute('aria-hidden', 'true');
+    const state = html('small', 'cs-color-chip__state');
+    const chip = html('button', 'cs-color-chip', dot, html('span', 'cs-color-chip__text', html('span', 'cs-color-chip__label', item.label), state));
+    chip.type = 'button';
+    chip.dataset.colorKey = item.key;
+    chip.setAttribute('aria-expanded', 'false');
+    const picker = swatches({ label: item.label, colors, custom, read: item.read, write: item.write });
+    const reset = button(inherit, () => item.write(''), { className: 'cs-color-row__inherit', icon: icon('undo', 14) });
+    const pane = html('div', 'cs-color-row__picker', picker.node, reset);
+    pane.id = nextId();
+    pane.hidden = true;
+    chip.setAttribute('aria-controls', pane.id);
+    chip.addEventListener('click', () => {
+      open = open === item.key ? null : item.key;
+      for (const entry of entries) {
+        const active = entry.item.key === open;
+        entry.pane.hidden = !active;
+        entry.chip.setAttribute('aria-expanded', String(active));
+      }
+    });
+    row.append(chip);
+    pickers.append(pane);
+    return { item, chip, dot, state, picker, reset, pane };
+  });
+  return {
+    node: html('div', 'cs-field cs-color-field', html('span', 'cs-field__label', label), row, pickers),
+    update(design) {
+      for (const { item, dot, state, picker, reset } of entries) {
+        const chosen = item.read(design);
+        dot.style.setProperty('--swatch', item.effective(design) || '#ffffff');
+        dot.classList.toggle('is-inherited', !chosen);
+        state.textContent = chosen ? String(chosen).toUpperCase() : auto;
+        reset.hidden = !chosen;
+        picker.update(design);
+      }
+    },
+  };
+}
+
+/**
  * @param {{ label: string, options: [string, string, Node?][], read: Function, write: Function, columns?: number, multiple?: boolean, hint?: string }} spec
  */
 // Mỗi lựa chọn là một nút radio (hoặc checkbox khi chọn nhiều) có hình minh họa và tên.

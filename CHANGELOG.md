@@ -1,3 +1,8 @@
+## Unreleased - Logo chân trang ngang với tiêu đề các cột (2027-01-01)
+
+- Chữ "momevia." ở chân trang được kéo lên 0,2em (khoảng 9px) để thân chữ ngang mép trên các tiêu đề "Khám phá", "Thông tin"…; trước đó chữ viết thường không có nét cao nên trông thấp hơn.
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+
 ## Unreleased - Trang theo dịp và bài viết SEO dùng giao diện Tết và bố cục mới (2027-01-01)
 
 - 6 trang `/thiep-sinh-nhat`, `/thiep-moi-sinh-nhat`, `/thiep-cuoi`, `/en/birthday-cards`, `/huong-dan-tao-thiep-online`, `/loi-chuc-sinh-nhat` dùng nền Tết như Trang chủ, Khám phá, Về chúng tôi (cả HTML dựng sẵn cho Google); hết 21/2/2027 tự về nền hồng tím.

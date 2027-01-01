@@ -297,7 +297,9 @@ html.is-page-pending::after {
   gap: clamp(20px, 3vw, 36px);
   padding-bottom: clamp(20px, 2.5vw, 32px);
 }
+/* Chữ "momevia" viết thường, không có nét cao: kéo lên 0,2em để thân chữ ngang mép trên tiêu đề các cột. */
 .footer-logo {
+  margin-top: -.2em;
   font-family: inherit;
   font-size: 45px;
   font-weight: 700;

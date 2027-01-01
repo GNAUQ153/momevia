@@ -1,3 +1,11 @@
+## Unreleased - Trang SEO có hàng mẫu gợi ý và nút sao chép lời chúc (2027-01-01)
+
+- Ngay dưới đầu trang thêm hàng "Mẫu gợi ý": 3 mẫu thật từ thư viện khớp loại thiệp và dịp của trang (Thiệp cưới → thiệp mời cưới, Lời chúc sinh nhật → thiệp chúc sinh nhật, Hướng dẫn → 3 mẫu đầu thư viện), thẻ giống Khám phá với "Dùng bộ này" và "Xem thử"; link "Xem tất cả mẫu" tới đúng bộ lọc.
+- Hàng này ẩn trong HTML dựng sẵn và chỉ hiện khi tải được mẫu; thư viện lỗi hoặc không có mẫu khớp thì trang vẫn hiển thị như cũ.
+- Mỗi lời chúc mẫu có nút "Sao chép": bấm là chép lời chúc, nút đổi thành "Đã chép" trong 2 giây; trình duyệt không cho chép thì nút không hiện.
+- Bỏ link "English"/"Tiếng Việt" trong đầu trang `/thiep-sinh-nhat` và `/en/birthday-cards`; hai bản vẫn nối nhau qua hreflang trong `<head>` cho Google, người dùng đổi bằng nút VI/EN trên đầu trang (mở đúng bản kia của trang).
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+
 ## Unreleased - Logo chân trang ngang với tiêu đề các cột (2027-01-01)
 
 - Chữ "momevia." ở chân trang được kéo lên 0,2em (khoảng 9px) để thân chữ ngang mép trên các tiêu đề "Khám phá", "Thông tin"…; trước đó chữ viết thường không có nét cao nên trông thấp hơn.

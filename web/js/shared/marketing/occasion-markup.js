@@ -1,6 +1,6 @@
 import { exploreUrl } from '../explore-url.js';
 import { escapeHtml } from '../locale.js';
-import { occasionBreadcrumb, SEO_PAGES, seoAlternates, seoCopyKey } from '../seo-routes.js';
+import { occasionBreadcrumb, SEO_PAGES, seoCopyKey } from '../seo-routes.js';
 import { icon } from '../icons.js';
 
 // Cột chân trang: link tới các trang dịp và bài viết (để Google tìm thấy), thay cho hàng link cũ ở Trang chủ và Khám phá.
@@ -20,7 +20,8 @@ function breadcrumbMarkup(page, text, translate) {
 }
 
 // Đầu trang: đường dẫn trang, nhãn nhỏ, tiêu đề, nút chính và ba ý ngắn, cùng kiểu với trang Về chúng tôi.
-function heroMarkup(page, text, translate, { kicker, prefix, href, alternate }) {
+// Bản tiếng Việt/tiếng Anh nối nhau qua hreflang trong <head> và nút VI/EN trên đầu trang, không đặt link trong bài.
+function heroMarkup(page, text, translate, { kicker, prefix, href }) {
   const copy = key => text(`${prefix}.${key}`);
   const [image, width, height] = page.image;
   return `<section class="about-hero seo-hero" aria-labelledby="seo-title">
@@ -31,7 +32,6 @@ function heroMarkup(page, text, translate, { kicker, prefix, href, alternate }) 
         <h1 id="seo-title">${copy('heading')}</h1><p>${copy('description')}</p>
         <div class="seo-hero__actions">
           <a class="btn btn--dark" href="${escapeHtml(href)}" data-link data-seo-cta>${copy('cta')} ${icon('arrow-up-right', 17)}</a>
-          ${alternate ? `<a class="landing-text-link" href="${alternate.path}" hreflang="${alternate.locale}" lang="${alternate.locale}" data-link>${alternate.locale === 'en' ? 'English' : 'Tiếng Việt'}</a>` : ''}
         </div>
         <ul class="seo-perks" role="list">
           <li>${icon('image', 16)}<span>${text('seo.perks.media')}</span></li>
@@ -54,6 +54,25 @@ function moreMarkup(text, translate, pages) {
     </div></section>`;
 }
 
+// Hàng "Mẫu gợi ý": ẩn trong HTML dựng sẵn, JS (pages/seo-page.js) tải 3 mẫu đúng dịp rồi mới hiện.
+function suggestedMarkup(text, { style = '', cardType = '', href }) {
+  return `<section class="section section--cream seo-suggested" data-seo-suggested data-style="${style}" data-card-type="${cardType}" hidden>
+    <div class="container wrap seo-block">
+      <div class="seo-suggested__heading">
+        <h2 class="seo-block__title">${text('seo.suggested.title')}</h2>
+        <a class="landing-text-link" href="${escapeHtml(href)}" data-link>${text('seo.suggested.all')} ${icon('arrow-up-right', 16)}</a>
+      </div>
+      <div data-seo-suggested-grid></div>
+    </div></section>`;
+}
+
+// Thẻ lời chúc mẫu; nút "Sao chép" chỉ hiện khi trình duyệt cho chép (JS bỏ hidden).
+function quoteMarkup(value, text, translate) {
+  return `<figure class="seo-quote"><blockquote>${value}</blockquote>
+    <button type="button" class="seo-quote__copy" data-seo-copy hidden aria-label="${escapeHtml(translate('seo.copyLabel'))}" data-i18n-aria-label="seo.copyLabel">${icon('copy', 15)}<span>${text('seo.copy')}</span></button>
+  </figure>`;
+}
+
 // Khối kêu gọi cuối trang, cùng kiểu cuối trang Về chúng tôi; nút dẫn tới đúng thư viện mẫu của trang.
 function closingMarkup(text, href, label) {
   return `<section class="section section--white seo-closing"><div class="container about-cta">
@@ -70,11 +89,11 @@ export function occasionPage(page, text, translate) {
   const prefix = `seo.${contentKey}`;
   const copy = key => text(`${prefix}.${key}`);
   const href = exploreUrl(page);
-  const alternate = seoAlternates(page).find(other => other.path !== page.path);
   const related = vietnamesePages.filter(other => other.key !== contentKey
     && (other.key !== 'birthdayWishes' || page.style === 'birthday'));
   return `<article class="seo-occasion">
-    ${heroMarkup(page, text, translate, { kicker: text(`${prefix}.label`), prefix, href, alternate })}
+    ${heroMarkup(page, text, translate, { kicker: text(`${prefix}.label`), prefix, href })}
+    ${suggestedMarkup(text, { style: page.style, cardType: page.cardType, href })}
     <section class="section section--white"><div class="container wrap seo-block">
       <h2 class="seo-block__title">${copy('guide')}</h2>
       <ol class="seo-steps" role="list">${[1, 2, 3].map(step => `<li class="about-value seo-step">
@@ -84,8 +103,8 @@ export function occasionPage(page, text, translate) {
     <section class="section section--cream"><div class="container wrap seo-block">
       <h2 class="seo-block__title">${copy('examples')}</h2>
       <div class="seo-quotes">
-        <blockquote class="seo-quote">${copy('example1')}</blockquote>
-        <blockquote class="seo-quote">${copy('example2')}</blockquote>
+        ${quoteMarkup(copy('example1'), text, translate)}
+        ${quoteMarkup(copy('example2'), text, translate)}
       </div>
     </div></section>
     <section class="section section--white"><div class="container wrap seo-block seo-faq">
@@ -112,7 +131,7 @@ export function articlePage(page, text, translate) {
   const sections = articleSections[page.key].map((paragraphs, index) => {
     const body = Array.from({ length: paragraphs }, (_, i) => {
       const value = copy(`section${index + 1}.body${i + 1}`);
-      return guide ? `<p>${value}</p>` : `<blockquote class="seo-quote">${value}</blockquote>`;
+      return guide ? `<p>${value}</p>` : quoteMarkup(value, text, translate);
     }).join('');
     return `<section class="${guide ? 'about-value seo-guide__step' : 'seo-wishes__group'}">
         <h2>${copy(`section${index + 1}.heading`)}</h2>${body}
@@ -120,6 +139,7 @@ export function articlePage(page, text, translate) {
   }).join('');
   return `<article class="seo-occasion seo-article">
     ${heroMarkup(page, text, translate, { kicker: text(guide ? 'seo.kicker.guide' : 'seo.kicker.wishes'), prefix, href })}
+    ${suggestedMarkup(text, guide ? { href } : { style: 'birthday', cardType: 'greeting', href })}
     <section class="section section--white"><div class="container wrap seo-block">
       <div class="${guide ? 'seo-guide' : 'seo-wishes'}">${sections}</div>
       <p class="seo-tip">${icon('sparkles', 18)}<span>${copy('conclusion')}</span></p>

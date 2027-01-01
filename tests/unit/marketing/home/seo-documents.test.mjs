@@ -43,6 +43,26 @@ test('Link theo dịp nằm ở chân trang dựng sẵn, không còn hàng link
   }
 });
 
+test('Hàng mẫu gợi ý và nút sao chép chờ JS: ẩn trong HTML dựng sẵn, ghi sẵn dịp và loại thiệp', () => {
+  for (const [pathname, style, cardType, copies] of [
+    ['/thiep-cuoi', 'wedding', 'invitation', 2],
+    ['/en/birthday-cards', 'birthday', 'greeting', 2],
+    ['/loi-chuc-sinh-nhat', 'birthday', 'greeting', 8],
+    ['/huong-dan-tao-thiep-online', '', '', 0],
+  ]) {
+    const { window } = new JSDOM(renderSeoDocument(shell, pathname));
+    const { document } = window;
+    const row = document.querySelector('main [data-seo-suggested]');
+    assert.ok(row?.hidden, pathname);
+    assert.equal(row.dataset.style, style, pathname);
+    assert.equal(row.dataset.cardType, cardType, pathname);
+    const buttons = [...document.querySelectorAll('main [data-seo-copy]')];
+    assert.equal(buttons.length, copies, pathname);
+    assert.ok(buttons.every(button => button.hidden && button.closest('.seo-quote').querySelector('blockquote')), pathname);
+    window.close();
+  }
+});
+
 test('Public HTML renders distinct heads, real links, and verified public social images without JS', async () => {
   const titles = new Set();
   const descriptions = new Set();
@@ -119,7 +139,8 @@ test('Birthday variants have independent localized documents and a bidirectional
     const { document } = window;
     assert.equal(document.documentElement.lang, locale);
     assert.equal(document.querySelector('h1').textContent, heading);
-    assert.equal(document.querySelector('main a[hreflang]').getAttribute('href'), alternate);
+    assert.equal(document.querySelector('main a[hreflang]'), null);
+    assert.ok([...document.querySelectorAll('link[rel="alternate"][hreflang]')].some(link => new URL(link.href).pathname === alternate));
     assert.equal(document.querySelectorAll('link[rel="alternate"]').length, 2);
     window.close();
   }
@@ -133,7 +154,7 @@ test('The two editorial pages have distinct tasks, actionable links, and no samp
     const { window } = new JSDOM(renderSeoDocument(shell, pathname));
     const { document } = window;
     assert.equal(document.querySelector('.seo-article [data-seo-cta]').getAttribute('href'), target);
-    assert.equal(document.querySelectorAll('.seo-article h2').length, sections);
+    assert.equal(document.querySelectorAll('.seo-article :is(.seo-guide, .seo-wishes) h2').length, sections);
     assert.equal(document.querySelectorAll('.seo-article blockquote').length, quotes);
     assert.ok(document.querySelector('.seo-article a[href="/thiep-sinh-nhat"]'));
     assert.equal(document.querySelectorAll('link[rel="alternate"]').length, 0);

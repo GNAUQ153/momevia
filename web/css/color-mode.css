@@ -1132,3 +1132,8 @@ html[data-color-mode="dark"] #main .seo-occasion .seo-quote::before {
 html[data-color-mode="dark"] #main .seo-occasion .seo-occasion__breadcrumb a {
   color: var(--mode-muted);
 }
+
+html[data-color-mode="dark"] #main .seo-occasion .seo-quote__copy:not([data-copied]) {
+  border-color: var(--mode-edge);
+  color: var(--mode-text);
+}

@@ -2465,6 +2465,22 @@ html body.is-tet-public:not(.is-designing) #main .seo-occasion .seo-more__link:i
   border-color: var(--tet-shell-red);
 }
 
+html body.is-tet-public:not(.is-designing) #main .seo-occasion .seo-quote__copy {
+  border-color: var(--tet-line);
+  color: var(--tet-shell-ink);
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion .seo-quote__copy:is(:hover, :focus-visible) {
+  border-color: var(--tet-shell-red);
+  color: var(--tet-shell-ink);
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion .seo-quote__copy[data-copied] {
+  border-color: var(--tet-shell-red);
+  background: var(--tet-shell-red);
+  color: var(--tet-shell-cream);
+}
+
 html body.is-tet-public:not(.is-designing) #main .seo-occasion :is(.seo-more__link, .mkt-faq__item summary, .landing-text-link):focus-visible {
   outline: 2px solid var(--tet-shell-ink);
   outline-offset: 3px;

@@ -210,6 +210,9 @@ html body.is-about :is(.about-hero, .about-cta) .btn--dark:hover {
 
 .seo-quote {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
   margin: 0;
   padding: 44px 26px 24px;
   border: 1px solid var(--line);
@@ -230,6 +233,63 @@ html body.is-about :is(.about-hero, .about-cta) .btn--dark:hover {
   color: var(--purple);
   font-size: 56px;
   line-height: 1;
+}
+
+.seo-quote blockquote {
+  flex: 1;
+  margin: 0;
+}
+
+.seo-quote__copy {
+  display: inline-flex;
+  align-self: flex-end;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: 650 13px/1 var(--font-shell);
+  cursor: pointer;
+}
+
+.seo-quote__copy:is(:hover, :focus-visible) {
+  border-color: var(--purple);
+  color: var(--purple);
+}
+
+.seo-quote__copy[data-copied] {
+  border-color: var(--purple);
+  background: var(--purple);
+  color: var(--white);
+}
+
+@media (pointer: coarse) {
+  .seo-quote__copy {
+    min-height: 44px;
+  }
+}
+
+.seo-suggested__heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 20px;
+  margin-bottom: clamp(20px, 3vw, 32px);
+}
+
+.seo-suggested__heading .seo-block__title {
+  margin: 0;
+  text-align: left;
+}
+
+.seo-suggested__heading .landing-text-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .seo-wishes__group {

@@ -857,7 +857,14 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
           if (!lifetime.signal.aborted) setText(paymentStatus, message(`policies.payment.availability.${paymentAvailability(config)}`));
         }).catch(() => { /* Keep the order-page guidance when status is unavailable. */ });
       }
-    } else if (!editorial?.style && !editorial?.article) showPage(errorPage(message("system.error.notFound")));
+    } else if (editorial?.style || editorial?.article) {
+      // Trang theo dịp và bài viết SEO: hàng mẫu gợi ý và nút sao chép lời chúc, tải sau khi nội dung đã hiện.
+      const lifetime = new AbortController();
+      routeController = { dispose: () => lifetime.abort() };
+      void import('../pages/seo-page.js')
+        .then(({ mountSeoPage }) => lifetime.signal.aborted ? null : mountSeoPage(main, lifetime.signal))
+        .catch(() => { /* Nội dung bài vẫn đọc được khi không tải được mẫu gợi ý. */ });
+    } else showPage(errorPage(message("system.error.notFound")));
     const anchor = location.hash.slice(1);
     if (anchor)
       requestAnimationFrame(() => {

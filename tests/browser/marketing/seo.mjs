@@ -278,11 +278,20 @@ async function checkEditorialNavigation(browser, base) {
     const vi = '/thiep-sinh-nhat', en = '/en/birthday-cards';
     await page.goto(base + vi);
     await expectCurrentPage(page, vi);
-    const timeOrigin = await page.evaluate(() => globalThis.performance.timeOrigin);
-    await page.locator('main a[hreflang="en"]').click();
+    // Hàng "Mẫu gợi ý" chỉ lấy tối đa 3 bộ đúng loại thiệp và dịp của trang; lời chúc mẫu có nút Sao chép.
+    const suggested = page.locator('[data-seo-suggested]:not([hidden]) .design-set');
+    await suggested.first().waitFor();
+    const picks = await suggested.evaluateAll(cards => cards.map(card => ({ mode: card.dataset.mode, themes: card.dataset.themes.split(' ') })));
+    assert(picks.length >= 1 && picks.length <= 3, 'Suggested sets stay within three cards');
+    assert(picks.every(card => card.mode === 'greeting' && card.themes.includes('birthday')), 'Suggested sets match the page occasion');
+    await page.locator('[data-seo-suggested] [data-set-preview]:enabled').first().waitFor();
+    assert.equal(await page.locator('main [data-seo-copy]:not([hidden])').count(), 2);
+    // Không còn link ngôn ngữ trong bài: đổi bằng nút VI/EN trên đầu trang, vẫn mở đúng bản kia của trang.
+    assert.equal(await page.locator('main a[hreflang]').count(), 0);
+    await selectHeaderLocale(page, 'en');
+    await page.waitForURL(base + en);
     await expectCurrentPage(page, en);
     await page.getByRole('heading', { name: 'Create a birthday greeting card online', exact: true }).waitFor();
-    assert.equal(await page.evaluate(() => globalThis.performance.timeOrigin), timeOrigin);
     assert.equal(await page.locator('html').getAttribute('lang'), 'en');
     assert.equal(await page.locator('main h1').innerText(), 'Create a birthday greeting card online');
     assert.equal(await page.locator('head link[hreflang="vi"]').getAttribute('href'), site + vi);
@@ -355,8 +364,11 @@ async function checkCatalogFaults(page, base) {
     blockedImages++;
     return route.abort();
   });
+  const suggestedUnavailable = page.waitForResponse(response => catalogSets.test(response.url()) && response.status() === 503);
   await page.goto(base + occasions[0].path, { waitUntil: 'domcontentloaded' });
   await expectCurrentPage(page, occasions[0].path);
+  await suggestedUnavailable;
+  assert.equal(await page.locator('[data-seo-suggested]').isHidden(), true, 'Suggested row stays hidden when the catalog is down');
   const unavailable = page.waitForResponse(response => catalogSets.test(response.url()) && response.status() === 503);
   await page.locator(`main a[href="${cta(occasions[0])}"]`).first().click();
   await page.waitForURL(base + cta(occasions[0]));

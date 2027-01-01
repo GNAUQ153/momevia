@@ -9136,3 +9136,47 @@ body.is-designing:has(.cs-workspace) {
   min-height: 32px;
   font-size: 12.5px;
 }
+
+/* Thanh thu phóng: nút Vừa khung luôn thấy cạnh ô phần trăm (màn lớn; màn nhỏ đã có trong danh sách mức). */
+.cs-zoom__fit {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--cs-ink);
+  cursor: pointer;
+}
+
+.cs-zoom__fit:hover {
+  background: #f3ecfb;
+  color: #542c9f;
+}
+
+.cs-zoom__fit[aria-pressed="true"] {
+  color: #8b7f95;
+}
+
+.cs-zoom__fit:focus-visible {
+  outline: 2px solid var(--cs-focus);
+  outline-offset: 1px;
+}
+
+@media (max-width: 860px) {
+  .cs-zoom__fit {
+    display: none;
+  }
+}
+
+/* Trang Lời hồi đáp tự co vừa khung: thanh thu phóng (chỉ đổi cỡ thiệp chính phía trên) không dùng ở đây. */
+.cs-studio[data-tab="reply"] .cs-canvas > .cs-zoom {
+  display: none;
+}
+
+/* Tab Lời hồi đáp trên canvas ẩn khi thiệp chưa bật lời hồi đáp. */
+.cs-stage-tab[hidden] {
+  display: none;
+}

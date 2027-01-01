@@ -364,10 +364,13 @@ export async function runCardStudioBrowser(
         const editor = page.locator('.cs-studio');
         // Thiệp mời: Chi tiết sự kiện là mục con của Nội dung; Phản hồi thuộc Tiện ích.
         assert.equal(await editor.locator('.cs-rail__item[data-tab="details"]').count(), 0);
-        // Khung thiết kế có hai tab: Phong thư, Thiệp chính (nội dung chi tiết nằm ngay dưới thiệp chính).
+        // Khung thiết kế có tab Phong thư, Thiệp chính (nội dung chi tiết nằm ngay dưới thiệp chính)
+        // và Lời hồi đáp, vì thiệp mời mới đã bật sẵn xác nhận tham dự.
         assert.deepEqual(
-          await editor.locator('.cs-stage-tab').evaluateAll((nodes) => nodes.map((node) => node.dataset.stage)),
-          ['envelope', 'card'],
+          await editor
+            .locator('.cs-stage-tab:not([hidden])')
+            .evaluateAll((nodes) => nodes.map((node) => node.dataset.stage)),
+          ['envelope', 'card', 'reply'],
         );
         // Bìa (chữ trên phong thư đang đóng) thuộc nhóm Phong thư.
         await editor.locator('[data-sub-tab="cover"]').click();
@@ -551,6 +554,15 @@ export async function runCardStudioBrowser(
         assert.equal(await paperChip.getAttribute('aria-expanded'), 'true');
         await settings.locator('.cs-color-row__picker:not([hidden]) .cs-swatch').first().waitFor();
         await settings.getByRole('tab', { name: 'Nội dung', exact: true }).click();
+        // Thanh trên canvas có tab Lời hồi đáp; ở trang này thanh thu phóng ẩn đi vì trang tự co vừa khung.
+        const replyStage = editor.locator('.cs-stage-tab[data-stage="reply"]');
+        assert.equal(await replyStage.getAttribute('aria-current'), 'page');
+        assert.equal(await editor.locator('.cs-canvas > .cs-zoom').isVisible(), false);
+        await editor.locator('.cs-stage-tab[data-stage="card"]').click();
+        await editor.locator('.cs-canvas > .cs-zoom').waitFor();
+        await replyStage.click();
+        await editor.locator('.cs-subnav__trail').waitFor();
+        assert.equal(await replyStage.getAttribute('aria-current'), 'page');
         // Người nhận tự điền tên khi mở thiệp (bộ chọn ba cách điền tên thay cho công tắc cũ).
         await editor.locator('.cs-rail__item[data-tab="card"]').click();
         await sendDetails(settings);
@@ -1285,6 +1297,15 @@ export async function runCardStudioBrowser(
     );
     await page.keyboard.press('Escape');
     assert.equal(await zoomValue.getAttribute('aria-expanded'), 'false');
+    // Nút Vừa khung luôn thấy cạnh ô phần trăm: phóng to rồi bấm là về vừa khung.
+    const fitButton = studio.getByRole('button', { name: 'Vừa khung', exact: true });
+    assert.equal(await fitButton.getAttribute('aria-pressed'), 'true');
+    await zoomValue.click();
+    await studio.getByRole('menuitemradio', { name: '200%', exact: true }).click();
+    assert.equal(await fitButton.getAttribute('aria-pressed'), 'false');
+    await fitButton.click();
+    assert.equal(await zoomValue.textContent(), fitText);
+    assert.equal(await fitButton.getAttribute('aria-pressed'), 'true');
 
     const recipientText = page.locator('.cs-editor .cs-el--text').filter({ hasText: 'Tên người nhận' });
     await recipientText.click();
@@ -2573,7 +2594,7 @@ export async function runCardStudioBrowser(
     // Gửi bản thiệp (loại thiệp do bộ thiết kế quyết định), người nhận mở đủ vật phẩm bằng link + QR.
     await openPanel('card', 'card-utilities');
     await panel.locator('[data-utility="rsvp"]').click();
-    await panel.getByRole('button', { name: 'Cài đặt phản hồi' }).click();
+    await panel.getByRole('button', { name: 'Cài đặt lời hồi đáp' }).click();
     // Thiệp chúc: không có RSVP, ngày/giờ; lời hồi âm mở từ nút trên phong thư.
     await panel.getByRole('switch', { name: 'Bật lời hồi đáp' }).press('Space');
     assert.equal(await panel.getByLabel('Ngày', { exact: true }).count(), 0);

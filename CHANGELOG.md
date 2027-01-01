@@ -1,3 +1,13 @@
+## Unreleased - Studio: tab Lời hồi đáp trên canvas, nút Vừa khung, ô nhập nhẹ hơn (2027-01-02)
+
+- Thanh Phong thư / Thiệp chính phía trên canvas có thêm tab "Lời hồi đáp" khi thiệp đã bật lời hồi đáp (thiệp mời: đã bật xác nhận tham dự). Bấm là mở thẳng trang hồi đáp và mục soạn bên trái.
+- Ở trang Lời hồi đáp: thanh thu phóng, dải trang và nút Chọn nhiều ẩn đi vì không dùng được ở đây; dòng gợi ý ghi trang tự co vừa khung. Sửa lỗi quay lại trang hồi đáp bị lệch xuống và hụt mép dưới: Studio căn lại đến khi bố cục đứng yên, dừng ngay khi người dùng tự cuộn.
+- Thanh thu phóng có nút "Vừa khung" luôn thấy cạnh ô phần trăm (màn lớn); màn nhỏ vẫn chọn Vừa trong danh sách mức.
+- Thống nhất tên gọi "Lời hồi đáp" trong trình soạn: nút "Cài đặt lời hồi đáp" ở tiện ích Xác nhận tham dự, danh sách phần của thiệp mời ở màn chọn loại thiệp.
+- Trạng thái lưu chỉ ghi "Đã lưu"; chú thích khi rê chuột ghi giờ lưu, không còn số phiên bản (r85).
+- Trang hồi đáp người nhận thấy: ô nhập thành dòng viết trên nền giấy nhạt với nét kẻ dưới, không còn khung viền bao quanh như biểu mẫu. Cỡ ô giữ nguyên nên thiệp có hình (tim, tròn…) không đổi bố cục.
+- Triển khai: chỉ đổi frontend, upload Hostinger.
+
 ## Unreleased - Studio: mục Lời hồi đáp gọn hơn, chia tab Nội dung và Giao diện (2027-01-01)
 
 - Tiện ích: khi đang sửa một mục, hàng nút các mục thu thành một dòng "‹ Tiện ích / Lời hồi đáp"; bấm dòng đó để mở lại và đổi mục. Vào Tiện ích từ thanh bên thì hàng nút vẫn mở sẵn. Điện thoại vẫn dùng ô chọn như cũ.

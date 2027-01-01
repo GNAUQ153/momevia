@@ -1195,3 +1195,15 @@ html[data-color-mode="dark"] .cs-studio__tools .cs-field__default {
   background: var(--mode-active);
   color: var(--mode-text);
 }
+
+html[data-color-mode="dark"] .cs-zoom .cs-zoom__fit {
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .cs-zoom .cs-zoom__fit:hover {
+  background: var(--mode-raised);
+}
+
+html[data-color-mode="dark"] .cs-zoom .cs-zoom__fit[aria-pressed="true"] {
+  color: var(--mode-muted, #a99fb3);
+}

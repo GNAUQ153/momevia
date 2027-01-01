@@ -102,7 +102,7 @@ const { refreshNav, mountEditorHeader } = createLayout({
   state, header, footer,
   loadExplorePreview: () => import('../features/card-studio/preview.js'),
 });
-async function mountFeaturedDesignSets(host, location, signal) {
+async function mountFeaturedDesignSets(host, location, signal, homeCatalog) {
   if (!host || signal.aborted) return;
   // Explore always needs both lists. Only their final order depends on placements.
   const explore = location === 'explore';
@@ -116,7 +116,9 @@ async function mountFeaturedDesignSets(host, location, signal) {
     signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
   }) : null;
   return mountDesignSets(host, signal, {
-    ...(explore ? { loadSets: () => sets, loadTopics: () => topics } : {}),
+    loadSets: explore ? () => sets : async () =>
+      (await homeCatalog) ?? api.get('/designs/studio-catalog?kind=set', { signal }),
+    loadTopics: explore ? () => topics : undefined,
     discovery: location === 'explore' ? {
       ready: creatorFlags(features), api: creatorApi(viewer), user: viewer, navigate, requireLogin,
     } : null,
@@ -339,7 +341,9 @@ function mountHome() {
   const tetCollection = main.querySelector('[data-tet-collection]');
   void import('../features/marketing/tet-collection.js')
     .then(({ mountTetCollection }) => mountTetCollection(tetCollection, catalog, signal))
-    .catch(() => {});
+    .catch(() => {
+      if (!signal.aborted && tetCollection?.hidden) tetCollection.remove();
+    });
   const heroProduct = main.querySelector('[data-tet-hero-product]');
   void Promise.all([catalog, heroReady]).then(async ([result]) => {
     const template = result?.sets?.find(set => set.id === '60a4e904-6d3f-4e25-9e3b-0805407fe943' && set.definition?.authored);
@@ -350,7 +354,7 @@ function mountHome() {
   mountOccasionCards(main, signal, catalog, { editCatalog: identity.then(() => state.user?.role === 'admin') });
   mountHorizon(main, { signal, catalog });
   mountPurposeShowcase(main, signal);
-  void mountFeaturedDesignSets(main.querySelector('[data-home-featured]'), 'home', signal);
+  void mountFeaturedDesignSets(main.querySelector('[data-home-featured]'), 'home', signal, catalog);
   void identity.then(() => {
     if (state.user && !signal.aborted && location.pathname === '/') refreshNav();
   });

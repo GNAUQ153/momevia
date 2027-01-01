@@ -1,3 +1,12 @@
+## Unreleased - Trang theo dịp và bài viết SEO dùng giao diện Tết và bố cục mới (2027-01-01)
+
+- 6 trang `/thiep-sinh-nhat`, `/thiep-moi-sinh-nhat`, `/thiep-cuoi`, `/en/birthday-cards`, `/huong-dan-tao-thiep-online`, `/loi-chuc-sinh-nhat` dùng nền Tết như Trang chủ, Khám phá, Về chúng tôi (cả HTML dựng sẵn cho Google); hết 21/2/2027 tự về nền hồng tím.
+- Đầu trang: đường dẫn trang nằm trong khối đầu trang, thêm nhãn nhỏ "… · Momevia", nút chính và 3 ý ngắn (Thêm ảnh và nhạc, Gửi bằng một đường link, Người nhận không cần tài khoản); trang bài viết cũng có khối đầu trang kèm hình phong thư.
+- Các bước làm thiệp thành 3 thẻ đánh số; lời chúc mẫu thành thẻ trích dẫn 2 cột; trang hướng dẫn chia 5 thẻ; trang lời chúc chia 4 nhóm người nhận; lời khuyên cuối bài thành ô gợi ý.
+- Câu hỏi thường gặp thành khung mở/đóng có mũi tên; "Xem thêm" thành thẻ link; cuối trang thêm khối "Bắt đầu với một lời chúc thật riêng." với nút tới đúng thư viện mẫu của trang.
+- Nội dung chữ, tiêu đề H1/H2 và link nội bộ giữ nguyên cho SEO; chế độ tối thường (sau Tết) chỉnh màu biểu tượng cho đủ sáng.
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+
 ## Unreleased - Bỏ link "Tạo thiết kế mới" ở đầu trang Khám phá (2027-01-01)
 
 - Đầu trang Khám phá chỉ còn tiêu đề và câu phụ đề; link "Tạo thiết kế mới" trùng với nút "Tạo mẫu" trên thanh đầu trang (cùng mở `/design/new`) nên được bỏ. Chân trang vẫn giữ link này trong cột "Khám phá".

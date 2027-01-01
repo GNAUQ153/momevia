@@ -91,13 +91,7 @@ html body.is-about :is(.about-hero, .about-cta) .btn--dark:hover {
   min-block-size: 100svh;
 }
 
-.seo-occasion-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .5rem 1.5rem;
-  margin-block-start: 1rem;
-}
-
+/* Trang theo dịp và bài viết SEO: đầu trang, thẻ bước, thẻ lời chúc, câu hỏi, "Xem thêm" và khối cuối trang. */
 .seo-occasion__breadcrumb ol {
   display: flex;
   flex-wrap: wrap;
@@ -105,6 +99,7 @@ html body.is-about :is(.about-hero, .about-cta) .btn--dark:hover {
   padding: .75rem 0;
   margin: 0;
   list-style: none;
+  font-size: 14px;
 }
 
 .seo-occasion__breadcrumb li + li::before {
@@ -114,36 +109,270 @@ html body.is-about :is(.about-hero, .about-cta) .btn--dark:hover {
 }
 
 .seo-occasion__breadcrumb a {
+  color: var(--muted);
   text-decoration: underline;
   text-underline-offset: .2em;
 }
 
+.seo-occasion .about-hero {
+  padding-block: 8px clamp(48px, 7vw, 88px);
+}
+
+.seo-hero .seo-occasion__breadcrumb {
+  position: relative;
+  margin-bottom: clamp(24px, 5vw, 56px);
+}
+
+.seo-occasion .section,
+.seo-closing {
+  padding-block: clamp(40px, 5.5vw, 72px);
+}
+
 .seo-occasion .about-hero h1 {
-  font-size: clamp(2rem, 4.5vw, 4rem);
+  font-size: clamp(2.25rem, 4.6vw, 4rem);
+  line-height: 1.08;
+}
+
+.seo-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 22px;
+  margin-top: 26px;
+}
+
+.seo-perks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.seo-perks li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.seo-perks .icon {
+  flex: none;
+  color: var(--purple);
 }
 
 .seo-occasion__image {
   width: min(100%, 28rem);
   height: auto;
   justify-self: center;
+  filter: drop-shadow(0 18px 25px #45205424);
 }
 
-.seo-occasion__copy {
-  max-width: 48rem;
+.seo-block {
+  max-width: 1040px;
 }
 
-.seo-article .seo-occasion__copy > section {
-  margin-block-start: 2rem;
+.seo-block__title {
+  margin: 0 0 clamp(20px, 3vw, 32px);
+  font-size: clamp(26px, 3vw, 38px);
+  text-align: center;
 }
 
-.seo-occasion__copy ol {
-  padding-inline-start: 1.25rem;
+.seo-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.seo-occasion__copy blockquote {
-  margin: 1rem 0;
-  padding-inline-start: 1rem;
-  border-inline-start: 3px solid var(--app-accent);
+.seo-step p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.75;
+}
+
+.seo-step__number {
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.seo-quotes,
+.seo-wishes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.seo-quote {
+  position: relative;
+  margin: 0;
+  padding: 44px 26px 24px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: 18px;
+  line-height: 1.6;
+  box-shadow: var(--shadow-soft);
+}
+
+.seo-quote::before {
+  content: '\201C';
+  position: absolute;
+  top: 6px;
+  left: 22px;
+  color: var(--purple);
+  font-size: 56px;
+  line-height: 1;
+}
+
+.seo-wishes__group {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+
+.seo-wishes__group h2 {
+  margin: 0;
+  font-size: 22px;
+}
+
+.seo-wishes__group .seo-quote {
+  font-size: 16px;
+}
+
+.seo-guide {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+
+.seo-guide__step:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.seo-guide__step h2 {
+  margin: 0 0 10px;
+  font-size: 20px;
+}
+
+.seo-guide__step p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.75;
+}
+
+.seo-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 26px 0 0;
+  padding: 18px 22px;
+  border: 1px dashed var(--line);
+  border-radius: 18px;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.7;
+}
+
+.seo-tip .icon {
+  flex: none;
+  margin-top: 3px;
+  color: var(--purple);
+}
+
+.seo-faq {
+  max-width: 820px;
+}
+
+.seo-faq .mkt-faq__items {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+}
+
+.seo-faq .mkt-faq__item {
+  padding: 4px 22px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+}
+
+.seo-faq .mkt-faq__item summary .icon {
+  transition: transform .2s ease;
+}
+
+.seo-more {
+  max-width: 1040px;
+}
+
+.seo-more__title {
+  margin: 0 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.seo-more__links {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.seo-more__link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 650;
+  transition: border-color .2s ease, transform .2s ease;
+}
+
+.seo-more__link .icon {
+  flex: none;
+  color: var(--purple);
+}
+
+.seo-more__link:is(:hover, :focus-visible) {
+  border-color: var(--purple);
+  transform: translateY(-2px);
+}
+
+@media (max-width: 800px) {
+  .seo-steps,
+  .seo-quotes,
+  .seo-wishes,
+  .seo-guide {
+    grid-template-columns: 1fr;
+  }
+  .seo-block__title {
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .seo-more__link,
+  .seo-faq .mkt-faq__item summary .icon {
+    transition: none;
+  }
+  .seo-more__link:is(:hover, :focus-visible) {
+    transform: none;
+  }
 }
 
 html[data-festival] body:not(.is-designing) .design-set {

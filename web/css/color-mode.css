@@ -252,7 +252,7 @@ html[data-color-mode="dark"] #main :is(.landing-kicker, .landing-hero__emphasis,
   color: var(--mode-pink);
 }
 
-html[data-color-mode="dark"] #main :is(.design-set__note, .design-sets-page__lead, .card-type-option p, .about-hero p, .about-story p, .about-value p, .legal-hero p, .legal-section p, .legal-help p, .studio-row__meta, .studio-space__result, .mkt-faq__item p) {
+html[data-color-mode="dark"] #main :is(.design-set__note, .design-sets-page__lead, .card-type-option p, .about-hero p, .about-story p, .about-value p, .legal-hero p, .legal-section p, .legal-help p, .studio-row__meta, .studio-space__result, .mkt-faq__item p, .seo-step p, .seo-guide__step p, .seo-perks) {
   color: var(--mode-muted);
 }
 
@@ -272,7 +272,7 @@ html[data-color-mode="dark"] #main .landing-guide {
   background: #302438;
 }
 
-html[data-color-mode="dark"] #main :is(.landing-purpose, .landing-guide__step[aria-pressed="true"], .landing-guide__step:hover, .mkt-faq__item, .about-value, .about-story__card, .card-type-option, .design-set, .design-sets-filters__panel, .design-sets-results__empty, .legal-sidebar, .legal-document, .legal-help, .privacy-panel, .session-inventory-list li, .studio-space__search, .studio-row__options, .success-card) {
+html[data-color-mode="dark"] #main :is(.landing-purpose, .landing-guide__step[aria-pressed="true"], .landing-guide__step:hover, .mkt-faq__item, .about-value, .about-story__card, .card-type-option, .design-set, .design-sets-filters__panel, .design-sets-results__empty, .legal-sidebar, .legal-document, .legal-help, .privacy-panel, .session-inventory-list li, .studio-space__search, .studio-row__options, .success-card, .seo-quote, .seo-more__link) {
   background: var(--mode-panel);
   border-color: var(--mode-line);
   color: var(--mode-text);
@@ -1118,4 +1118,17 @@ html[data-color-mode="dark"][data-tet-home] .admin-kpi:not(.admin-kpi--accent) .
 
 html[data-color-mode="dark"][data-tet-home] .admin-kpi--accent {
   background: linear-gradient(150deg, #7a1f2c, #a3263a 60%, #c2543a);
+}
+
+/* Trang theo dịp và bài viết SEO ở chế độ tối thường: biểu tượng và đường dẫn trang đủ sáng trên nền tím đậm. */
+html[data-color-mode="dark"] #main .seo-occasion :is(.seo-perks .icon, .seo-more__link .icon, .seo-tip .icon) {
+  color: var(--mode-pink);
+}
+
+html[data-color-mode="dark"] #main .seo-occasion .seo-quote::before {
+  color: var(--mode-pink);
+}
+
+html[data-color-mode="dark"] #main .seo-occasion .seo-occasion__breadcrumb a {
+  color: var(--mode-muted);
 }

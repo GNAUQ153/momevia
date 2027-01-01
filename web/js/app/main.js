@@ -61,10 +61,14 @@ const pageTransition = createPageTransition(main);
 mountCoverLoading(main);
 mountColorMode();
 mountSeasonTheme(document);
-// Nền Tết ở Trang chủ, Khám phá, Giới thiệu, Đăng nhập, Đăng ký và trang tổng quan Studio chỉ bật trong khung Tết (data-tet-home, xem
-// shared/marketing/tet-theme.js). Trang con của Studio (/studio/...) dùng khung .section nên chưa bật, tránh đổi nền nội dung.
-const tetPublicPage = pathname => document.documentElement.hasAttribute('data-tet-home')
-  && /^\/(?:explore|about|studio|login|register)?\/?$/.test(pathname);
+// Nền Tết ở Trang chủ, Khám phá, Giới thiệu, Đăng nhập, Đăng ký, trang tổng quan Studio và các trang theo dịp/bài viết SEO
+// chỉ bật trong khung Tết (data-tet-home, xem shared/marketing/tet-theme.js). Trang con của Studio (/studio/...) dùng khung
+// .section nên chưa bật, tránh đổi nền nội dung.
+const tetPublicPage = pathname => {
+  if (!document.documentElement.hasAttribute('data-tet-home')) return false;
+  const editorial = seoPage(pathname);
+  return /^\/(?:explore|about|studio|login|register)?\/?$/.test(pathname) || Boolean(editorial?.style || editorial?.article);
+};
 // Qua nửa đêm hết khung Tết thì trang đang mở cũng đổi nền luôn, không cần tải lại.
 window.addEventListener(seasonDateEvent, () => {
   if (document.body.classList.contains('is-designing')) return;

@@ -2426,6 +2426,50 @@ html body.is-tet-public:not(.is-designing) :is(#site-header :is(a, button, selec
   outline-offset: 3px;
 }
 
+/* Trang theo dịp và bài viết SEO: cùng nền, thẻ và nút Tết với Giới thiệu (hết 21/2 tự về nền hồng tím). */
+html body.is-tet-public:not(.is-designing) #main :is(.seo-occasion, .seo-occasion .section) {
+  background: var(--tet-shell-hero);
+  color: var(--tet-body);
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion :is(.seo-block__title, .seo-wishes__group h2, .seo-guide__step h2) {
+  color: var(--tet-shell-ink);
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion :is(.seo-perks, .seo-step p, .seo-guide__step p, .seo-more__title, .seo-occasion__breadcrumb a, .seo-occasion__breadcrumb li + li::before, .mkt-faq__item p) {
+  color: var(--tet-body);
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion :is(.seo-quote, .seo-faq .mkt-faq__item, .seo-more__link) {
+  border-color: var(--tet-line);
+  background: var(--tet-surface);
+  color: var(--tet-body);
+  box-shadow: none;
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion .seo-quote::before {
+  color: var(--tet-shell-gold);
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion :is(.seo-perks .icon, .seo-tip .icon, .seo-more__link .icon, .landing-text-link, .mkt-faq__item summary) {
+  color: var(--tet-shell-ink);
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion .seo-tip {
+  border-color: var(--tet-shell-gold);
+  background: var(--tet-control);
+  color: var(--tet-body);
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion .seo-more__link:is(:hover, :focus-visible) {
+  border-color: var(--tet-shell-red);
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion :is(.seo-more__link, .mkt-faq__item summary, .landing-text-link):focus-visible {
+  outline: 2px solid var(--tet-shell-ink);
+  outline-offset: 3px;
+}
+
 /* Trang tổng quan Studio: cùng nền, chữ và nút Tết với Khám phá và Giới thiệu. */
 html body.is-tet-public:not(.is-designing) #main :is(.studio-space__hero, .studio-space__main) {
   --app-accent: var(--tet-shell-ink);

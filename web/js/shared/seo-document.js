@@ -29,7 +29,7 @@ export function renderSeoDocument(shell, pathname, { filtered = false } = {}) {
     const document = locale === 'en' ? localizeShell(publicShell, markup.translate) : publicShell;
     const head = seoMetadata(pathname, { filtered, locale, translate: markup.translate });
     // Nền Tết chỉ trong khung Tết; trang dựng sẵn cho Hostinger lấy theo ngày build, trình duyệt tự sửa lại theo ngày thật.
-    const tet = tetThemeOn() && ['home', 'about', 'explore'].includes(page.key) ? ['is-tet-public'] : [];
+    const tet = tetThemeOn() && (['home', 'about', 'explore'].includes(page.key) || page.style || page.article) ? ['is-tet-public'] : [];
     const bodyClass = [...(page.key === 'home' ? ['is-home'] : page.key === 'about' ? ['is-about'] : []), ...tet].join(' ');
     const preload = page.key === 'home'
       ? `\n<link rel="preload" as="image" href="${homeHeroImage}" fetchpriority="high" />`

@@ -21,6 +21,10 @@ test('Trang dựng sẵn chỉ gắn nền Tết đến hết 21/2/2027 theo gi�
   assert.equal(bodyClass('2027-02-21T16:59:59Z', '/'), 'is-home is-tet-public');
   assert.equal(bodyClass('2027-02-21T16:59:59Z', '/about'), 'is-about is-tet-public');
   assert.equal(bodyClass('2027-02-21T16:59:59Z', '/explore'), 'is-tet-public');
+  for (const path of ['/thiep-sinh-nhat', '/thiep-cuoi', '/en/birthday-cards', '/loi-chuc-sinh-nhat']) {
+    assert.equal(bodyClass('2027-02-21T16:59:59Z', path), 'is-tet-public', path);
+    assert.equal(bodyClass('2027-02-21T17:00:00Z', path), '', path);
+  }
   assert.equal(bodyClass('2027-02-21T17:00:00Z', '/'), 'is-home');
   assert.equal(bodyClass('2027-02-21T17:00:00Z', '/about'), 'is-about');
   assert.equal(bodyClass('2027-02-21T17:00:00Z', '/explore'), '');
@@ -34,7 +38,7 @@ test('Link theo dịp nằm ở chân trang dựng sẵn, không còn hàng link
     const links = [...document.querySelectorAll('#site-footer .footer-column--occasions a')].map(link => link.getAttribute('href'));
     assert.deepEqual(links, expected, pathname);
     assert.equal(document.querySelector('#site-footer h3').textContent, 'Thiệp cho các dịp', pathname);
-    if (pathname === '/' || pathname === '/explore') assert.equal(document.querySelector('main .seo-occasion-links'), null, pathname);
+    if (pathname === '/' || pathname === '/explore') assert.equal(document.querySelector('main :is(.seo-occasion-links, .seo-more)'), null, pathname);
     window.close();
   }
 });

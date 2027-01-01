@@ -484,7 +484,7 @@ export async function mountHeroCard(host, signal, templateId = 'cherry-post') {
 
 // Thẻ kiểu Khám phá: phong thư thật và nút "Xem thử" mở khung xem trước, "Dùng bộ này" ngay trong khung.
 function hydrateExploreCard(slot, template, { renderExploreSetPreview, setPreviewSample }, previewDialog, signal) {
-  renderExploreSetPreview(slot, template, signal);
+  renderExploreSetPreview?.(slot, template, signal);
   const card = slot.closest('.design-set');
   const trigger = card.querySelector('[data-set-preview]');
   const use = card.querySelector('.design-set__use');
@@ -599,12 +599,36 @@ export async function mountDesignSets(root, signal, {
       const types = root.querySelector('.card-type-options');
       if (types) types.outerHTML = cardTypeOptions(sets);
     }
+    // Bind actions immediately, but keep only nearby full-resolution scenes alive.
+    const scenes = new Map();
+    const observer = isExplore && globalThis.IntersectionObserver ? new IntersectionObserver(entries => {
+      if (lifetime.aborted) return;
+      for (const { target, isIntersecting } of entries) {
+        const scene = scenes.get(target);
+        if (!isIntersecting) {
+          scene.controller?.abort();
+          scene.controller = null;
+        } else if (!scene.controller) {
+          scene.controller = new AbortController();
+          renderExploreSetPreview(target, scene.template, scene.controller.signal);
+        }
+      }
+    }, { rootMargin: matchMedia('(max-width: 760px)').matches ? '180px 0px' : '800px 0px' }) : null;
+    if (observer) lifetime.addEventListener('abort', () => {
+      observer.disconnect();
+      for (const scene of scenes.values()) scene.controller?.abort();
+      scenes.clear();
+    }, { once: true });
     for (const slot of root.querySelectorAll('[data-design-set-art]')) {
       const item = catalog && catalogById.get(slot.dataset.designSetArt);
       if (!item && !CARD_TEMPLATES.some(template => template.id === slot.dataset.designSetArt)) continue;
       const template = item || slot.dataset.designSetArt;
       if (isExplore) {
-        hydrateExploreCard(slot, template, { renderExploreSetPreview, setPreviewSample }, previewDialog, lifetime);
+        hydrateExploreCard(slot, template, { setPreviewSample }, previewDialog, lifetime);
+        if (observer) {
+          scenes.set(slot, { template, controller: null });
+          observer.observe(slot);
+        } else renderExploreSetPreview(slot, template, lifetime);
         continue;
       }
       const experience = renderSetPreview(slot, template, lifetime);

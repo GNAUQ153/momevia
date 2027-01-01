@@ -47,12 +47,12 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `private-con
 
 **Các commit gần nhất trên `main`:**
 
+- `1b739c3` - Merge pull request #115 from GNAUQ153/redesign-ui-tet-2027 (2027-01-02)
 - `5adb4b1` - feat(studio): reply stage tab, visible fit button and softer reply fields (2027-01-02)
 - `502a2e2` - feat(studio): compact reply card editor with content and appearance tabs (2027-01-01)
 - `3a430d3` - Merge pull request #114 from GNAUQ153/feat/card-studio-editing-and-packaging (2027-01-01)
 - `e6e7a70` - feat(admin): bulk actions and usage check for Studio resources (2027-01-01)
 - `3900848` - feat(admin): flat table, type tabs and full paging for Studio resources (2027-01-01)
-- `990e046` - fix(reply): keep the shaded reply panel off the heart border (2027-01-01)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

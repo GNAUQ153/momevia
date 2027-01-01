@@ -248,7 +248,7 @@ export function createLayout({ state, header, footer, loadExplorePreview }) {
       <div class="container wrap nav-inner">
         <a class="skip-link" href="#main">${text("shell.skip")}</a>
         <a class="brand" href="/" data-link ${attr("aria-label", "shell.nav.homeLabel")}>
-          <img class="brand-mark" src="/assets/momevia-mark.webp" alt="" width="50" height="50" loading="lazy" />
+          <span class="brand-mark brand-mark--public" aria-hidden="true"></span>
           <span class="brand-name">momevia<span class="brand-period">.</span></span>
         </a>
         <nav class="nav-links" ${attr("aria-label", "shell.nav.main")}>${desktopLinks.join("")}</nav>

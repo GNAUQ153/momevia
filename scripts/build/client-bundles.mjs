@@ -20,7 +20,7 @@ export async function buildClientBundles(){
  const sheets=[...source.matchAll(/<link\b[^>]*rel="stylesheet"[^>]*href="(\/css\/[^"?]+)[^"]*"[^>]*>/g)].map(m=>m[1]);
  const bundleStyles=(name,files)=>build({...common,stdin:{contents:files.map(file=>`@import ${JSON.stringify('.'+file)};`).join('\n'),resolveDir:webRoot,loader:'css'},entryNames:`${name}-[hash]`,assetNames:'[name]-[hash]',external:['/assets/*','https://*','data:*']});
  const css=await bundleStyles('styles',sheets);
- const catalogSheets=new Set(['app-fonts','tokens','base','layout','components','artwork','responsive','upgrade','pagination','preferences','brand-system','header-compact','open-me-website','open-me-system','festival','ui-system'].map(name=>`/css/${name}.css`));
+ const catalogSheets=new Set(['app-fonts','tokens','base','layout','components','artwork','responsive','upgrade','pagination','preferences','brand-system','header-compact','open-me-website','open-me-system','festival','ui-system','tet-buttons'].map(name=>`/css/${name}.css`));
  const catalogCss=await bundleStyles('catalog',sheets.filter(file=>catalogSheets.has(file)));
  // Retain shared shell, gates, forms and player styles in their original order.
  const outsideReader = new Set([

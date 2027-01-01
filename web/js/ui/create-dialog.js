@@ -2,8 +2,7 @@ import { attr, text } from '../core/i18n.js';
 import { escapeHtml as e } from '../core/api.js';
 import { icon } from './icons.js';
 import { vi } from '../shared/locale.js';
-import { adminStarterTemplates } from '../shared/card-studio/templates/admin-starters.js';
-import { occasionPhotoUrl } from '../shared/card-studio/media/occasion-photos.js';
+import { renderPurposeArt } from '../shared/marketing/home-sections.js';
 
 // Popup "Bạn muốn trao gửi điều gì?": mở khi bấm Tạo thiệp ngay, Tạo thiết kế mới hoặc Dùng bộ này,
 // thay vì chuyển sang trang chọn loại thiệp. Chọn xong đi thẳng vào Studio với đúng loại (và bộ thiết kế).
@@ -46,13 +45,19 @@ export function templateRedirect(search) {
 // Admin được hỏi tạo mẫu nào; người gửi được hỏi gửi thiệp nào. mountCreateDialog gắn cách nhận biết admin.
 let templateAudience = () => false;
 
+function choiceMarkup(mode, href, action) {
+  const kind = mode === 'invitation' ? 'invite' : 'greet';
+  return `<a class="create-choice create-choice--${mode} landing-purpose--${kind}" data-mode="${mode}" href="${e(href)}" data-link>
+    ${renderPurposeArt(mode)}
+    <strong>${text(`home.landing.${kind}Title`)}</strong>
+    <span class="create-choice__hint">${text(`home.landing.${kind}Lead`)}</span>
+    <span class="create-choice__go">${text(action)} ${icon('arrow', 18)}</span>
+  </a>`;
+}
+
 function templateMarkup(set, localizedName) {
-  const choices = MODES.map(mode => `<a class="create-choice create-choice--${mode}" data-mode="${mode}" href="${e(templateHref(mode, set))}" data-link>
-      ${templateStage(mode)}
-      <strong>${text(`home.openMe.${mode}`)}</strong>
-      <span class="create-choice__hint">${text(`admin.studioCatalog.createDialog.${mode}Hint`)}</span>
-      <span class="create-choice__go">${text('admin.studioCatalog.createDialog.start')} ${icon('arrow', 18)}</span>
-    </a>`).join('');
+  const choices = MODES.map(mode => choiceMarkup(mode, templateHref(mode, set),
+    'admin.studioCatalog.createDialog.start')).join('');
   return `<div class="create-dialog__heading">
       <div>
         <span class="create-dialog__kicker">${icon('crown', 15)} ${text('admin.studioCatalog.createDialog.kicker')}</span>
@@ -67,36 +72,14 @@ function templateMarkup(set, localizedName) {
     <a class="create-dialog__more" href="/admin/studio-catalog?kind=set" data-link>${icon('layers', 18)} ${text('admin.studioCatalog.createDialog.manage')} ${icon('arrow', 16)}</a>`;
 }
 
-function templateStage(mode) {
-  const greeting = mode === 'greeting';
-  const motif = greeting ? 'reference-stickers/35-wild-rose.webp' : 'stationery-motifs/gold-letter-star.webp';
-  return `<span class="create-choice__stage template-still" aria-hidden="true">
-    <img class="template-still__photo" src="${occasionPhotoUrl(greeting ? 'meetupPicnic' : 'meetupDinner')}" alt="">
-    <img class="template-still__envelope" src="/assets/card-studio/occasion-art/${adminStarterTemplates[mode]}-open.webp" alt="">
-    <img class="template-still__motif" src="/assets/card-studio/${motif}" alt="">
-  </span>`;
-}
-
-// Ô minh họa: phong thư đang mở để thấy tấm thiệp bên trong; rê chuột/focus thì phong thư nhấc lên, nghiêng nhẹ.
-function stage(mode) {
-  return `<span class="create-choice__stage" aria-hidden="true">
-        <img class="create-choice__art" src="/assets/card-studio/occasion-art/${ART[mode]}-open.webp" alt="" width="550" height="510" decoding="async" />
-        <span class="create-choice__icon">${icon(mode === 'invitation' ? 'calendar' : 'heart', 20)}</span>
-      </span>`;
-}
-
 function setLabel(set, localizedName) {
   const nameKey = 'cardStudio.template.' + set + '.name';
   return localizedName || (Object.hasOwn(vi, nameKey) ? { format: 'message', key: nameKey } : set);
 }
 
 function markup(set, localizedName) {
-  const choices = MODES.map(mode => `<a class="create-choice create-choice--${mode}" data-mode="${mode}" href="${e(createHref(mode, set))}" data-link>
-      ${stage(mode)}
-      <strong>${text(`home.openMe.${mode}`)}</strong>
-      <span class="create-choice__hint">${text(`home.openMe.${mode}Hint`)}</span>
-      <span class="create-choice__go">${text(set ? 'designSets.use' : 'home.openMe.start')} ${icon('arrow', 18)}</span>
-    </a>`).join('');
+  const choices = MODES.map(mode => choiceMarkup(mode, createHref(mode, set),
+    set ? 'designSets.use' : 'home.openMe.start')).join('');
   return `<div class="create-dialog__heading">
       <h2 id="create-dialog-title">${text('home.openMe.choose')}</h2>
       <button type="button" class="icon-button" data-create-dialog-close ${attr('aria-label', 'common.actions.close')}>${icon('close', 22)}</button>

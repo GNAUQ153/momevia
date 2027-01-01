@@ -166,6 +166,11 @@ html[data-color-mode="dark"] body:not(.is-designing) #site-header .nav-links .is
   background: var(--mode-pink);
 }
 
+html[data-color-mode="dark"] body.is-tet-public:not(.is-designing) #site-header :is(.nav-links, .mobile-nav) .is-active::after {
+  background: var(--mode-pink);
+  mask: url("/assets/tet-header/bird.webp") center / contain no-repeat;
+}
+
 html[data-color-mode="dark"] #site-header :is(.mobile-nav, .account-menu, .nav-explore__menu),
 html[data-color-mode="dark"] body .site-footer#site-footer {
   background: var(--mode-panel);
@@ -237,7 +242,7 @@ html[data-color-mode="dark"] body:is(.is-home, .is-about) {
   --mkt-line: var(--mode-line);
 }
 
-html[data-color-mode="dark"] body:not(.is-designing) :is(.landing-hero, .landing-purpose-showcase, .about-hero, .legal-hero, .studio-space__hero, .design-sets-page, .auth-page),
+html[data-color-mode="dark"] body:not(.is-designing) :is(.landing-hero, .about-hero, .legal-hero, .studio-space__hero, .design-sets-page, .auth-page),
 html[data-color-mode="dark"] #main:has(.card-type-page) {
   background: var(--mode-glow);
   color: var(--mode-text);
@@ -264,27 +269,23 @@ html[data-color-mode="dark"] #main .landing-occasions {
   background: #211828;
 }
 
-html[data-color-mode="dark"] body:not(.is-designing) .landing-purpose-showcase {
-  background: #302239;
-}
-
 html[data-color-mode="dark"] #main .landing-guide {
   background: #302438;
 }
 
-html[data-color-mode="dark"] #main :is(.landing-purpose, .landing-guide__step[aria-pressed="true"], .landing-guide__step:hover, .mkt-faq__item, .about-value, .about-story__card, .card-type-option, .design-set, .design-sets-filters__panel, .design-sets-results__empty, .legal-sidebar, .legal-document, .legal-help, .privacy-panel, .session-inventory-list li, .studio-space__search, .studio-row__options, .success-card, .seo-quote, .seo-more__link) {
+html[data-color-mode="dark"] #main :is(.mkt-faq__item, .about-value, .about-story__card, .card-type-option, .design-set, .design-sets-filters__panel, .design-sets-results__empty, .legal-sidebar, .legal-document, .legal-help, .privacy-panel, .session-inventory-list li, .studio-space__search, .studio-row__options, .success-card, .seo-quote, .seo-more__link) {
   background: var(--mode-panel);
   border-color: var(--mode-line);
   color: var(--mode-text);
 }
 
-html[data-color-mode="dark"] #main :is(.landing-guide__step[aria-pressed="true"], .landing-guide__step:hover, .landing-button--secondary, .design-filter:not(:has(input:checked)):hover) {
+html[data-color-mode="dark"] #main :is(.design-filter:not(:has(input:checked)):hover) {
   background: var(--mode-raised);
   border-color: var(--mode-edge);
   color: var(--mode-text);
 }
 
-html[data-color-mode="dark"] #main :is(.landing-button--primary, .landing-guide__step[aria-pressed="true"] .landing-guide__icon, .design-filter:has(input:checked)) {
+html[data-color-mode="dark"] #main :is(.design-filter:has(input:checked)) {
   background: var(--mode-action);
   color: white;
 }
@@ -443,7 +444,7 @@ html[data-color-mode="dark"] body:not(.is-playing-gift, .is-designing) :is(.btn-
   color: var(--mode-text);
 }
 
-html[data-color-mode="dark"] :is(.dialog, .create-dialog, .create-choice, .admin-palette) {
+html[data-color-mode="dark"] :is(.dialog, .admin-palette) {
   background: var(--mode-panel);
   border-color: var(--mode-line);
   color: var(--mode-text);
@@ -464,11 +465,11 @@ html[data-color-mode="dark"] .recipient-results .recipient-totals {
   padding-inline: 8px;
 }
 
-html[data-color-mode="dark"] :is(.create-dialog__heading h2, .create-choice strong, .create-dialog__more, .dialog h2) {
+html[data-color-mode="dark"] .dialog h2 {
   color: var(--mode-text);
 }
 
-html[data-color-mode="dark"] :is(.create-dialog__lead, .create-choice__hint, .dialog p) {
+html[data-color-mode="dark"] .dialog p {
   color: var(--mode-muted);
 }
 

@@ -107,7 +107,9 @@ test('Public HTML renders distinct heads, real links, and verified public social
       assert.equal(goat.hidden, true);
       assert.match(goat.getAttribute('srcset'), /tet-hero-goat-360.webp 360w/);
       assert.equal((await sharp(fs.readFileSync(new URL('assets/tet-hero-goat-360.webp', web))).metadata()).width, 360);
-      assert.equal(document.querySelectorAll('[data-home-create][disabled]').length, 2);
+      for (const section of ['.tet-hero', '.landing-interactive', '.landing-guide', '.landing-closing']) {
+        assert.equal(document.querySelectorAll(section + ' [data-home-create][disabled]').length, 1);
+      }
       assert.equal(document.querySelectorAll('.tet-hero__cloud').length, 6);
       assert.ok(document.querySelector('[data-tet-collection]'));
     }

@@ -47,7 +47,6 @@ const openingParticles = budget => budget && (budget.particles ? Math.max(OPENIN
 // Biểu tượng của mâm đĩa than: phát, tạm dừng, phát lại từ đầu.
 const PLAY_ICON = 'M8 5.6v12.8a1 1 0 0 0 1.5.86l10.3-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6Z';
 const PAUSE_ICON = 'M7 5h3.2v14H7zM13.8 5H17v14h-3.2z';
-const REPLAY_ICON = 'M12 5a7 7 0 1 1-6.62 4.7l1.9.64A5 5 0 1 0 12 7v3L7.5 6 12 2v3Z';
 const clock = seconds => {
   const whole = Math.max(0, Math.floor(seconds));
   return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
@@ -1840,16 +1839,17 @@ export class CardExperience {
     if (!record.empty) audio.src = track ? track.src : this.#options.assetUrl(record.assetId);
     const feedback = html('p', 'cs-viewer__audio-status cs-record__feedback');
     feedback.setAttribute('role', 'status');
-    const disc = html('div', 'cs-viewer__vinyl', html('span', 'cs-vinyl cs-viewer__disc', vinylLabel(this.#design)));
+    const recordDisc = html('span', 'cs-vinyl cs-viewer__disc', vinylLabel(this.#design));
+    const disc = html('div', 'cs-viewer__vinyl', recordDisc);
     const deck = html('div', 'cs-record__deck', disc,
       html('span', 'cs-record__arm', html('span', 'cs-record__head')), html('span', 'cs-record__light'));
     deck.setAttribute('aria-hidden', 'true');
     const title = record.title?.trim() || (track ? labels.track(track.titleKey) : labels.voice);
     const artist = track ? (record.title?.trim() ? labels.track(track.titleKey) + ' · ' + track.artist : track.artist) : null;
-    const state = html('p', 'cs-record__state', html('span', 'cs-record__bars', html('i'), html('i'), html('i'), html('i')),
-      html('span', '', ''));
-    const player = html('div', 'cs-viewer__sheet cs-viewer__record-player', deck, state, html('h2', '', title),
-      artist ? html('p', 'cs-record__artist', artist) : null,
+    const state = html('p', 'cs-record__state');
+    const trackInfo = html('div', 'cs-record__track', html('h2', '', title),
+      artist ? html('p', 'cs-record__artist', artist) : null, state);
+    const player = html('div', 'cs-viewer__sheet cs-viewer__record-player', deck, trackInfo,
       record.message ? html('p', 'cs-viewer__intro cs-record__message', record.message) : null);
     player.style.setProperty('--record-tint', vinylLabelColor(this.#design));
     this.#viewerCard.replaceChildren(player);
@@ -1860,22 +1860,27 @@ export class CardExperience {
       return null;
     }
     const iconPath = d => svg('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true' }, svg('path', { d }));
-    const button = (className, label, d) => {
-      const node = html('button', className, iconPath(d));
+    const button = (className, label, glyph) => {
+      const node = html('button', className, glyph);
       node.type = 'button';
       node.setAttribute('aria-label', label);
       node.title = label;
       return node;
     };
-    const play = button('cs-record__play', labels.audioPlay, PLAY_ICON);
-    const replay = button('cs-record__replay', t('cardStudio.packet.replay'), REPLAY_ICON);
+    const play = button('cs-record__play', labels.audioPlay, iconPath(PLAY_ICON));
+    const skipIcon = forward => svg('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true' },
+      svg('path', { d: 'M4 11a8 8 0 1 1 2 7.3M4 5v6h6', fill: 'none', stroke: 'currentColor',
+        'stroke-width': 1.6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+        ...(forward ? { transform: 'translate(24 0) scale(-1 1)' } : {}) }));
+    const back5 = button('cs-record__skip cs-record__skip--back', t('cardStudio.packet.back5'), skipIcon(false));
+    const forward5 = button('cs-record__skip cs-record__skip--forward', t('cardStudio.packet.forward5'), skipIcon(true));
     const elapsed = html('span', 'cs-record__time', '0:00');
     const total = html('span', 'cs-record__time', '–:––');
     const seek = html('input', 'cs-record__seek');
     Object.assign(seek, { type: 'range', min: '0', max: '1', step: '0.1', value: '0' });
     seek.setAttribute('aria-label', t('cardStudio.packet.seek'));
     player.append(html('div', 'cs-record__progress', elapsed, seek, total),
-      html('div', 'cs-record__controls', replay, play), audio, feedback);
+      html('div', 'cs-record__controls', back5, play, forward5), audio, feedback);
     // Đoạn nhạc thư viện và âm cá nhân đều dừng sau tối đa 10 giây.
     const length = () => {
       const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
@@ -1883,6 +1888,7 @@ export class CardExperience {
     };
     const progress = () => {
       const end = length();
+      back5.disabled = forward5.disabled = audio.readyState < 1 || end <= 0;
       const at = Math.min(audio.currentTime, end || audio.currentTime);
       seek.max = String(Math.max(end, .1));
       if (!seek.matches(':active')) seek.value = String(at);
@@ -1893,6 +1899,7 @@ export class CardExperience {
     };
     const start = () => {
       feedback.textContent = '';
+      if (length() && audio.currentTime >= length()) audio.currentTime = 0;
       void audio.play().catch(error => {
         if (error.name !== 'AbortError') feedback.textContent = labels.audioError;
       });
@@ -1901,15 +1908,15 @@ export class CardExperience {
       if (audio.paused) start();
       else audio.pause();
     });
-    replay.addEventListener('click', () => {
-      audio.currentTime = 0;
+    const seekTo = time => {
+      const end = length();
+      if (audio.readyState < 1 || !end) return;
+      audio.currentTime = Math.min(end, Math.max(0, time));
       progress();
-      start();
-    });
-    seek.addEventListener('input', () => {
-      audio.currentTime = Number(seek.value);
-      progress();
-    });
+    };
+    seek.addEventListener('input', () => seekTo(Number(seek.value)));
+    back5.addEventListener('click', () => seekTo(audio.currentTime - 5));
+    forward5.addEventListener('click', () => seekTo(audio.currentTime + 5));
     const sync = () => {
       const playing = !audio.paused;
       const label = playing ? labels.audioPause : labels.audioPlay;
@@ -1917,15 +1924,15 @@ export class CardExperience {
       play.title = label;
       play.firstElementChild.firstElementChild.setAttribute('d', playing ? PAUSE_ICON : PLAY_ICON);
       player.classList.toggle('is-playing', playing);
-      disc.firstElementChild.classList.toggle('is-playing', playing);
-      state.lastElementChild.textContent = t(playing ? 'cardStudio.packet.nowPlaying' : 'cardStudio.packet.paused');
+      state.textContent = t(playing ? 'cardStudio.packet.nowPlaying' : 'cardStudio.packet.paused');
     };
     for (const name of ['playing', 'pause', 'ended']) audio.addEventListener(name, sync);
     for (const name of ['loadedmetadata', 'durationchange', 'timeupdate', 'seeked']) audio.addEventListener(name, progress);
     if (!record.fullTrack) audio.addEventListener('timeupdate', () => {
-      if (audio.currentTime < CARD_RECORD_SECONDS) return;
+      if (audio.paused || audio.currentTime < CARD_RECORD_SECONDS) return;
       audio.pause();
-      audio.currentTime = 0;
+      audio.currentTime = CARD_RECORD_SECONDS;
+      progress();
     });
     this.#stopAudio = () => {
       audio.pause();

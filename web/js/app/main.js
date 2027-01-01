@@ -181,11 +181,11 @@ function loadRoleViews() {
     ({ adminWorkspace, mountAdminChrome, selectAdminDestination, refreshAdminBadges } = workspace);
   }).catch(error => { roleViewsLoad = null; throw error; });
 }
-let authPage, recoveryPage, mountRecovery, authViewsLoad;
+let authPage, recoveryPage, providerOptions, mountRecovery, authViewsLoad;
 function loadAuthViews() {
   return authViewsLoad ??= Promise.all([import('../pages/auth.js'), import('../features/auth/recovery.js')])
     .then(([auth, recovery]) => {
-      ({ authPage, recoveryPage } = auth.createAuthViews(viewContext));
+      ({ authPage, recoveryPage, providerOptions } = auth.createAuthViews(viewContext));
       ({ mountRecovery } = recovery);
     }).catch(error => { authViewsLoad = null; throw error; });
 }
@@ -505,6 +505,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
     if (route === 'admin') { await loadRoleViews(); if (generation !== renderGeneration) return; }
     if (['studio', 'success'].includes(route)) { await loadGiftViews(); if (generation !== renderGeneration) return; }
     if (['login', 'register', 'recover', 'verify-email'].includes(route)) { await loadAuthViews(); if (generation !== renderGeneration) return; }
+    const loginProviders = route === 'login' ? loadProviders().then(() => null, error => error) : null;
     if (route && route !== "g") {
       const results = await loadPageData(route);
       if (generation !== renderGeneration) return;
@@ -862,7 +863,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       const oauthPending = route === "register" && oauthReason === "consent"
         ? (await api.get("/auth/oauth/pending").catch(() => null))?.pending || null : null;
       if (generation !== renderGeneration) return;
-      showPage(authPage(route, { oauthConsent: oauthReason === "consent" && !oauthPending, oauthPending,
+      showPage(authPage(route, { loadingProviders: Boolean(loginProviders), oauthConsent: oauthReason === "consent" && !oauthPending, oauthPending,
         oauthError: oauthReason && oauthReason !== "consent" ? { reason: oauthReason, provider: authQuery.get("provider") } : null }));
       if (oauthPending) mountOAuthPending(main, {
         onComplete: user => finishAuthentication(user, message("auth.register.done")),
@@ -870,6 +871,12 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       });
       else if (route === "register") mountRegistration(main);
       else mountAuthEntry(main);
+      if (loginProviders) void loginProviders.then(error => {
+        if (generation !== renderGeneration) return;
+        const group = main.querySelector('.auth-oauth');
+        if (group) group.innerHTML = providerOptions(false);
+        if (error) toast(error.message, 'error');
+      });
       const lifetime = new AbortController();
       routeController = { dispose: () => lifetime.abort() };
       void mountAuthShowcase(main, lifetime.signal).catch(() => { });
@@ -1301,7 +1308,7 @@ const loadProviders = loadOnce(async () => { state.providers = await api.get("/a
 function loadPageData(route) {
   const identity = loadIdentity();
   const loads = [identity];
-  if (["login", "register", "recover", "verify-email", "studio"].includes(route)) loads.push(loadProviders());
+  if (["register", "recover", "verify-email", "studio"].includes(route)) loads.push(loadProviders());
   return Promise.allSettled(loads);
 }
 const localizedPage = () => seoPage(canonicalSeoPath(location.pathname) ?? location.pathname);

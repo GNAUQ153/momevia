@@ -13,34 +13,24 @@ const SHOWCASE_PERKS = {
 const OAUTH_FAILURES = new Set(["cancelled", "expired", "failed", "locked", "password", "server", "timeout"]);
 
 export function createAuthViews({ state, buttonLink }) {
-  function authPage(mode = "login", { oauthConsent = false, oauthError = null, oauthPending = null } = {}) {
-    const registering = mode === "register";
-    // Người dùng mới vừa chọn Google/Zalo: chỉ còn bước xác nhận chính sách, không hiện form mật khẩu.
-    const pendingLabel = registering && { google: "Google", zalo: "Zalo" }[oauthPending?.provider];
-    // Lỗi từ callback Google/Zalo được máy chủ chuyển về đây; chỉ nhận lý do và nhà cung cấp trong danh sách cho phép.
-    const failureProvider = oauthError && { google: "Google", zalo: "Zalo" }[oauthError.provider];
-    const formNotice = registering && oauthConsent ? text("auth.providers.consentRequired")
-      : failureProvider && OAUTH_FAILURES.has(oauthError.reason) ? text(`auth.providers.failure.${oauthError.reason}`, { provider: failureProvider }) : "";
-    if (state.user)
-      return `<section class="auth-page"><div class="container auth-signed-in"><div class="auth-signed-in__icon">${icon("check-circle", 30)}</div><h1>${text("auth.signedIn.title")}</h1><p>${text("auth.signedIn.description")}</p>${state.user.role === "admin" ? buttonLink("/admin", text("shell.nav.moderation")) : buttonLink("/studio", text("auth.signedIn.studio"))}</div></section>`;
-
-    const providerLogo = provider => {
-      if (provider === "google") {
-        return `<span class="auth-provider-logo auth-provider-logo--google" aria-hidden="true">
-          <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
-            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65Z"></path>
-            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.08.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.1-6.72-4.93H1.29v3.1A12 12 0 0 0 12 24Z"></path>
-            <path fill="#FBBC05" d="M5.28 14.31A7.2 7.2 0 0 1 4.9 12c0-.8.14-1.57.38-2.31v-3.1H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.41l3.99-3.1Z"></path>
-            <path fill="#EA4335" d="M12 4.77c1.76 0 3.33.61 4.57 1.81l3.43-3.43C17.94 1.08 15.24 0 12 0A12 12 0 0 0 1.29 6.59l3.99 3.1c.95-2.83 3.6-4.92 6.72-4.92Z"></path>
-          </svg>
-        </span>`;
-      }
-      // Biểu tượng Zalo được lưu nội bộ; không gọi CDN trong luồng đăng nhập.
-      return `<span class="auth-provider-logo auth-provider-logo--zalo" aria-hidden="true">
-        <img src="/assets/brand/zalo.svg" width="28" height="28" alt="" loading="eager" decoding="async"/>
+  const providerLogo = provider => {
+    if (provider === "google") {
+      return `<span class="auth-provider-logo auth-provider-logo--google" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false" aria-hidden="true">
+          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65Z"></path>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.08.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.1-6.72-4.93H1.29v3.1A12 12 0 0 0 12 24Z"></path>
+          <path fill="#FBBC05" d="M5.28 14.31A7.2 7.2 0 0 1 4.9 12c0-.8.14-1.57.38-2.31v-3.1H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.41l3.99-3.1Z"></path>
+          <path fill="#EA4335" d="M12 4.77c1.76 0 3.33.61 4.57 1.81l3.43-3.43C17.94 1.08 15.24 0 12 0A12 12 0 0 0 1.29 6.59l3.99 3.1c.95-2.83 3.6-4.92 6.72-4.92Z"></path>
+        </svg>
       </span>`;
-    };
+    }
+    // Biểu tượng Zalo được lưu nội bộ; không gọi CDN trong luồng đăng nhập.
+    return `<span class="auth-provider-logo auth-provider-logo--zalo" aria-hidden="true">
+      <img src="/assets/brand/zalo.svg" width="28" height="28" alt="" loading="eager" decoding="async"/>
+    </span>`;
+  };
 
+  function providerOptions(registering) {
     const providers = [
       { id: "google", label: "Google", enabled: state.providers?.google === true },
       { id: "zalo", label: "Zalo", enabled: state.providers?.zalo === true },
@@ -54,10 +44,26 @@ export function createAuthViews({ state, buttonLink }) {
         ? `<a class="auth-social" href="/api/auth/${id}" data-auth-provider="${id}" ${attr("aria-label", "auth.providers.signInWith", { provider: label })}>${content}</a>`
         : `<button type="button" class="auth-social auth-social--disabled" data-auth-provider="${id}" disabled ${attr("aria-label", "auth.providers.notEnabled", { provider: label })} ${attr("title", "auth.providers.notEnabled", { provider: label })}>${content}</button>`;
     };
+    return `<div class="auth-buttons">${providers.map(providerButton).join("")}</div>
+      ${providers.some(provider => !provider.enabled) ? `<p class="auth-provider-note" role="status">${text("auth.providers.unavailableHint")}</p>` : ""}`;
+  }
+
+  function authPage(mode = "login", { oauthConsent = false, oauthError = null, oauthPending = null, loadingProviders = false } = {}) {
+    const registering = mode === "register";
+    // Người dùng mới vừa chọn Google/Zalo: chỉ còn bước xác nhận chính sách, không hiện form mật khẩu.
+    const pendingLabel = registering && { google: "Google", zalo: "Zalo" }[oauthPending?.provider];
+    // Lỗi từ callback Google/Zalo được máy chủ chuyển về đây; chỉ nhận lý do và nhà cung cấp trong danh sách cho phép.
+    const failureProvider = oauthError && { google: "Google", zalo: "Zalo" }[oauthError.provider];
+    const formNotice = registering && oauthConsent ? text("auth.providers.consentRequired")
+      : failureProvider && OAUTH_FAILURES.has(oauthError.reason) ? text(`auth.providers.failure.${oauthError.reason}`, { provider: failureProvider }) : "";
+    if (state.user)
+      return `<section class="auth-page"><div class="container auth-signed-in"><div class="auth-signed-in__icon">${icon("check-circle", 30)}</div><h1>${text("auth.signedIn.title")}</h1><p>${text("auth.signedIn.description")}</p>${state.user.role === "admin" ? buttonLink("/admin", text("shell.nav.moderation")) : buttonLink("/studio", text("auth.signedIn.studio"))}</div></section>`;
+
     const socialSection = `<div class="auth-divider auth-divider--social" role="separator"><span>${text(registering ? "auth.providers.orRegister" : "auth.providers.orSocialLogin")}</span></div>
     <div class="auth-oauth" role="group" ${attr("aria-label", registering ? "auth.providers.registerTitle" : "auth.providers.title")}>
-      <div class="auth-buttons">${providers.map(providerButton).join("")}</div>
-      ${providers.some(provider => !provider.enabled) ? `<p class="auth-provider-note" role="status">${text("auth.providers.unavailableHint")}</p>` : ""}
+      ${loadingProviders
+        ? `<div class="auth-oauth" aria-busy="true" inert>${providerOptions(false)}</div>`
+        : providerOptions(registering)}
     </div>`;
     const passwordField = (
       name,
@@ -216,5 +222,5 @@ export function createAuthViews({ state, buttonLink }) {
     </div></div></section>`;
   }
 
-  return { authPage, recoveryPage };
+  return { authPage, recoveryPage, providerOptions };
 }

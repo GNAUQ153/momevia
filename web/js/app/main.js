@@ -103,17 +103,25 @@ const { refreshNav, mountEditorHeader } = createLayout({
   loadExplorePreview: () => import('../features/card-studio/preview.js'),
 });
 async function mountFeaturedDesignSets(host, location, signal) {
-  if (!host) return;
+  if (!host || signal.aborted) return;
+  // Explore always needs both lists. Only their final order depends on placements.
+  const explore = location === 'explore';
+  const sets = explore && api.get('/designs/studio-catalog?kind=set', { signal }).catch(() => null);
+  const topics = explore && api.get('/designs/studio-catalog?kind=topic', { signal }).catch(() => null);
   const { placements } = await api.get(`/designs/studio-featured?location=${location}`, { signal }).catch(() => ({ placements: [] }));
   if (signal.aborted || (location === 'home' && !placements.length)) return;
   const viewer = state.user;
+  const sender = explore && viewer?.role === 'sender';
+  const features = sender ? api.get('/designs/creator/features', {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
+  }) : null;
   return mountDesignSets(host, signal, {
+    ...(explore ? { loadSets: () => sets, loadTopics: () => topics } : {}),
     discovery: location === 'explore' ? {
-      ready: creatorFlags(), api: creatorApi(state.user), user: state.user, navigate, requireLogin,
+      ready: creatorFlags(features), api: creatorApi(viewer), user: viewer, navigate, requireLogin,
     } : null,
     featuredOnly: location === 'home',
-    creatorEntry: location === 'explore' && viewer?.role === 'sender'
-      ? creatorAccess(viewer, { signal }).catch(() => null) : null,
+    creatorEntry: sender ? creatorAccess(viewer, { signal, features }).catch(() => null) : null,
     // Admin không có Studio nên không hiện mục Thiệp đang chỉnh sửa (link Xem tất cả dẫn vào Studio).
     showDrafts: location === 'explore' && Boolean(state.user) && state.user.role !== 'admin',
     onUrlChange: location === 'explore' ? updateExploreUrl : undefined,
@@ -138,10 +146,10 @@ function creatorApi(user) {
     post: (path, body, options) => api.post(path, { ...body, expectedOwnerId: user.id }, options),
   };
 }
-async function creatorAccess(user, { signal } = {}) {
+async function creatorAccess(user, { signal, features } = {}) {
   const timeout = AbortSignal.timeout(4000);
   const options = { signal: signal ? AbortSignal.any([signal, timeout]) : timeout };
-  const flags = await api.get('/designs/creator/features', options);
+  const flags = await (features ?? api.get('/designs/creator/features', options));
   if (user?.role !== 'sender' || (!flags.profiles && !flags.assets)) return { flags };
   return creatorApi(user).get('/designs/creator/me', options);
 }
@@ -155,8 +163,15 @@ async function creatorLibrary(user) {
   } catch { /* Library downtime must not prevent opening a personal draft. */ }
   return null;
 }
-async function creatorFlags() {
-  return api.get('/designs/creator/features', { signal: AbortSignal.timeout(2500) }).catch(() => ({}));
+async function creatorFlags(features) {
+  const timeout = AbortSignal.timeout(2500);
+  if (!features) return api.get('/designs/creator/features', { signal: timeout }).catch(() => ({}));
+  // Discovery may time out while the Sender entry still needs the same request.
+  return new Promise(resolve => {
+    const fallback = () => resolve({});
+    timeout.addEventListener('abort', fallback, { once: true });
+    features.then(resolve, fallback).finally(() => timeout.removeEventListener('abort', fallback));
+  });
 }
 let adminWorkspace, mountAdminChrome, selectAdminDestination, refreshAdminBadges, roleViewsLoad, adminChrome;
 function loadRoleViews() {

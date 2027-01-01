@@ -62,6 +62,19 @@ export function checkReplyReplay(previous, intended) {
   return previous;
 }
 
+// Thiệp gửi một người, hoặc người nhận có tên (link riêng, tự xác nhận tên): mỗi người nhận chỉ một lời đáp.
+// Link chung không phân biệt được người nhận nên chỉ giới hạn trên từng trình duyệt (xem card-reply.js).
+export function oneReplyPerRecipient(gift, recipientId) {
+  return Boolean(recipientId) || gift.deliveryMode === 'single';
+}
+
+// Gọi trong khoá của kho lưu, sau bước nhận lại cùng một lần gửi (replay), trước khi thêm lời đáp mới.
+export function checkFirstReply(gift, reply, replies) {
+  const owner = reply.recipientId ?? null;
+  if (oneReplyPerRecipient(gift, owner) && replies.some(item => (item.recipientId ?? null) === owner))
+    throw localizedError(409, 'errors.gift.replyAlreadySent');
+}
+
 export function replyView(reply, owner = false) {
   const { id, giftId, name, message, createdAt, readStatus, recipientId, cardName } = reply;
   return { id, giftId, name, message, createdAt, ...(owner ? { recipientId, cardName, unread: readStatus === 'unread' } : {}) };

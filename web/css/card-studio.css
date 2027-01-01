@@ -3018,6 +3018,17 @@ button.cs-prize-spin {
   min-height: 0;
 }
 
+/* Thiệp nhiều trang có trang cuối nối phần chi tiết/hồi đáp: các trang trước cũng đặt thiệp sát trên, hàng nút ngay dưới
+   như trang cuối, để lật trang thiệp không nhích lên xuống. */
+.cs-viewer__stage.is-uniform:not(.is-scroll) > .cs-viewer__content {
+  align-self: start;
+  height: auto;
+}
+
+.cs-viewer__stage.is-uniform .cs-viewer__art {
+  flex: none;
+}
+
 .cs-viewer__art[data-zoomed] {
   display: block;
   overflow: auto;

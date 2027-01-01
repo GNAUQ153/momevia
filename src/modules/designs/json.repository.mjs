@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { replaceFileWithRetry } from '../../shared/runtime/atomic-file.mjs';
 import { canvasError, owned } from './errors.mjs';
 import { localizedError } from '../../shared/http.mjs';
-import { checkReplyReplay, checkReplySubmissionScope } from '../gifts/responses/replies.mjs';
+import { checkFirstReply, checkReplyReplay, checkReplySubmissionScope } from '../gifts/responses/replies.mjs';
 import { AUDIO_LIMITS } from '../../../web/js/shared/canvas/resources/audio-pcm.js';
 import { verifiedClockIds } from './editor/published-event-clocks.mjs';
 
@@ -231,6 +231,7 @@ export class JsonDesignRepository {
       const replies = state.replies[giftId] ||= [];
       const existing = replies.find(item => item.id === reply.id);
       if (existing) return checkReplyReplay(existing, reply);
+      checkFirstReply(p.result.gift, reply, replies);
       acceptNew();
       replies.push(clone(reply));
       p.result.gift.replyCount = replies.length;

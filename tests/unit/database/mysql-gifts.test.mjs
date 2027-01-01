@@ -29,6 +29,30 @@ test('gift reply uses one SQL transaction and atomic increment, and rejects expi
   await assert.rejects(expired.addReply(giftId,reply),{status:410});
 });
 
+test('MySQL accepts one reply for a single-recipient gift inside the locked transaction', async () => {
+  const giftId = randomUUID();
+  const run = async taken => {
+    const calls = [];
+    const gifts = new MySqlGiftsRepository({ async withTransaction(work) {
+      return work({ execute: async (sql, params) => {
+        calls.push({ sql, params });
+        if (sql.includes('SELECT expires_at')) return [[{ expires_at: '2030-01-01 00:00:00.000', payload: '{"deliveryMode":"single"}' }]];
+        if (sql.includes('recipient_id <=> ?')) return [taken];
+        return [[]];
+      } });
+    } });
+    const reply = { id: randomUUID(), giftId, name: 'Bạn', message: 'Lời đáp', createdAt: '2026-11-17T00:00:00.000Z' };
+    return { result: gifts.addReply(giftId, reply), calls };
+  };
+  const fresh = await run([]);
+  await fresh.result;
+  assert.deepEqual(fresh.calls.find(call => call.sql.includes('recipient_id <=> ?')).params, [giftId, null]);
+  assert.ok(fresh.calls.some(call => call.sql.includes('INSERT INTO gift_replies')));
+  const second = await run([{ recipient_id: null }]);
+  await assert.rejects(second.result, { status: 409, messageKey: 'errors.gift.replyAlreadySent' });
+  assert.equal(second.calls.some(call => call.sql.includes('INSERT INTO gift_replies')), false);
+});
+
 test('MySQL gifts/replies query by owner and gift with parameters, never load all users', async () => {
   const calls=[];
   const client={ async execute(sql,params=[]) {

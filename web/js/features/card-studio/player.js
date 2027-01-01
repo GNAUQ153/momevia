@@ -120,6 +120,8 @@ export function mountCardPlayer(root, { document, assetUrl, mode = 'preview', on
     initials: cardInitials,
     recipient: current => (current.bindings?.recipientName ? displayRecipient(current) : ''),
     details: detailsElement,
+    // Biết trước trang cuối có phần thông tin / hồi đáp mà không phải dựng nó (để mọi trang cùng cỡ).
+    hasDetails: () => Boolean(hasDetails || reply || replyList),
     onDetailsVisibility: mode === 'public' ? visible => detailsView?.setVisible(visible) : undefined,
     // Nút đặt cùng hàng chuyển trang (trang người nhận: Chia sẻ lên story).
     pageAction,

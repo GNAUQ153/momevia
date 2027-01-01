@@ -1367,7 +1367,7 @@ export class CardStudio {
     const enabled = this.#host.publishedReply ?? (invitation ? cardRsvpEnabled(design) : design.event?.reply);
     const mountResponse = enabled ? (host, signal) => {
       const config = design.replyCard;
-      if (invitation) mountRsvp(host, { canRespond: true }, { signal, collectName: true, config });
+      if (invitation) mountRsvp(host, { canRespond: true }, { signal, collectName: true, config, preview: true });
       else mountCardReply(host, { gift: { deliveryMode: 'single' }, preview: true, config, signal });
     } : undefined;
     this.#detailsView = renderDetails(document, { assetUrl: this.#host.assetUrl, placeholders: true, mountRsvpSample: mountRsvp,

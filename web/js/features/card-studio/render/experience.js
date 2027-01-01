@@ -1474,7 +1474,7 @@ export class CardExperience {
     }
     this.element.append(this.#corner);
     this.#viewerCard.replaceChildren();
-    this.#viewerCard.classList.remove('is-scroll');
+    this.#viewerCard.classList.remove('is-scroll', 'is-uniform');
     this.#readMessage?.remove();
     this.#readMessage = null;
     this.#viewerZoomIndex = 0;
@@ -1899,12 +1899,13 @@ export class CardExperience {
         if (this.#quality) this.#peekView = peek;
         const model = pageViewCard(this.#design, id);
         const under = html('div', '', peek.render({ ...this.#design, card: model }));
-        const scale = this.#fitPage(under, model, art.getBoundingClientRect());
+        const scale = this.#fitPage(under, model, this.#pageBox(art));
         peek.updatePhotoScale(scale, false);
         return under;
       }, page => this.#pageTransition(page), this.#quality ? () => this.#disposePeek() : undefined);
-      // Trang người nhận (khung đọc không cuộn): nút chia sẻ nằm cùng hàng, nút chuyển trang thu gọn thành mũi tên tròn.
-      const action = details ? null : this.#options.pageAction?.() ?? null;
+      // Trang người nhận: nút chia sẻ nằm cùng hàng, nút chuyển trang thu gọn thành mũi tên tròn. Trang cuối có phần
+      // hồi đáp nối bên dưới cũng giữ hàng này, để lật trang không đổi kiểu nút và nút story nổi không hiện lại.
+      const action = this.#options.pageAction?.() ?? null;
       const go = (offset, label) => {
         const target = pages[index + offset];
         const button = action ? html('button', 'cs-page-nav__step', svg('svg', {
@@ -1932,6 +1933,8 @@ export class CardExperience {
     }
     // Các trang thông tin nối liền ngay dưới thiệp chính (ngăn cách bằng đường gạch nhẹ), không cần nút "Lướt xuống".
     this.#viewerCard.classList.toggle('is-scroll', Boolean(details));
+    // Các trang dùng chung khung với trang cuối thì cũng đặt thiệp sát trên như trang cuối (xem card-studio-details.css).
+    this.#viewerCard.classList.toggle('is-uniform', this.#uniformPages());
     // Thiệp chúc không có phần chi tiết: không truyền null vào replaceChildren (sẽ thành chữ "null").
     this.#viewerCard.replaceChildren(...[html('div', 'cs-viewer__content', art, navigation, event), details].filter(Boolean));
     if (details) this.#options.onDetailsVisibility?.(true);
@@ -2009,14 +2012,10 @@ export class CardExperience {
     this.#scaleCard();
     const holder = this.#viewerCard.querySelector('.cs-viewer__card');
     if (!holder || this.#viewer.hidden) return;
-    // Khung cuộn (thiệp mời có trang thông tin): thiệp vừa chiều cao khung, chừa một dải nhỏ để trang kế tiếp ló lên,
-    // báo cho người xem biết còn nội dung bên dưới.
     const scrolling = this.#viewerCard.classList.contains('is-scroll');
-    const navHeight = this.#viewerCard.querySelector('.cs-page-nav')?.offsetHeight ?? 0;
     const art = holder.parentElement;
-    const box = scrolling ? { width: this.#viewerCard.clientWidth, height: this.#viewerCard.clientHeight - VIEWER_PEEK - navHeight }
-      : art.getBoundingClientRect();
-    if (scrolling && this.#viewerZoomIndex) art.style.maxHeight = `${Math.max(0, box.height)}px`;
+    const box = this.#pageBox(art);
+    if ((scrolling || this.#uniformPages()) && this.#viewerZoomIndex) art.style.maxHeight = `${Math.max(0, box.height)}px`;
     const scale = this.#fitPage(holder, pageViewCard(this.#design, this.#pageId), box, VIEWER_ZOOM_LEVELS[this.#viewerZoomIndex]);
     this.#viewerView?.updatePhotoScale(scale, this.#viewerZoomIndex > 0);
     this.#shadeText();
@@ -2059,11 +2058,24 @@ export class CardExperience {
     }
   }
 
+  // Khung cuộn (trang cuối nối phần thông tin / hồi đáp): thiệp vừa chiều cao khung, chừa một dải nhỏ để phần kế tiếp ló lên,
+  // báo cho người xem biết còn nội dung bên dưới. Thiệp nhiều trang có khung cuộn ở trang cuối thì mọi trang dùng cùng
+  // khung đó, để lật trang thiệp không đổi cỡ.
+  #uniformPages() {
+    return this.#cardPages().length > 1 && Boolean(this.#options.hasDetails?.());
+  }
+
+  #pageBox(art) {
+    if (!this.#viewerCard.classList.contains('is-scroll') && !this.#uniformPages()) return art.getBoundingClientRect();
+    const navHeight = this.#viewerCard.querySelector('.cs-page-nav')?.offsetHeight ?? 0;
+    return { width: this.#viewerCard.clientWidth, height: this.#viewerCard.clientHeight - VIEWER_PEEK - navHeight };
+  }
+
   #fitPage(holder, model, box, zoom = 1) {
     const geometry = paperGeometry(model);
     const base = Math.min(box.width / CARD_SIZE.width, box.height / geometry.height);
     const desired = base * geometry.size;
-    const margin = this.#viewerCard.classList.contains('is-scroll') ? 0 : 16;
+    const margin = this.#viewerCard.classList.contains('is-scroll') || this.#uniformPages() ? 0 : 16;
     const scale = Math.min(desired, (Math.min(box.width, this.#viewerCard.clientWidth) + margin) / CARD_SIZE.width,
       box.height / geometry.height);
     const fitted = Math.max(.1, scale);

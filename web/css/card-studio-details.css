@@ -3475,6 +3475,88 @@
   pointer-events: none;
 }
 
+/* Thiệp có hình (tim, tròn, sao...): form nằm trong vùng an toàn của hình do JS đặt, gọn hơn.
+   JS thu nhỏ đều qua --cs-response-fit; khung bố trí lớn hơn theo tỉ lệ đó để sau khi thu vẫn đúng vùng an toàn. */
+.cs-detail--response[data-response-shape] .reply-card {
+  --response-gap: clamp(4px, 1.4cqi, 8px);
+  --fit: var(--cs-response-fit, 1);
+  position: absolute;
+  top: var(--cs-response-safe-top);
+  left: 50%;
+  width: calc((100% - 2 * var(--cs-response-safe-side)) / var(--fit));
+  height: calc((100% - var(--cs-response-safe-top) - var(--cs-response-safe-bottom)) / var(--fit));
+  padding: 3px;
+  transform: translateX(-50%) scale(var(--fit));
+  transform-origin: top center;
+  scrollbar-width: thin;
+}
+
+.cs-detail--response[data-response-shape] .reply-card::before {
+  inset: 0;
+}
+
+/* Form lời đáp trên thiệp tim: nút Gửi xuống mũi tim (khoảng hẹp phía dưới), lời nhắn trạng thái ở trên nút. */
+.cs-detail--response[data-response-button-zone] .reply-card:has(> .reply-card__submit) {
+  display: flex;
+  flex-direction: column;
+  height: calc((100% - var(--cs-response-safe-top) - var(--cs-response-safe-end)) / var(--fit));
+}
+
+.cs-detail--response[data-response-button-zone] .reply-card > .reply-card__submit {
+  order: 1;
+  align-self: center;
+  margin-top: auto;
+}
+
+/* Vẫn dài hơn vùng an toàn: mờ dần ở đáy để người nhận biết còn nội dung phía dưới. */
+.cs-detail--response[data-response-shape] .reply-card[data-scrolls] {
+  padding-bottom: 18px;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent);
+}
+
+.cs-detail--response[data-response-shape] .reply-card > h2 {
+  font-size: clamp(1.05rem, 5.4cqi, 1.85rem);
+}
+
+.cs-detail--response[data-response-shape] .reply-card > p:not([role]) {
+  font-size: .86em;
+}
+
+.cs-detail--response[data-response-shape] :is(.reply-card__divider, .reply-card__decoration) {
+  display: none;
+}
+
+.cs-detail--response[data-response-shape] .reply-card textarea {
+  height: clamp(40px, 9cqi, 52px);
+}
+
+.cs-detail--response.cs-response-theme[data-response-shape] .reply-card .reply-card__choice {
+  min-height: 36px;
+}
+
+.cs-detail--response[data-response-shape] .reply-card .reply-card__choice > svg {
+  display: none;
+}
+
+/* Ô có chữ gợi ý trùng nhãn: thiệp chữ nhật hiện nhãn phía trên nên ẩn chữ gợi ý; thiệp có hình ẩn nhãn (vẫn đọc được) và hiện chữ gợi ý. */
+.reply-card .field > :is(input, textarea)[placeholder]::placeholder {
+  color: transparent;
+}
+
+.cs-detail--response[data-response-shape] .reply-card .field > :is(input, textarea)[placeholder]::placeholder {
+  color: var(--cs-response-input-ink);
+  opacity: .62;
+}
+
+.cs-detail--response[data-response-shape] .reply-card .field:has(> :is(input, textarea)[placeholder]) > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .cs-response-theme .reply-card .field > span,
 .cs-response-theme .reply-card .reply-card__attendance legend {
   color: var(--cs-response-control-ink);

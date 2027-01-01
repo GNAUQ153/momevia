@@ -1,5 +1,30 @@
 import { message, setText, text } from '../../core/i18n.js';
 
+// Lời đáp dài hơn 4 dòng thu gọn lại, có nút Xem tiếp / Thu gọn; lời đáp ngắn giữ nguyên, không có nút.
+export function collapseLongReplies(list) {
+  for (const body of list.querySelectorAll('.reply-item p')) {
+    body.dataset.collapsed = '';
+    if (body.scrollHeight <= body.clientHeight + 1) {
+      delete body.dataset.collapsed;
+      continue;
+    }
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'reply-item__more';
+    const update = () => {
+      const collapsed = Object.hasOwn(body.dataset, 'collapsed');
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+      setText(toggle, message(collapsed ? 'gift.inbox.more' : 'gift.inbox.less'));
+    };
+    toggle.addEventListener('click', () => {
+      body.toggleAttribute('data-collapsed');
+      update();
+    });
+    update();
+    body.after(toggle);
+  }
+}
+
 export function mountInbox(dialog, { replies, renderReplies, markRead, onUnreadCount }) {
   const list = dialog.querySelector('.reply-list');
   const filter = dialog.querySelector('.inbox-filter input');
@@ -37,6 +62,7 @@ export function mountInbox(dialog, { replies, renderReplies, markRead, onUnreadC
     list.innerHTML = visible.length ? renderReplies(visible, true)
       : `<p>${text(filter.checked ? 'gift.inbox.emptyUnread' : 'gift.inbox.empty')}</p>`;
     list.querySelectorAll('[data-unread-reply]').forEach(item => observer.observe(item));
+    collapseLongReplies(list);
   }
   filter.addEventListener('change', show);
   const onVisibility = () => { if (!document.hidden && dialog.isConnected) show(); };

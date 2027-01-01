@@ -2714,6 +2714,8 @@ export async function runCardStudioBrowser(
       const rsvp = viewer.locator('[data-response-page] .rsvp-panel');
       await rsvp.getByRole('button', { name: 'Xác nhận tham dự', exact: true }).click();
       await rsvp.getByRole('button', { name: 'Gửi xác nhận', exact: true }).click();
+      // Người nhận thật được hỏi lại trước khi gửi.
+      await recipient.getByRole('dialog', { name: 'Gửi câu trả lời này?' }).locator('[data-confirm-ok]').click();
       await rsvp.getByText('Lời hồi âm của bạn đã được gửi', { exact: true }).waitFor();
     }
     // Thiệp chúc có trang hồi âm ở cuối thiệp khi bật Phản hồi.
@@ -2721,6 +2723,7 @@ export async function runCardStudioBrowser(
       const reply = viewer.locator('[data-response-page]');
       await reply.getByRole('textbox', { name: 'Lời đáp', exact: true }).fill('Hẹn gặp tại buổi tiệc!');
       await reply.getByRole('button', { name: 'Gửi lời đáp', exact: true }).click();
+      await recipient.getByRole('dialog', { name: 'Gửi lời đáp này?' }).locator('[data-confirm-ok]').click();
       await reply.locator('form.reply-card').getByText('Lời hồi âm của bạn đã được gửi', { exact: true }).waitFor();
     }
     // Máy tính: phông nền của thiệp phủ kín trang người nhận (không lộ nền web hai bên);

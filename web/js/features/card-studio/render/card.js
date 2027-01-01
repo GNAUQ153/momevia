@@ -219,6 +219,17 @@ export function applyCardResponseTheme(node, card, config, signal) {
     pattern: config?.pattern === 'lined' ? 'ruled-paper' : config?.pattern ?? card.pattern,
   };
   node.classList.add('cs-response-theme');
+  // Thiệp có hình (tim, tròn, sao...): form nằm trong vùng an toàn của hình, thu nhỏ cho vừa, thừa nữa thì cuộn bên trong.
+  const safe = paperGeometry(surface).safe;
+  if (safe) node.dataset.responseShape = surface.paperShape;
+  else delete node.dataset.responseShape;
+  node.toggleAttribute('data-response-button-zone', Boolean(safe?.[3]));
+  for (const [index, side] of ['top', 'side', 'bottom', 'end'].entries()) {
+    if (safe) node.style.setProperty(`--cs-response-safe-${side}`, (safe[index] ?? safe[2]) + '%');
+    else node.style.removeProperty(`--cs-response-safe-${side}`);
+  }
+  // Phần khung các ô nhập được dùng khi nút Gửi nằm riêng ở khoảng hẹp phía dưới.
+  const wideShare = safe ? (100 - safe[0] - safe[2]) / (100 - safe[0] - (safe[3] ?? safe[2])) : 1;
   node.toggleAttribute('data-response-shade', Boolean(surface.gradient || surface.pattern !== 'none' || surface.material === 'pearl'));
   for (const [name, value] of Object.entries({
     paper: config?.paper ?? card.paper,
@@ -258,18 +269,46 @@ export function applyCardResponseTheme(node, card, config, signal) {
     const heightAt = (width, height) => Math.max(160, Math.round(CARD_SIZE.width * height / width));
     let height = paperHost.offsetWidth ? heightAt(paperHost.offsetWidth, paperHost.offsetHeight) : CARD_SIZE.height;
     renderPaper(height);
+    const fit = () => safe && fitShapedResponse(panel, wideShare);
+    fit();
+    if (safe) document.fonts?.ready.then(fit);
     if (signal && globalThis.ResizeObserver) {
       const observer = new ResizeObserver(() => {
         if (!paperHost.offsetWidth) return;
+        fit();
         const next = heightAt(paperHost.offsetWidth, paperHost.offsetHeight);
         if (height === next) return;
         height = next;
         renderPaper(height);
       });
       observer.observe(paperHost);
-      signal.addEventListener('abort', () => observer.disconnect(), { once: true });
+      // Lời nhắn trạng thái (đã gửi, chọn tham dự) làm form cao lên: đo lại. Không theo dõi thuộc tính để khỏi lặp.
+      const content = safe && globalThis.MutationObserver ? new MutationObserver(fit) : null;
+      content?.observe(panel, { childList: true, characterData: true, subtree: true });
+      signal.addEventListener('abort', () => { observer.disconnect(); content?.disconnect(); }, { once: true });
     }
   }
+}
+
+// Form trong thiệp có hình: thu nhỏ đều (tối thiểu 75%) để vừa vùng an toàn; vẫn dài hơn thì cuộn bên trong.
+// Dùng transform nên cỡ chữ ô nhập vẫn là 16px, iPhone không tự phóng to khi bấm vào ô.
+const MIN_RESPONSE_FIT = .75;
+// Nút Gửi là con trực tiếp (form lời đáp) thì nằm ở đáy khoảng hẹp; các phần còn lại phải nằm trong phần khung rộng.
+function fitShapedResponse(panel, wideShare) {
+  let scale = 1;
+  panel.style.setProperty('--cs-response-fit', '1');
+  const submit = panel.querySelector(':scope > .reply-card__submit');
+  const wideBottom = () => Math.max(0, ...[...panel.children].filter(child => child !== submit && child.offsetHeight)
+    .map(child => child.offsetTop + child.offsetHeight));
+  for (let pass = 0; pass < 3 && panel.clientHeight; pass++) {
+    const ratio = Math.min(panel.clientHeight / panel.scrollHeight,
+      submit ? panel.clientHeight * wideShare / Math.max(1, wideBottom()) : 1);
+    if (ratio >= 1) break;
+    scale = Math.max(MIN_RESPONSE_FIT, Math.floor(scale * ratio * 100) / 100);
+    panel.style.setProperty('--cs-response-fit', String(scale));
+    if (scale === MIN_RESPONSE_FIT) break;
+  }
+  panel.toggleAttribute('data-scrolls', panel.scrollHeight > panel.clientHeight + 1);
 }
 
 // Mép giấy xé tay (deckle) và viền vỏ sò: sinh tất định từ kích thước, không ngẫu nhiên giữa các lần vẽ.

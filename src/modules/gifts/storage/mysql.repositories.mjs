@@ -3,7 +3,7 @@ import { localizedError } from '../../../shared/http.mjs';
 import { readerRevision } from '../publication/reader-validator.mjs';
 import { sqlStudioPage, studioSearchSql } from '../../../shared/studio-page.mjs';
 import { mysqlDate, mysqlTimestampToIso as iso } from '../../../infrastructure/mysql/datetime.mjs';
-import { checkReplyReplay, checkReplySubmissionScope } from '../responses/replies.mjs';
+import { checkFirstReply, checkReplyReplay, checkReplySubmissionScope, oneReplyPerRecipient } from '../responses/replies.mjs';
 
 // Includes access settings, the snapshot and roster (payload), plus every authoritative
 // column that asGift overlays. Compute on read so existing rows and all writers participate.
@@ -132,6 +132,11 @@ export class MySqlGiftsRepository {
       checkReplySubmissionScope(gift, invite, token, reply.recipientId);
       const [existing] = await tx.execute('SELECT * FROM gift_replies WHERE gift_id=? AND id=?', [giftId, reply.id]);
       if (existing.length) return checkReplyReplay(asReply(existing[0]), reply);
+      if (oneReplyPerRecipient(gift, reply.recipientId)) {
+        const [taken] = await tx.execute('SELECT recipient_id FROM gift_replies WHERE gift_id=? AND recipient_id <=> ? LIMIT 1',
+          [giftId, reply.recipientId || null]);
+        checkFirstReply(gift, reply, taken.map(row => ({ recipientId: row.recipient_id })));
+      }
       acceptNew();
       const { editKeyHash, originalMessageHash, editRevision, ...ordinary } = reply;
       const columns = ['id', 'gift_id', 'name', 'message', 'created_at', 'read_status', 'recipient_id', 'card_name'];

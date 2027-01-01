@@ -351,6 +351,10 @@ html[data-color-mode="dark"] .dialog .reply-item span {
   color: var(--mode-muted);
 }
 
+html[data-color-mode="dark"] .dialog .reply-item__more {
+  color: var(--mode-link);
+}
+
 html[data-color-mode="dark"] #main :is(.studio-gift-stats dd, .studio-row__options .icon, .studio-archive > summary, .studio-row__meta > li > .icon) {
   color: var(--mode-link);
   border-color: var(--mode-line);

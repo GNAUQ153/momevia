@@ -1,8 +1,9 @@
-import { message, setText, t } from '../../core/i18n.js';
+import { message, setAttr, setText, t } from '../../core/i18n.js';
 import { createButton, createNode, createTextControl } from '../../ui/controls.js';
 import { createReplyAuthorStore, replyScope } from './reply-author-store.js';
 import { decorateReplyCard, replyCopy, showReplySent } from './reply-card.js';
 import { validRecipientName } from '../../shared/delivery/recipient-naming.js';
+import { confirmDialog } from '../../ui/confirm-dialog.js';
 
 const audiences = { link: 'gift.reply.linkAudience', invite: 'gift.reply.inviteAudienceRecipient', sender: 'gift.reply.senderAudienceRecipient' };
 
@@ -66,6 +67,8 @@ export function mountCardReply(host, { gift, send, onSent, closed, signal, previ
     const caption = document.createElement('span');
     setText(caption, replyCopy(config, option, message(key)));
     const control = createTextControl({ ownerDocument: document, multiline: tag === 'textarea', maxlength: max });
+    // Thiệp có hình ẩn nhãn cho gọn và hiện chữ này trong ô; thiệp chữ nhật ẩn chữ gợi ý (xem card-studio-details.css).
+    setAttr(control, 'placeholder', replyCopy(config, option, message(key)));
     label.append(caption, control);
     return { label, control };
   }
@@ -96,7 +99,18 @@ export function mountCardReply(host, { gift, send, onSent, closed, signal, previ
   decorateReplyCard(form, config);
   host.append(form);
   const store = preview ? null : createReplyAuthorStore(replyScope(gift.id, nameRequired ? undefined : gift.receiptId));
-  let attempted;
+  // Mỗi người nhận một lời đáp. Thiệp một người hoặc có tên người nhận: server biết đã gửi chưa (gift.replied).
+  // Link chung: server không phân biệt được người nhận, nên trình duyệt này nhớ đã gửi.
+  const serverScoped = nameRequired || Boolean(gift.receiptId);
+  const fields = [name.label, body.label, sendButton, ...(privacy ? [privacy] : [])];
+  function closeForm(sent) {
+    for (const node of fields) node.hidden = true;
+    status.classList.remove('reply-card__sent');
+    if (sent) showReplySent(status);
+    else setText(status, message('gift.reply.alreadySent'));
+  }
+  if (store && (serverScoped ? gift.replied : store.proofs().some(({ intentId }) => store.isConfirmed(intentId)))) closeForm(false);
+  let attempted, confirming = false;
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (sendButton.disabled) return;
@@ -108,6 +122,14 @@ export function mountCardReply(host, { gift, send, onSent, closed, signal, previ
       return;
     }
     if (!payload.message) { setText(status, message('gift.reply.enter')); body.control.focus(); return; }
+    if (!preview) {
+      if (confirming) return;
+      confirming = true;
+      const confirmed = await confirmDialog({ title: t('gift.reply.confirmTitle'), lead: t('gift.reply.confirmLead'),
+        confirmLabel: sendButton.textContent.trim(), cancelLabel: t('gift.reply.confirmCancel'), iconName: 'send' });
+      confirming = false;
+      if (!confirmed || signal.aborted) return;
+    }
     if (preview) {
       body.control.value = '';
       showReplySent(status);
@@ -127,11 +149,12 @@ export function mountCardReply(host, { gift, send, onSent, closed, signal, previ
       if (signal.aborted) return;
       attempted = null;
       body.control.value = '';
-      showReplySent(status);
+      closeForm(true);
       onSent?.();
     } catch (error) {
       if (signal.aborted) return;
       closed(error);
+      if (error.messageKey === 'errors.gift.replyAlreadySent') return closeForm(false);
       setText(status, error.translation || message('gift.reply.tryAgain'));
     } finally {
       sendButton.disabled = false;

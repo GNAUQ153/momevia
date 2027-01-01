@@ -1,11 +1,11 @@
-// Hộp thoại xác nhận trước khi lưu: tóm tắt điều sẽ thay đổi để Admin xem lại rồi mới bấm đồng ý.
-// Trả về true khi Admin xác nhận; Esc, bấm ra ngoài hoặc Huỷ trả về false.
+// Hộp thoại xác nhận trước khi lưu hoặc gửi: tóm tắt điều sẽ xảy ra để người dùng xem lại rồi mới bấm đồng ý.
+// Trả về true khi xác nhận; Esc, bấm ra ngoài hoặc nút huỷ trả về false.
 import { escapeHtml as e } from '../core/api.js';
 import { t } from '../core/i18n.js';
 import { icon } from './icons.js';
 
 // rows: [[nhãn, giá trị cũ, giá trị mới]] hoặc [[nhãn, giá trị]]; mọi chuỗi là văn bản thường, được escape ở đây.
-export function confirmDialog({ title, lead = '', rows = [], note = '', confirmLabel, tone = 'default', iconName = 'check-circle' }) {
+export function confirmDialog({ title, lead = '', rows = [], note = '', confirmLabel, cancelLabel = t('admin.confirm.cancel'), tone = 'default', iconName = 'check-circle' }) {
   return new Promise(resolve => {
     const dialog = globalThis.document.createElement('dialog');
     dialog.className = `confirm-dialog confirm-dialog--${tone}`;
@@ -21,7 +21,7 @@ export function confirmDialog({ title, lead = '', rows = [], note = '', confirmL
         ${list}
         ${note ? `<p class="confirm-dialog__note">${e(note)}</p>` : ''}
         <div class="confirm-dialog__actions">
-          <button type="submit" value="cancel" class="btn btn--outline">${e(t('admin.confirm.cancel'))}</button>
+          <button type="submit" value="cancel" class="btn btn--outline">${e(cancelLabel)}</button>
           <button type="submit" value="ok" class="btn ${tone === 'danger' ? 'btn--danger' : 'btn--dark'}" data-confirm-ok>${e(confirmLabel)}</button>
         </div>
       </form>`;

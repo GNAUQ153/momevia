@@ -11,7 +11,7 @@ import { giftStatus, requireActiveGift, requireGiftPermission } from './access.m
 import { issueGiftGrant, matchesGiftPassword, requireGiftGrant } from './password.mjs';
 import { correctEvent, effectiveInvitation, eventVersion, unknownClockLayers, unresolvedCorrectedSchedule } from './event-corrections.mjs';
 import { applyContentEdit, contentEditUsage, contentRevision, setContentEditLimit, startContentEdit, supportsContentEdit } from './publication/published-edits.mjs';
-import { authorOperation, authoredReplyId, checkReplyReplay, checkReplySubmissionScope, replyProof, replyRecipient, replyView, scopedReplyId } from './responses/replies.mjs';
+import { authorOperation, authoredReplyId, checkFirstReply, checkReplyReplay, checkReplySubmissionScope, oneReplyPerRecipient, replyProof, replyRecipient, replyView, scopedReplyId } from './responses/replies.mjs';
 import { supportsRsvp, rsvpRecord, rsvpSchedule, rsvpView, updateRsvp } from './responses/rsvp.mjs';
 import { isRsvpStatus } from '../../../web/js/shared/delivery/rsvp.js';
 import { setGiftArchive } from './publication/lifecycle.mjs';
@@ -492,15 +492,20 @@ export class GiftService {
     }
     const view = publicGiftView(resolved);
     if (gift.recipientTextVersion === 1) view.message = recipientText(view.message, resolved.recipientName, true);
+    // Người nhận đã gửi lời đáp (thiệp một người hoặc có tên người nhận): trang thay form bằng lời báo đã gửi.
+    // Dùng chung một lần đếm với số lời đáp hiển thị, vì cùng phạm vi người nhận.
+    const replyOwner = gift.deliveryMode === 'single' ? undefined : receipt?.id;
+    const oneReply = canSend && oneReplyPerRecipient(gift, replyOwner);
+    const ownReplies = canRead || oneReply ? await this.visibleReplyCount(gift, replyOwner) : 0;
     if (!canRead) {
       delete view.replyCount;
     } else {
-      view.replyCount = await this.visibleReplyCount(gift, gift.deliveryMode === 'single' ? undefined : receipt?.id);
+      view.replyCount = ownReplies;
     }
     if (view.photoUrl && token) view.photoUrl += `?r=${encodeURIComponent(token)}`;
     if (view.photoUrl && gift.access?.open === 'invite') view.photoUrl += `${view.photoUrl.includes('?') ? '&' : '?'}invite=${encodeURIComponent(invite)}`;
     const rsvp = rsvpView(gift, receipt, canSend);
-    return { ...view, ...(rsvp ? { rsvp, rsvpEventAt: rsvpSchedule(gift).eventAt } : {}),
+    return { ...view, ...(oneReply && ownReplies > 0 ? { replied: true } : {}), ...(rsvp ? { rsvp, rsvpEventAt: rsvpSchedule(gift).eventAt } : {}),
       ...(gift.deliveryMode === 'single' && receipt ? { rsvpName: receipt.name } : {}),
       recipientCount: undefined, receiptId: receipt?.id, replyPermissions: { canSend, canRead, replyAudience, repliesDisabled },
       shareable: giftStatus(gift, Date.now()) === 'active' && this.openToLink(gift) };
@@ -557,6 +562,7 @@ export class GiftService {
     const replay = existing.find(item => item.id === reply.id);
     if (replay) checkReplyReplay(replay, reply);
     else {
+      checkFirstReply(gift, reply, existing);
       acceptNew();
       this.repliesRepo.insert(reply);
     }

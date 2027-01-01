@@ -69,7 +69,7 @@ export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, o
   // Biểu mẫu thử: không gửi gì lên server.
   const mountRsvpPreview = schedule ? container => {
     mountRsvp(container, { canRespond: true }, {
-      config: document.cardStudio.replyCard, eventAt: schedule.eventAt, signal: lifetime.signal, onClosed: () => {}, collectName: true,
+      config: document.cardStudio.replyCard, eventAt: schedule.eventAt, signal: lifetime.signal, onClosed: () => {}, collectName: true, preview: true,
       submit: async (status, note) => ({ status, note, canRespond: true }),
     });
     return true;

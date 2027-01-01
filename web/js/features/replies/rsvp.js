@@ -1,4 +1,4 @@
-import { message, setText, text } from '../../core/i18n.js';
+import { message, setText, t, text } from '../../core/i18n.js';
 import { isRsvpStatus } from '../../shared/delivery/rsvp.js';
 import { buttonMarkup, fieldMarkup, inputMarkup, textareaMarkup } from '../../ui/controls.js';
 import { validRecipientName } from '../../shared/delivery/recipient-naming.js';
@@ -6,17 +6,20 @@ import { validRecipientName } from '../../shared/delivery/recipient-naming.js';
 import { icon } from '../../ui/studio-icons.js';
 import { decorateReplyCard, replyCopy, showReplySent } from './reply-card.js';
 import { escapeHtml } from '../../core/api.js';
+import { confirmDialog } from '../../ui/confirm-dialog.js';
 
 // Chỉ dùng mã nhận hiện có trong URL API; không lưu hoặc chia sẻ thông tin khách khác.
 const CHOICES = Object.freeze(['attending', 'tentative', 'declined']);
 const SYMBOLS = { attending: 'check', tentative: 'question', declined: 'close' };
 
-export function mountRsvp(host, initial, { submit, signal, onClosed, eventAt, recipientName = '', collectName = false, config }) {
-  let state = initial, saving = false, timer, selected = initial.status;
+export function mountRsvp(host, initial, { submit, signal, onClosed, eventAt, recipientName = '', collectName = false, config, preview = false }) {
+  let state = initial, saving = false, confirming = false, timer, selected = initial.status;
   const copy = (key, fallback) => {
     const custom = replyCopy(config, key, '');
     return custom ? escapeHtml(custom) : fallback();
   };
+  // Chữ gợi ý trùng nhãn: chỉ hiện khi thiệp có hình (nhãn được ẩn cho gọn), xem card-studio-details.css.
+  const hint = (key, fallback) => replyCopy(config, key, '') || message(fallback);
   const cutoff = Date.parse(eventAt);
   const closed = () => !state.canRespond || Date.now() >= cutoff;
   host.innerHTML = `<section class="rsvp-panel" aria-labelledby="rsvp-heading">
@@ -24,7 +27,7 @@ export function mountRsvp(host, initial, { submit, signal, onClosed, eventAt, re
     <p>${copy('intro', () => text('cardStudio.replyCard.inviteIntro'))}</p>
     <p data-rsvp-current role="status"></p>
     <form data-rsvp-form>
-      ${collectName ? fieldMarkup(copy('name', () => text('gift.reply.name')), inputMarkup({ name: 'guestName', value: recipientName, maxlength: 60, autocomplete: 'name', required: true }))
+      ${collectName ? fieldMarkup(copy('name', () => text('gift.reply.name')), inputMarkup({ name: 'guestName', value: recipientName, maxlength: 60, autocomplete: 'name', required: true, placeholder: hint('name', 'gift.reply.name') }))
         : recipientName ? `<p class="rsvp-panel__guest">${text('rsvp.guest')} <strong>${escapeHtml(recipientName)}</strong></p>` : ''}
       <fieldset class="reply-card__attendance">
         <legend>${text('cardStudio.replyCard.attendance')}</legend>
@@ -33,7 +36,7 @@ export function mountRsvp(host, initial, { submit, signal, onClosed, eventAt, re
           type: 'button', name: 'status', value: status, 'aria-pressed': 'false' }, copy(status, () => text(`rsvp.answer.${status}`)))).join('')}
         </div>
       </fieldset>
-      ${fieldMarkup(copy('note', () => text('rsvp.note')), textareaMarkup({ name: 'note', maxlength: 140, rows: 3 }))}
+      ${fieldMarkup(copy('note', () => text('rsvp.note')), textareaMarkup({ name: 'note', maxlength: 140, rows: 3, placeholder: hint('note', 'rsvp.note') }))}
       ${buttonMarkup({ class: 'btn reply-card__submit', type: 'submit' }, copy('send', () => text('cardStudio.replyCard.sendRsvp')))}
       <p data-rsvp-feedback role="status"></p>
     </form>
@@ -91,6 +94,18 @@ export function mountRsvp(host, initial, { submit, signal, onClosed, eventAt, re
       setText(feedback, message('recipient.error.name'));
       name.focus();
       return;
+    }
+    // Hỏi lại trước mỗi lần gửi (lần đầu hay đổi câu trả lời); vẫn đổi được tới trước giờ sự kiện.
+    // Bản xem trước không gửi thật nên không hỏi.
+    if (!preview) {
+      if (confirming) return;
+      confirming = true;
+      const choice = choices.find(button => button.value === status)?.textContent.trim() ?? '';
+      const confirmed = await confirmDialog({ title: t('rsvp.confirmTitle'), lead: t('rsvp.confirmLead'),
+        rows: [[t('cardStudio.replyCard.attendance'), choice]], confirmLabel: sendButton.textContent.trim(),
+        cancelLabel: t('gift.reply.confirmCancel'), iconName: 'send' });
+      confirming = false;
+      if (!confirmed || signal.aborted || !host.isConnected || closed()) return;
     }
     saving = true;
     renderCurrent();

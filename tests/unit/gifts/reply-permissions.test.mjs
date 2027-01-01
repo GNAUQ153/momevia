@@ -111,17 +111,20 @@ test('Opening a multi-recipient gift counts only visible replies and keeps its s
   for (const [i, person] of recipients.entries()) {
     const view = await service.publicGift(gift.slug, null, person.token);
     assert.equal(view.replyCount, i === 0 ? 2 : 0);
+    assert.equal(view.replied, i === 0 ? true : undefined);
     assert.equal(view.documentSnapshot.bindings.recipientName.value, person.name);
   }
   assert.equal(gift.documentSnapshot.bindings.recipientName.value, '');
   gift.access.read = 'sender';
   const hidden = await service.publicGift(gift.slug, null, recipients[0].token);
   assert.equal(Object.hasOwn(hidden, 'replyCount'), false);
+  // Không được đọc lời đáp vẫn phải biết chính mình đã gửi chưa: đếm thêm đúng phạm vi người nhận đó.
+  assert.equal(hidden.replied, true);
   await service.publicStatus(gift.slug, null, recipients[0].token);
   await assert.rejects(service.publicGift(gift.slug, null, 'invalid'), { status: 403 });
   gift.revokedAt = new Date().toISOString();
   await assert.rejects(service.publicStatus(gift.slug, null, recipients[0].token), { status: 410 });
-  assert.deepEqual(scopes, recipients.map(person => person.id));
+  assert.deepEqual(scopes, [...recipients.map(person => person.id), recipients[0].id]);
 });
 
 test('existing public replies and newer sender-only replies preserve each card’s permissions and exact inbox counts', async t => {
@@ -156,6 +159,33 @@ test('existing public replies and newer sender-only replies preserve each card�
   await call(view(restricted), 410);
   await call(view(restricted) + '/replies', 410, { body: reply() });
   assert.equal((await call(inbox, 200, { actor: sender })).replies.length, 1);
+});
+
+test('Each named or single recipient can send one reply; a shared link only relies on the browser', async t => {
+  const people = ['An', 'Minh'].map(name => ({ id: randomUUID(), token: token(), name }));
+  const shared = makeGift(createGiftAccess());
+  const listed = makeGift({ ...createGiftAccess(), recipients: people, recipientMode: 'list' });
+  const single = makeGift({ ...createGiftAccess(), deliveryMode: 'single' });
+  const { call } = fixture(t, [shared, listed, single]);
+  await call(view(shared) + '/replies', 201, { body: reply() });
+  await call(view(shared) + '/replies', 201, { body: reply() });
+  assert.equal((await call(view(shared), 200)).gift.replied, undefined);
+
+  const as = person => '?r=' + encodeURIComponent(person.token);
+  const first = reply();
+  assert.equal((await call(view(listed) + as(people[0]), 200)).gift.replied, undefined);
+  await call(view(listed) + '/replies' + as(people[0]), 201, { body: first });
+  // Gửi lại đúng lần trước (mất phản hồi mạng) vẫn nhận kết quả cũ; lời đáp mới thì bị từ chối.
+  await call(view(listed) + '/replies' + as(people[0]), 201, { body: first });
+  const again = await call(view(listed) + '/replies' + as(people[0]), 409, { body: reply() });
+  assert.equal(again.messageKey, 'errors.gift.replyAlreadySent');
+  assert.equal((await call(view(listed) + as(people[0]), 200)).gift.replied, true);
+  assert.equal((await call(view(listed) + as(people[1]), 200)).gift.replied, undefined);
+  await call(view(listed) + '/replies' + as(people[1]), 201, { body: reply() });
+
+  await call(view(single) + '/replies', 201, { body: { ...reply(), name: 'Lan Anh' } });
+  await call(view(single) + '/replies', 409, { body: { ...reply(), name: 'Bảo Ngọc' } });
+  assert.equal((await call(view(single), 200)).gift.replied, true);
 });
 
 test('Người nhận chỉ thấy cờ chia sẻ story với thiệp mở bằng link thường', async t => {

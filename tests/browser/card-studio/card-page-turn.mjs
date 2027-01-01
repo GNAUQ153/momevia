@@ -130,6 +130,8 @@ async function checkPageAction(browser, base) {
         mode: 'public',
         document: publicDocument(draft),
         assetUrl: (id) => '/qa-warm/' + id,
+        // Trang cuối có phần hồi đáp nối bên dưới: hàng chia sẻ + chuyển trang vẫn giữ nguyên.
+        reply: (host) => host.append(Object.assign(globalThis.document.createElement('p'), { textContent: 'Hồi đáp' })),
         pageAction: () =>
           Object.assign(globalThis.document.createElement('button'), {
             type: 'button',
@@ -172,8 +174,12 @@ async function checkPageAction(browser, base) {
       });
       assert.deepEqual(row, { apart: true, level: true, inside: true }, 'width ' + width);
     }
+    const sheetTop = () =>
+      page.locator('.cs-viewer .cs-viewer__card').evaluate((node) => Math.round(node.getBoundingClientRect().top));
+    const firstTop = await sheetTop();
     await steps.last().click();
     await page.waitForFunction(() => globalThis.document.querySelector('.cs-page-nav__step:last-child')?.disabled);
+    assert.equal(await sheetTop(), firstTop, 'trang cuối nối phần hồi đáp nằm cùng chỗ với trang 1');
     assert.equal(await nav.locator(':scope > .qa-share').count(), 1);
     assert.equal(
       await page

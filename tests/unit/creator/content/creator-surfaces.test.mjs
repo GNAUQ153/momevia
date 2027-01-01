@@ -7,8 +7,10 @@ import { setLayoutFromDraft } from '../../../../src/modules/studio-catalog/set-l
 import { createEditorStore } from '../../../../web/js/features/canvas-editor/store.js';
 import { claimGuestDesign } from '../../../../web/js/features/card-studio/guest-design.js';
 import { CardAmbience } from '../../../../web/js/features/card-studio/render/ambience.js';
-import { CardView } from '../../../../web/js/features/card-studio/render/card.js';
+import { applyCardResponseTheme, CardView } from '../../../../web/js/features/card-studio/render/card.js';
 import { EnvelopeView } from '../../../../web/js/features/card-studio/render/envelope.js';
+import { collapseLongReplies } from '../../../../web/js/features/gifts/inbox.js';
+import { paperGeometry } from '../../../../web/js/features/card-studio/render/paper/paper-shape.js';
 import { applyBackground, fitSurfaceImage } from '../../../../web/js/features/card-studio/render/paint.js';
 import { assetIds, createDocument, duplicateDocument, publicDocument, validateDocument } from '../../../../web/js/shared/canvas/index.js';
 import { cleanGiftLayout } from '../../../../web/js/shared/canvas/documents/clean-layout.js';
@@ -45,6 +47,50 @@ function dom(t) {
   });
   return instance.window.document;
 }
+
+test('Reply form keeps the card shape and is placed inside that shape\'s safe area', t => {
+  const document = dom(t);
+  const respond = paperShape => {
+    const page = document.createElement('section');
+    page.className = 'cs-detail--response';
+    page.append(Object.assign(document.createElement('form'), { className: 'reply-card' }));
+    applyCardResponseTheme(page, { ...createCardDesign({ mode: 'greeting' }).card, paperShape, elements: [] }, null);
+    return page;
+  };
+  const heart = respond('heart');
+  assert.ok(heart.querySelector(':scope > .reply-card__paper').outerHTML.includes(paperGeometry({ paperShape: 'heart' }).path));
+  assert.equal(heart.dataset.responseShape, 'heart');
+  assert.deepEqual(['top', 'side', 'bottom', 'end'].map(side => heart.style.getPropertyValue(`--cs-response-safe-${side}`)), ['29.2%', '17%', '41.7%', '32.7%']);
+  assert.ok(heart.hasAttribute('data-response-button-zone'));
+  const circle = respond('circle');
+  assert.equal(circle.style.getPropertyValue('--cs-response-safe-end'), '28%');
+  assert.equal(circle.hasAttribute('data-response-button-zone'), false);
+  const sheet = respond(undefined);
+  assert.equal(sheet.dataset.responseShape, undefined);
+  assert.equal(sheet.style.getPropertyValue('--cs-response-safe-top'), '');
+});
+
+test('Long replies in the sender inbox collapse behind a show-more toggle; short ones stay as they are', t => {
+  const document = dom(t);
+  const list = document.createElement('div');
+  list.innerHTML = ['short', 'long'].map(kind => `<article class="reply-item"><div><p data-kind="${kind}">x</p></div></article>`).join('');
+  for (const body of list.querySelectorAll('p')) {
+    Object.defineProperty(body, 'clientHeight', { get: () => 60 });
+    Object.defineProperty(body, 'scrollHeight', { get: () => body.dataset.kind === 'long' ? 140 : 60 });
+  }
+  collapseLongReplies(list);
+  const [short, long] = list.querySelectorAll('p');
+  assert.equal(short.hasAttribute('data-collapsed'), false);
+  assert.equal(short.nextElementSibling, null);
+  const toggle = long.nextElementSibling;
+  assert.ok(long.hasAttribute('data-collapsed'));
+  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  toggle.click();
+  assert.equal(long.hasAttribute('data-collapsed'), false);
+  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
+  toggle.click();
+  assert.ok(long.hasAttribute('data-collapsed'));
+});
 
 for (const mode of ['invitation', 'greeting']) {
   test('Private surfaces and particles survive reload, publication and remapping on ' + mode + ' cards', () => {

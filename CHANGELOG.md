@@ -1,3 +1,13 @@
+## Unreleased - Form hồi đáp gọn trong thiệp có hình, mỗi người nhận một lời đáp, các trang thiệp bằng nhau (2027-01-01)
+
+- Trang hồi đáp và xác nhận tham dự của thiệp có hình (tim, tròn, bầu dục, vuông, sao, tam giác) giữ đúng hình thiệp, form nằm trong vùng an toàn của từng hình thay vì chừa lề như thiệp chữ nhật (trước đây ô nhập và nút tràn ra ngoài viền tim). Khi thiệp có hình, nhãn ô chuyển thành chữ gợi ý trong ô (trình đọc màn hình vẫn đọc nhãn), nút lựa chọn tham dự bỏ biểu tượng; riêng thiệp tim, nút Gửi lời đáp nằm thấp ở mũi tim, dưới các ô nhập; form vẫn cao hơn thì thu nhỏ đều tới 75%, còn dài nữa thì cuộn bên trong hình với lớp mờ ở đáy. Cỡ chữ ô nhập vẫn 16px nên iPhone không tự phóng to. Thiệp chữ nhật không đổi.
+- Hộp thư lời đáp của người gửi: lời đáp dài hơn 4 dòng được thu gọn, có nút "Xem tiếp" / "Thu gọn"; lời đáp ngắn giữ nguyên. Người nhận vẫn viết tối đa 1000 ký tự như trước.
+- Thiệp nhiều trang có trang chi tiết hoặc hồi đáp: mọi trang trong trình xem dùng cùng một khung và cùng vị trí (thiệp sát trên, hàng nút ngay dưới), trang đầu không còn to hơn hay nằm thấp hơn trang cuối.
+- Trang người nhận thiệp nhiều trang: trang cuối có phần hồi đáp nối bên dưới cũng giữ hàng nút "Chia sẻ" + mũi tên tròn như các trang trước, thay vì đổi sang nút chữ "Trang trước" và hiện lại nút nổi "Chia sẻ lên story" ở góc.
+- Mỗi người nhận chỉ gửi được một lời đáp cho mỗi thiệp: người nhận có tên trong danh sách (đường link riêng) và thiệp gửi một người. Máy chủ từ chối lời đáp thứ hai (409, `errors.gift.replyAlreadySent`) ở cả kho JSON, MySQL và đường gửi cũ; trang thiệp trả thêm `replied` để form đóng sẵn với lời nhắn đã gửi. Link dùng chung không định danh người nhận nên chỉ giới hạn mỗi trình duyệt một lần.
+- Trước khi gửi, người nhận được hỏi lại qua hộp thoại xác nhận (lời đáp không sửa được sau khi gửi; xác nhận tham dự vẫn đổi được trước giờ sự kiện). Bản xem trước trong Studio không hỏi. CSS hộp thoại xác nhận chuyển từ `admin-console.css` sang `components.css` để trang người nhận dùng được.
+- Triển khai: cần deploy Railway (luật một lời đáp ở máy chủ) rồi mới upload Hostinger.
+
 ## Unreleased - Sửa ngôn ngữ trang SEO sinh nhật và nút Tạo thiệp ở trang chủ sau PR #112 (2026-12-31)
 
 - Trang SEO cố định ngôn ngữ (`/thiep-sinh-nhat`, `/en/birthday-cards`) không còn kéo cả app theo: rời trang đó (bấm logo, Khám phá, Studio) thì giao diện về lại ngôn ngữ người dùng đã chọn. Trước đây người đang dùng tiếng Việt mở trang tiếng Anh thì các trang sau vẫn tiếng Anh tới khi tải lại. Khách mới vào thẳng trang tiếng Anh (chưa từng chọn ngôn ngữ) vẫn giữ tiếng Anh trong phiên; bấm liên kết "English" / "Tiếng Việt" trên trang được tính là chọn ngôn ngữ, như ô ngôn ngữ trên header.

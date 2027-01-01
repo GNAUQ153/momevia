@@ -1,12 +1,8 @@
 // Tính theo ngày tại Việt Nam; không phụ thuộc múi giờ trên máy khách.
 // Khoảng ngày là thời gian ưu tiên truyền thông, KHÔNG giới hạn quyền xem mẫu đã mua.
-export function vietnamDay(date = new Date()) {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit',
-  }).formatToParts(date);
-  const get = type => parts.find(part => part.type === type)?.value || '';
-  return `${get('year')}-${get('month')}-${get('day')}`;
-}
+import { vietnamDay } from '../../shared/marketing/tet-theme.js';
+
+export { vietnamDay };
 
 function validDay(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;

@@ -25,7 +25,8 @@ try {
     await page.locator('html[data-tet-home] #site-header .color-mode-toggle[aria-pressed="true"]').waitFor();
     assert.deepEqual(await headerStyles(), {
       background: 'linear-gradient(105deg, rgb(33, 25, 46), rgb(46, 32, 57) 58%, rgb(39, 27, 53))',
-      logo: 'rgb(255, 187, 176)',
+      // Logo giữ màu thương hiệu như header Tết ở các trang khác, không đổi sang màu hồng cam của nền Tết.
+      logo: 'rgb(246, 228, 236)',
       announcementColor: 'rgb(150, 39, 53)',
       announcementImage: 'none',
       lights: 'none',

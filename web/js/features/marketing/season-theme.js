@@ -1,5 +1,6 @@
 import { t } from '../../core/i18n.js';
 import { vietnamDay } from '../catalog/seasonal.js';
+import { tetThemeOn } from '../../shared/marketing/tet-theme.js';
 
 export const seasonDateEvent = 'momevia-season-date';
 
@@ -18,17 +19,12 @@ const campaigns = [
   { id: 'christmas', from: '11-10', to: '12-26' },
   { id: 'newYear', from: '12-27', to: '01-07' },
   // Giai đoạn truyền thông Tết thay đổi theo năm âm lịch.
-  { id: 'tet', from: '2027-01-15', to: '2027-02-22' },
+  // Tết 2027: nền Tết ở mọi trang đến hết 21/2, ngày 22/2 quay về màu thường (cùng khung ở shared/marketing/tet-theme.js).
+  { id: 'tet', from: '2027-01-15', to: '2027-02-21' },
   { id: 'tet', from: '2028-01-08', to: '2028-02-10' },
   { id: 'tet', from: '2029-01-24', to: '2029-02-24' },
   // Trung thu: mười hai ngày trước rằm tháng Tám đến hết ngày sau rằm.
   ...lunarDays.midAutumn.map(day => ({ id: 'midAutumn', from: shiftDay(day, -12), to: shiftDay(day, 1) })),
-];
-
-// Header và thanh thông báo các trang khách đổi tạm sang màu hero Tết trong các khung này,
-// hết khung tự quay về màu thường. Mùa Tết sau thêm một dòng mới.
-const tetHomeWindows = [
-  { from: '2026-12-01', to: '2027-02-22' },
 ];
 
 export const seasons = Object.freeze(['everyday', 'christmas', 'newYear', 'tet', 'valentine', 'womensDay', 'midAutumn', 'teachersDay']);
@@ -80,8 +76,7 @@ export function tetHomeActive(date = new Date(), view = globalThis) {
     const preview = new URLSearchParams(location.search).get('seasonPreview');
     if (seasons.includes(preview)) return preview === 'tet';
   }
-  const day = vietnamDay(date);
-  return tetHomeWindows.some(({ from, to }) => day >= from && day <= to);
+  return tetThemeOn(date);
 }
 
 export function seasonCatalogUrl(season, date = new Date()) {
@@ -109,7 +104,7 @@ export function watchSeasonMotion(view, callback, { signal } = {}) {
 // Thanh thông báo đổi sang lời chào mùa Tết; giữ data-i18n để đổi ngôn ngữ vẫn dịch đúng câu đang hiện.
 function syncAnnouncement(doc, tetHome) {
   const bar = doc.getElementById('announcement');
-  const key = doc.body.classList.contains('is-home') ? 'home.tet.announcement'
+  const key = tetHome && doc.body.classList.contains('is-home') ? 'home.tet.announcement'
     : tetHome ? 'shell.announcementTet' : 'shell.announcement';
   if (!bar || bar.dataset.i18n === key) return;
   bar.dataset.i18n = key;

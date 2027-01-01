@@ -1,3 +1,16 @@
+## Unreleased - Header Tết đồng bộ cho Trang chủ, Khám phá, Giới thiệu và Studio (2027-01-01)
+
+- Header Tết ở trang chủ, Khám phá và Giới thiệu: logo giữ hình gradient gốc (bỏ bộ lọc tô đỏ), chữ "momevia" màu mận và dấu chấm đỏ như header Tết ở các trang khác, ở cả chế độ tối.
+- "Không gian của tôi" là link chữ như các mục khác, không còn khung nền đỏ với chữ đỏ sẫm khó đọc, và nằm trên một dòng; chỉ nút Đăng nhập vẫn là nút đỏ.
+- Chế độ tối: con chim cạnh mục đang mở ("Trang chủ") không còn bị thay bằng ô vuông hồng.
+- Hàng menu chỉ chừa chỗ cho con chim ở mục đang mở (trước chừa cả ba mục), nên cụm nút bên phải không còn tràn ra ngoài khung 32px: lề phải bằng lề trái như header ở các trang khác.
+- Trang tổng quan Studio (`/studio`) dùng cùng header Tết với Trang chủ, Khám phá và Giới thiệu. Các trang con `/studio/...` giữ header cũ vì nội dung dùng khung `.section` mà giao diện Tết sẽ đổi nền.
+- Nội dung trang tổng quan Studio dùng nền kem Tết như Khám phá và Giới thiệu (bỏ nền tím và hoa văn dấu sao): tiêu đề đỏ sẫm, nút "Tạo thiết kế mới" đỏ, nút phụ và nút "Thử lại" nền kem viền vàng, mục đang chọn ở thanh bên và ô đếm chuyển sang đỏ/kem, ô tìm kiếm, khung trống và đường kẻ dòng dùng màu Tết, ở cả chế độ tối.
+- Thanh thông báo đỏ có mây vàng (trước chỉ ở Trang chủ) dùng chung cho mọi trang Tết; Khám phá và Giới thiệu không còn thanh tím sẫm. Chữ thông báo vẫn theo từng trang.
+- Nền Tết chỉ bật đến hết 21/2/2027 (giờ Việt Nam); từ 22/2 Trang chủ, Khám phá, Giới thiệu và Studio quay về nền hồng tím như cũ, thanh thông báo về câu thường. Khung ngày nằm một chỗ ở `web/js/shared/marketing/tet-theme.js`, dùng chung cho màu header, mùa "tet", class nền `is-tet-public` và trang dựng sẵn; trang đang mở qua nửa đêm cũng tự đổi.
+- Trang dựng sẵn cho Hostinger lấy nền Tết theo ngày build: build trước 22/2 thì từ 22/2 trình duyệt vẫn tự gỡ nền Tết sau khi tải, nên nên build lại Hostinger sau 22/2 để khỏi chớp màu Tết lúc mở trang.
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+
 ## Unreleased - Form hồi đáp gọn trong thiệp có hình, mỗi người nhận một lời đáp, các trang thiệp bằng nhau (2027-01-01)
 
 - Trang hồi đáp và xác nhận tham dự của thiệp có hình (tim, tròn, bầu dục, vuông, sao, tam giác) giữ đúng hình thiệp, form nằm trong vùng an toàn của từng hình thay vì chừa lề như thiệp chữ nhật (trước đây ô nhập và nút tràn ra ngoài viền tim). Khi thiệp có hình, nhãn ô chuyển thành chữ gợi ý trong ô (trình đọc màn hình vẫn đọc nhãn), nút lựa chọn tham dự bỏ biểu tượng; riêng thiệp tim, nút Gửi lời đáp nằm thấp ở mũi tim, dưới các ô nhập; form vẫn cao hơn thì thu nhỏ đều tới 75%, còn dài nữa thì cuộn bên trong hình với lớp mờ ở đáy. Cỡ chữ ô nhập vẫn 16px nên iPhone không tự phóng to. Thiệp chữ nhật không đổi.

@@ -5,6 +5,7 @@ import { seoPage } from './seo-routes.js';
 import { seoMetadata } from './seo-meta.js';
 import { publicBody, publicHeader, renderNotFound } from './marketing/public-markup.js';
 import { homeHeroImage } from './marketing/home-markup.js';
+import { tetThemeOn } from './marketing/tet-theme.js';
 
 const shellTitle = /<title\b[^>]*>[\s\S]*?<\/title>/i;
 const englishUiText = (key, params) => translateUi(en, 'en', key, params);
@@ -27,7 +28,9 @@ export function renderSeoDocument(shell, pathname, { filtered = false } = {}) {
     const markup = locale === 'en' ? englishMarkup : canonicalMarkup;
     const document = locale === 'en' ? localizeShell(publicShell, markup.translate) : publicShell;
     const head = seoMetadata(pathname, { filtered, locale, translate: markup.translate });
-    const bodyClass = page.key === 'home' ? 'is-home is-tet-public' : page.key === 'about' ? 'is-about is-tet-public' : page.key === 'explore' ? 'is-tet-public' : '';
+    // Nền Tết chỉ trong khung Tết; trang dựng sẵn cho Hostinger lấy theo ngày build, trình duyệt tự sửa lại theo ngày thật.
+    const tet = tetThemeOn() && ['home', 'about', 'explore'].includes(page.key) ? ['is-tet-public'] : [];
+    const bodyClass = [...(page.key === 'home' ? ['is-home'] : page.key === 'about' ? ['is-about'] : []), ...tet].join(' ');
     const preload = page.key === 'home'
       ? `\n<link rel="preload" as="image" href="${homeHeroImage}" fetchpriority="high" />`
       : '';

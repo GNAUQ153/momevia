@@ -10,7 +10,9 @@ test('chiến dịch chuyển mùa theo ngày Việt Nam và không thay đổi 
     ['2026-12-26T17:00:00Z', 'newYear'],
     ['2027-01-07T17:00:00Z', 'everyday'],
     ['2027-01-14T17:00:00Z', 'tet'],
-    ['2027-02-22T17:00:00Z', 'everyday'],
+    // Nền Tết đến hết 21/2/2027, ngày 22/2 quay về màu thường.
+    ['2027-02-21T16:59:59Z', 'tet'],
+    ['2027-02-21T17:00:00Z', 'everyday'],
   ]) assert.equal(seasonCampaign(new Date(date)), expected, date);
 });
 
@@ -52,8 +54,8 @@ test('màu Tết của header và thanh thông báo chỉ bật trong khung Tế
     ['2026-11-30T16:59:59Z', false],
     ['2026-11-30T17:00:00Z', true],
     ['2026-12-30T02:00:00Z', true],
-    ['2027-02-22T16:59:59Z', true],
-    ['2027-02-22T17:00:00Z', false],
+    ['2027-02-21T16:59:59Z', true],
+    ['2027-02-21T17:00:00Z', false],
   ]) assert.equal(tetHomeActive(new Date(date), {}), expected, date);
   const view = (hostname, season) => ({ location: { hostname, search: '?seasonPreview=' + season } });
   assert.equal(tetHomeActive(new Date('2027-03-10T02:00:00Z'), view('localhost', 'tet')), true);

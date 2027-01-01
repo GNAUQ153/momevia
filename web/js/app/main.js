@@ -39,7 +39,7 @@ import { mountBackToTop } from '../ui/back-to-top.js';
 import { createLayout } from "../ui/layout.js";
 import { createHomeViews } from "../pages/home.js";
 import { mountMarketingMotion } from "../features/marketing/scene-motion.js";
-import { mountSeasonTheme } from '../features/marketing/season-theme.js';
+import { mountSeasonTheme, seasonDateEvent } from '../features/marketing/season-theme.js';
 import { mountColorMode } from '../core/color-mode.js';
 import { mountPurposeShowcase } from '../features/marketing/purpose-showcase.js';
 import { mountHomeGuide } from '../features/marketing/guide.js';
@@ -61,6 +61,15 @@ const pageTransition = createPageTransition(main);
 mountCoverLoading(main);
 mountColorMode();
 mountSeasonTheme(document);
+// Nền Tết ở Trang chủ, Khám phá, Giới thiệu và trang tổng quan Studio chỉ bật trong khung Tết (data-tet-home, xem
+// shared/marketing/tet-theme.js). Trang con của Studio (/studio/...) dùng khung .section nên chưa bật, tránh đổi nền nội dung.
+const tetPublicPage = pathname => document.documentElement.hasAttribute('data-tet-home')
+  && /^\/(?:explore|about|studio)?\/?$/.test(pathname);
+// Qua nửa đêm hết khung Tết thì trang đang mở cũng đổi nền luôn, không cần tải lại.
+window.addEventListener(seasonDateEvent, () => {
+  if (document.body.classList.contains('is-designing')) return;
+  document.body.classList.toggle('is-tet-public', tetPublicPage(location.pathname));
+});
 const modal = document.getElementById("modal-root");
 const toast = createToast(document.getElementById("toast-host"));
 const header = document.getElementById("site-header");
@@ -375,15 +384,15 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
     updatePageType(isHome);
     document.body.classList.remove('is-designing', 'is-playing-gift');
     document.body.classList.toggle('is-home', isHome);
-    document.body.classList.toggle('is-tet-public', isHome || /^\/(explore|about)\/?$/.test(location.pathname));
+    document.body.classList.toggle('is-tet-public', tetPublicPage(location.pathname));
     document.body.classList.toggle('is-about', /^\/about\/?$/.test(location.pathname));
     document.body.classList.toggle('is-auth', isAuth);
     document.body.classList.toggle("is-auth-entry", /^\/(login|register)\/?$/.test(location.pathname));
     document.documentElement.classList.toggle('m-enter', isHome);
     const announcement = document.getElementById('announcement');
     announcement.hidden = location.pathname.startsWith('/g/');
-    setText(announcement, message(isHome ? 'home.tet.announcement' : document.documentElement.hasAttribute('data-tet-home')
-      ? 'shell.announcementTet' : 'shell.announcement'));
+    const tetHome = document.documentElement.hasAttribute('data-tet-home');
+    setText(announcement, message(tetHome && isHome ? 'home.tet.announcement' : tetHome ? 'shell.announcementTet' : 'shell.announcement'));
     refreshNav();
   }
   function showPage(html) {

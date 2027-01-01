@@ -9,6 +9,23 @@ import { SEO_ORIGIN, SEO_PAGES, localizedSeoPath, seoAlternates } from '../../..
 const web = new URL('../../../../web/', import.meta.url);
 const shell = fs.readFileSync(new URL('index.html', web), 'utf8');
 
+test('Trang dựng sẵn chỉ gắn nền Tết đến hết 21/2/2027 theo giờ Việt Nam', (t) => {
+  const bodyClass = (now, path) => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse(now) });
+    try {
+      return new JSDOM(renderSeoDocument(shell, path)).window.document.body.className;
+    } finally {
+      t.mock.timers.reset();
+    }
+  };
+  assert.equal(bodyClass('2027-02-21T16:59:59Z', '/'), 'is-home is-tet-public');
+  assert.equal(bodyClass('2027-02-21T16:59:59Z', '/about'), 'is-about is-tet-public');
+  assert.equal(bodyClass('2027-02-21T16:59:59Z', '/explore'), 'is-tet-public');
+  assert.equal(bodyClass('2027-02-21T17:00:00Z', '/'), 'is-home');
+  assert.equal(bodyClass('2027-02-21T17:00:00Z', '/about'), 'is-about');
+  assert.equal(bodyClass('2027-02-21T17:00:00Z', '/explore'), '');
+});
+
 test('Public HTML renders distinct heads, real links, and verified public social images without JS', async () => {
   const titles = new Set();
   const descriptions = new Set();

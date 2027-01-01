@@ -4,9 +4,9 @@ import { repairElementGroups } from '../objects/element-groups.js';
 import { EVENT_ARTWORK_LABEL } from '../event-media.js';
 import { emptyPrediction, PREDICTION_KIND } from '../scene/prediction.js';
 import { canonicalText } from '../../locale.js';
-import { clearBackgroundImageEffect, clearSurfaceImage, createDetailBlock } from '../../card-studio/model.js';
+import { clearBackgroundImageEffect, clearSurfaceImage, createDetailBlock, stripLayerNames } from '../../card-studio/model.js';
 import { REPLY_COPY } from '../../card-studio/details/reply-card.js';
-import { UPLOADED_STICKER } from '../../card-studio/stickers/managed-stickers.js';
+import { enclosedStickerKeys, UPLOADED_STICKER } from '../../card-studio/stickers/managed-stickers.js';
 
 export function cleanGiftLayout(snapshot, { sharedImages = new Map() } = {}) {
   const document = structuredClone(snapshot);
@@ -19,8 +19,10 @@ export function cleanGiftLayout(snapshot, { sharedImages = new Map() } = {}) {
   document.assets = [];
   const card = document.cardStudio;
   if (card) {
+    stripLayerNames(card);
     delete card.items.paper;
     delete card.envelope.letter;
+    delete card.envelope.packetTitle;
     for (const surface of [card.envelope, card.liner, card.background]) clearSurfaceImage(surface);
     clearBackgroundImageEffect(card.backgroundEffect);
     card.seal.text = '';
@@ -36,7 +38,7 @@ export function cleanGiftLayout(snapshot, { sharedImages = new Map() } = {}) {
     else if (card.music) delete card.music.title;
     for (const key of ['photo', 'video', 'countdown']) delete card.items[key];
     if (card.items.record?.assetId) delete card.items.record;
-    for (const key of ['card', 'record', 'gift', 'sticker']) {
+    for (const key of ['card', 'record', 'gift']) {
       const item = card.items[key];
       if (item) for (const field of ['title', 'intro', 'note', 'message']) delete item[field];
     }
@@ -60,7 +62,10 @@ export function cleanGiftLayout(snapshot, { sharedImages = new Map() } = {}) {
       page.elements = page.elements.filter(reusable);
     }
     card.envelope.stickers = card.envelope.stickers.filter(reusable);
-    if (card.items.sticker?.stickerId === UPLOADED_STICKER) delete card.items.sticker;
+    for (const key of enclosedStickerKeys(card.items)) {
+      if (card.items[key].stickerId === UPLOADED_STICKER) delete card.items[key];
+      else delete card.items[key].note;
+    }
     if (card.items.decor) card.items.decor.stickers = card.items.decor.stickers.filter(item => item.stickerId !== UPLOADED_STICKER);
   }
   document.elements = document.elements.filter(element => element.type !== 'image' || sharedImages.has(element.props.assetId));

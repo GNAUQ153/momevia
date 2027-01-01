@@ -6,7 +6,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import { CARD_CHOICES, CARD_TEMPLATES, STICKERS, STICKER_THEMES, applyCardTemplate, cardBackgroundEffect, cardOpeningEffects, cardRsvpEnabled, cardStudioAssetIds, createCardDesign, envelopeLayers,
-  setEnvelopeLayers, stickerById }
+  cardStickerUses, enclosedStickerKeys, setEnvelopeLayers, stickerById }
   from '../../../../web/js/shared/card-studio/index.js';
 import { retiredReferenceStickers } from '../../../../web/js/shared/card-studio/reference-stickers.js';
 import { occasionPhotoUrl } from '../../../../web/js/shared/card-studio/media/occasion-photos.js';
@@ -58,6 +58,26 @@ test('Packaging finishes and custom colour survive validation and public project
   assert.doesNotThrow(() => validateDocument(document));
   delete envelope.packagingColor;
   assert.deepEqual(envelope, original);
+});
+
+test('An invitation preserves separate inside and cover stickers and positions in an open package', () => {
+  const document = documentWith(createCardDesign({ templateId: 'editorial-noir', mode: 'invitation', copy }));
+  const { envelope, items } = document.cardStudio;
+  envelope.packaging = 'book-indigo';
+  const sticker = { id: 'outer', type: 'sticker', x: 90, y: 120, width: 72, height: 72, rotation: 15, props: { sticker: 'daisy' } };
+  envelope.stickers = [sticker, { ...sticker, id: 'inner', surface: 'inside' }];
+  items.card.packagePosition = { x: 23.5, y: 40 };
+  items.sticker = { kind: 'sticker', stickerId: 'pine', packagePosition: { x: 80, y: 70 } };
+  const snapshot = publicDocument(validateDocument(JSON.parse(JSON.stringify(document))));
+  assert.deepEqual(snapshot.cardStudio.envelope.stickers, envelope.stickers);
+  assert.deepEqual(snapshot.cardStudio.items, items);
+  for (const point of [{ x: 101, y: 10 }, { x: 10, y: -1 }, { x: 3 }, { x: 0, y: 0, extra: true }]) {
+    items.sticker.packagePosition = point;
+    assert.throws(() => validateDocument(document), /packagePosition/);
+  }
+  delete items.sticker.packagePosition;
+  envelope.stickers[1].surface = 'other';
+  assert.throws(() => validateDocument(document), /surface/);
 });
 
 test('Text links survive publication and reject unsafe destinations', () => {
@@ -395,6 +415,36 @@ test('Enclosed sticker size and recipient note survive publication and are valid
     /items\.sticker\.size/);
   assert.throws(() => validateDocument(documentWith({ ...design, items: { ...design.items, sticker: { ...sticker, note: 'x'.repeat(401) } } })),
     /items\.sticker\.note/);
+});
+
+test('Enclosed stickers keep independent keys, layers and media through save, publication and regift', () => {
+  const design = createCardDesign({ mode: 'greeting' });
+  const document = documentWith(design);
+  const assetId = randomUUID();
+  document.assets = [{ assetId, kind: 'image' }];
+  design.items.sticker = { kind: 'sticker', stickerId: 'cake', note: 'Private A' };
+  design.items['sticker:b'] = { kind: 'sticker', stickerId: 'uploaded-image', assetId, note: 'Private B', rotation: 37 };
+  design.items['sticker:a'] = { kind: 'sticker', stickerId: 'pine', note: 'Private C', size: 120 };
+  const keys = ['sticker', 'sticker:a', 'sticker:b'];
+  assert.deepEqual(enclosedStickerKeys(design.items), keys);
+  assert.deepEqual(cardStickerUses(design).filter(use => use.placement === 'insert').map(use => use.ref), ['cake', 'pine']);
+  const layers = ['sticker:b', 'card', 'sticker:a', 'sticker'];
+  setEnvelopeLayers(design, layers);
+  const published = publicDocument(validateDocument(JSON.parse(JSON.stringify(document))));
+  assert.deepEqual(envelopeLayers(published.cardStudio).map(entry => entry.key), layers);
+  assert.deepEqual(published.cardStudio.items, design.items);
+  assert.deepEqual(assetIds(published), [assetId]);
+  const clean = cleanGiftLayout(published);
+  assert.deepEqual(enclosedStickerKeys(clean.cardStudio.items), ['sticker', 'sticker:a']);
+  assert.deepEqual(clean.assets, []);
+  assert.ok(!JSON.stringify(clean).includes('Private '));
+  delete design.items.sticker;
+  assert.deepEqual(enclosedStickerKeys(validateDocument(document).cardStudio.items), ['sticker:a', 'sticker:b']);
+  design.items['sticker:b'].assetId = randomUUID();
+  assert.throws(() => validateDocument(document), /assetId/);
+  delete design.items['sticker:b'];
+  design.items['sticker:'] = design.items['sticker:a'];
+  assert.throws(() => validateDocument(document), /sticker:/);
 });
 
 test('Uploaded stickers reference design images in all four placements and stay out of regift copies', () => {

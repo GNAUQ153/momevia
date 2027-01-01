@@ -125,8 +125,9 @@ export const CARD_TEMPLATES = Object.freeze([
 export const CARD_TEMPLATE_IDS = Object.freeze(CARD_TEMPLATES.map(template => template.id));
 export const cardTemplate = id => CARD_TEMPLATES.find(template => template.id === id) ?? null;
 
-export function envelopeSurfaceStickers(design, wrapped = Boolean(design.envelope.packaging)) {
-  const { stickers } = design.envelope;
+export function envelopeSurfaceStickers(design, wrapped = Boolean(design.envelope.packaging), inside = false) {
+  const stickers = design.envelope.stickers.filter(item => (item.surface === 'inside') === inside);
+  if (inside) return stickers;
   if (!wrapped) return stickers;
   const defaults = cardTemplate(design.templateId)?.envelope.stickers ?? [];
   // Template copies receive fresh IDs. Match the original artwork and placement

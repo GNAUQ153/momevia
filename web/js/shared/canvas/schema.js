@@ -15,6 +15,7 @@ import { SOUND_TYPES, usesSound, validateSound } from './resources/sound.js';
 import { usesMotions, validateMotions, validateAssembly } from './resources/motion-stack.js';
 import {NATURAL_OPENINGS,OBJECT_APPEARANCE} from './sources/natural-objects.js';
 import { CardStudioError, cardStudioAssetIds, validateCardStudio } from '../card-studio/index.js';
+import { stripLayerNames } from '../card-studio/model.js';
 
 const CANVAS_VERSIONS = Object.freeze([1, 2, 3, 4]);
 export const runtimeVersionFor = document => document.schemaVersion;
@@ -413,6 +414,7 @@ export function duplicateDocument(document, { idFactory = () => globalThis.crypt
 // Build an explicit public allowlist; private envelope/policy/view state never crosses here.
 export function publicDocument(document) {
   const d = validateDocument(document, { mode: 'publish', requiredBindings: [] });
+  if (d.cardStudio) stripLayerNames(d.cardStudio);
   const used = new Set(assetIds(d));
   const publicProps = e => {
     if (e.props.clockSource !== 'invitation') return e.props;

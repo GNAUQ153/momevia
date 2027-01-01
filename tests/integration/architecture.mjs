@@ -104,7 +104,7 @@ async function createCardGift(base, cookie, { access = { open: 'link', send: 'li
     const studio = design.document.cardStudio;
     const loosePhoto = structuredClone(studio.card.elements.find(element => element.type === 'image'));
     loosePhoto.id = 'loose-photo';
-    studio.items.paper = { kind: 'paper', card: { ...studio.card, paperShape: 'heart', paperSize: 70, elements: [loosePhoto] } };
+    studio.items.paper = { kind: 'paper', card: { ...studio.card, paperShape: 'heart', paperLayout: 'contour', paperSize: 70, elements: [loosePhoto] } };
     studio.pages = [{ id: 'main', title: '', transition: 'fade' },
       { id: 'second', title: 'Next', transition: 'stack', card: { ...studio.card, paperShape: 'square', paperSize: 120, elements: [] } }];
   }
@@ -386,6 +386,7 @@ async function checkGiftTransport(base, env, cookie, { cardGifts = true } = {}) 
   const slug = created.slug;
   const shared = (await request(base, `/api/gifts/gifts/${slug}`)).data.gift.documentSnapshot.cardStudio;
   assert.equal(shared.items.paper.card.paperShape, 'heart');
+  assert.equal(shared.items.paper.card.paperLayout, 'contour');
   assert.equal(shared.items.paper.card.elements[0].props.assetId, assetId);
   assert.equal(shared.pages[1].transition, 'stack');
   assert.equal(shared.pages[1].card.paperSize, 120);

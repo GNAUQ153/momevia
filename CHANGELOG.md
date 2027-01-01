@@ -1,3 +1,20 @@
+## Unreleased - Đăng nhập và Đăng ký đồng bộ giao diện Tết với Trang chủ, Khám phá, Giới thiệu (2027-01-01)
+
+- Trong mùa Tết (đến hết 21/2/2027), `/login` và `/register` dùng chung header kem có viền hoa văn, thanh thông báo đỏ có mây vàng và nút "Đăng nhập" đỏ như Trang chủ, Khám phá, Giới thiệu; trước đó hai trang này dùng header Tết phụ và nền hồng tím.
+- Giao diện sáng: nền kem Tết (bỏ họa tiết dấu sao), khung hiển thị bên trái chuyển từ hồng oải hương sang kem vàng, tiêu đề và link đỏ sẫm, chữ nâu, ô nhập viền nâu vàng, nút "Đăng nhập"/"Tạo tài khoản" và nút "Khám phá" trong khung hiển thị màu đỏ. Tương phản chữ từ 6,6:1 đến 12,5:1, viền ô nhập 3,7:1.
+- Giao diện tối: dùng bảng sơn mài của mùa Tết, tiêu đề biểu mẫu vàng kem như các trang Tết.
+- Từ 22/2 hai trang tự về giao diện cũ.
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+
+## Unreleased - Chế độ tối mùa Tết dùng tông sơn mài, không dùng màu tím đến hết 21/2 (2027-01-01)
+
+- Chế độ tối ở Trang chủ, Khám phá, Giới thiệu và Studio dùng một bảng màu sơn mài: nền nâu đỏ sẫm, tiêu đề và link vàng kem, nút đỏ. Trước đó header dùng gradient tím của chế độ tối chung nằm trên nền nâu, tiêu đề hồng cam và link hồng tím nên lệch tông.
+- Header tối cùng màu với nền trang, viền hoa văn dưới header chuyển sang vàng nhạt; dòng chữ nhỏ trên tiêu đề, link chữ (Tạo thiết kế mới, các link dịp và bài viết), nút Bỏ lọc, lời chào trong Studio và ô avatar theo vàng kem của Tết.
+- Các cặp chữ/nền mới đạt tương phản từ 6,5:1 (chữ kem trên nút đỏ) đến 14:1.
+- Trong mùa Tết (cờ `data-tet-home`, tắt sau 21/2/2027 giờ Việt Nam) chế độ tối ở mọi trang còn lại (Đăng nhập, Đăng ký, Khôi phục tài khoản, trang lỗi, chân trang, Admin, công cụ Studio…) cũng bỏ tông tím: nền, khung, ô nhập, nút chính, nút hỗ trợ nổi, số trang đang chọn, khung hiển thị bên trái trang đăng nhập và thẻ số liệu nổi bật của Admin chuyển sang nâu đỏ, vàng kem và đỏ. Màu thanh trình duyệt trên điện thoại (`theme-color`) cũng theo nền sơn mài.
+- Từ 22/2 bảng màu tím của chế độ tối tự dùng lại, không cần sửa code; trang đang mở qua nửa đêm cũng đổi theo. Hình minh họa phong bì và thiệp giữ màu gốc.
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+
 ## Unreleased - Gỡ 9 ảnh Tết không còn dùng khỏi web/assets (2027-01-01)
 
 - Xóa `tet-collection-cloud.webp`, `tet-collection-longevity.webp`, năm ảnh dáng dê `tet-hero-goat-blink/cheer/pull/ready/relaxed.webp`, `tet-hero-ingots.webp` và `tet-hero-kumquat.webp` (khoảng 266 KB): không trang, script hay test nào còn gọi tới; ảnh hero dê `tet-hero-goat-360/520/800/1100.webp` và ảnh header Tết vẫn giữ.

@@ -68,8 +68,8 @@ export async function runAuthEntryBrowser(base) {
           assert.equal(await field.evaluate(node => globalThis.getComputedStyle(node).fontSize), '16px');
           assert((await field.boundingBox()).height >= 44);
         }
-        // Form dùng nền giấy hồng nhạt của thương hiệu, giống các trang công khai.
-        assert.deepEqual(await panel.evaluate(node => globalThis.getComputedStyle(node).backgroundColor), 'rgb(255, 252, 253)');
+        // Đồng hồ đặt trong mùa Tết (5/12/2026): form dùng nền giấy kem Tết như Trang chủ, Khám phá, Giới thiệu.
+        assert.deepEqual(await panel.evaluate(node => globalThis.getComputedStyle(node).backgroundColor), 'rgb(255, 250, 241)');
         if (width <= 390) {
           const submit = panel.locator('button[type="submit"]');
           await submit.scrollIntoViewIfNeeded();

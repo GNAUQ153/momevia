@@ -304,11 +304,19 @@ export function buildPanel(tab, api) {
   const nodes = BUILDERS[tab](api, set).filter(Boolean);
   const kind = Object.keys(itemSections).find(key => itemSections[key] === tab);
   if (kind) {
-    const angle = slider({ label: t('cardStudio.element.rotation'), min: -180, max: 180, read: design => itemRotation(design.items, kind),
-      write: value => api.rotateItem(kind, value), format: value => value + '°' });
+    const itemKey = () => kind === 'sticker' ? api.enclosedStickerKey() : kind;
+    const angle = slider({ label: t('cardStudio.element.rotation'), min: -180, max: 180,
+      read: design => {
+        const wrapped = design.envelope.packaging && design.envelope.delivery !== 'red-packet';
+        return wrapped && kind !== 'sticker' ? design.items[kind].rotation ?? 0 : itemRotation(design.items, itemKey());
+      }, format: value => value + '°',
+      write: value => {
+        const key = itemKey();
+        if (key) api.rotateItem(key, value);
+      } });
     nodes[0].append(set.add({ node: angle.node, update(design) {
-      angle.node.hidden = kind === 'card' ? !design.items.card.enabled : !design.items[kind];
-      angle.update(design);
+      angle.node.hidden = kind === 'card' ? !design.items.card.enabled : !design.items[itemKey()];
+      if (!angle.node.hidden) angle.update(design);
     } }));
   }
   return { nodes, set };

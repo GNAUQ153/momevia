@@ -121,6 +121,17 @@
 .cs-env__back {
   transform: rotateY(180deg) translateZ(3px);
 }
+
+/* WebKit đôi khi vẫn vẽ túi và lớp lót sau khi lật qua mặt ghi tên. */
+.cs-env-stage[data-side="back"] .cs-env:not([data-packaging]) > :is(.cs-env__inside, .cs-env__pocket, .cs-env__seal, .cs-env__stickers),
+.cs-env-stage[data-side="back"] .cs-env:not([data-packaging]) .cs-env__flap-in,
+.cs-env-stage[data-side="back"] .cs-env:not([data-packaging], .is-open) .cs-env__flap-out {
+  visibility: hidden;
+}
+
+.cs-env-stage[data-side="back"] .cs-env:not([data-packaging]) > .cs-env__back {
+  backface-visibility: visible;
+}
 .cs-env .cs-env__seal[data-kind="rose-relief"] {
   width: 13%;
   height: auto;
@@ -143,6 +154,15 @@
 .cs-env.is-open:not(.is-folding) .cs-env__flap-in > svg {
   /* The landing preview still uses the flap art as a click target. */
   opacity: 0;
+}
+
+/* Nắp đã gập ra sau. WebKit đôi khi vẫn vẽ mặt ngoài che vật phẩm phía trước. */
+.cs-env-stage[data-side="front"] .cs-env.is-open:not(.is-folding) .cs-env__flap-out {
+  visibility: hidden;
+}
+
+.cs-env-stage[data-side="front"] .cs-env.is-open:not(.is-folding):is([data-red-packet], :has(.cs-insert--sticker)) > .cs-env__flap {
+  z-index: -1;
 }
 
 .cs-env__pocket {
@@ -369,6 +389,11 @@
   transition-property: none;
 }
 
+/* Đổi mặt ngay cả khi hệ điều hành đặt thời lượng chuyển động rất ngắn. */
+.cs-env:not([data-packaging]) :is(.cs-env__face, .cs-card__elements, .cs-card__ink, .cs-card__paper) {
+  transition-property: none;
+}
+
 .cs-insert {
   position: absolute;
   left: calc(var(--item-left, 50%) + var(--item-shift-x, 0%));
@@ -409,6 +434,40 @@
 
 .cs-env__items.is-risen .cs-item {
   pointer-events: auto;
+}
+
+/* Nhìn từ sau: giữ mặt giấy trống của phần vật phẩm nhô khỏi túi.
+   Túi và nắp vẫn che phần còn lại theo chiều sâu của phong thư. */
+.cs-env__items[data-blank-backs].is-risen {
+  backface-visibility: visible;
+  /* Mặt lưng liền mạch che phần vẫn nằm trong túi, kể cả khi WebKit làm phẳng lớp. */
+  clip-path: inset(-200% calc(-100% * 4.5 / 91) calc(100% + 100% * 3 / 94));
+}
+
+.cs-env__items[data-blank-backs].is-risen .cs-insert {
+  pointer-events: none;
+}
+
+.cs-env__items[data-blank-backs] .cs-insert > :not(.cs-item__card),
+.cs-env__items[data-blank-backs] .cs-item__card .cs-card > :not(.cs-card__paper) {
+  visibility: hidden;
+  opacity: 0;
+  transition: none;
+}
+
+.cs-env__items[data-blank-backs] .cs-item__card .cs-card__paper {
+  filter: brightness(0) invert(.97) drop-shadow(0 4px 7px rgb(60 36 44 / 20%));
+  transition: none;
+}
+
+.cs-env__items[data-blank-backs] .cs-insert:not(.cs-insert--card, .cs-insert--paper) {
+  background: #f7f3ec;
+  border-radius: 5%;
+  box-shadow: 0 2px 6px rgb(60 36 44 / 16%);
+}
+
+.cs-env__items[data-blank-backs].is-risen :is(.cs-insert--sticker, .cs-insert--record, .cs-insert--decor) {
+  border-radius: 50%;
 }
 
 .cs-experience .cs-item:focus-visible {
@@ -576,7 +635,8 @@
 
 .cs-card[data-shaped] > :is(.cs-card__elements, .cs-card__ink, .cs-card__ink-input) {
   transform-origin: center;
-  transform: var(--paper-content);
+  transform: var(--paper-content, none);
+  clip-path: var(--paper-clip, none);
 }
 
 :is(.cs-editor__surround, .cs-viewer__card, .cs-item__card, .cs-detail-page__frame, .cs-turn-out, .cs-turn-under):has(> .cs-card[data-shaped]),
@@ -3192,6 +3252,32 @@ button.cs-prize-spin {
   height: auto;
 }
 
+.cs-viewer__sticker--uploaded {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(100%, 480px);
+  max-height: 100%;
+  overflow: auto;
+  text-align: center;
+}
+
+/* Phần lề trong suốt chứa cả đường chéo khi xoay, giữ ghi chú nằm ngang. */
+.cs-viewer__sticker-art {
+  width: min(68%, 42cqh, 320px);
+  aspect-ratio: 1;
+  margin-block: min(15%, 9cqh, 70px);
+  filter: drop-shadow(0 6px 10px rgb(51 29 41 / 18%));
+}
+
+.cs-viewer__sticker--uploaded .cs-viewer__intro {
+  max-width: 100%;
+  padding: 8px 16px;
+  color: var(--cs-ink);
+  background: color-mix(in srgb, var(--cs-paper) 94%, transparent);
+  border-radius: 12px;
+}
+
 .cs-swipe-pages {
   position: relative;
   touch-action: pan-y pinch-zoom;
@@ -3634,7 +3720,6 @@ body.is-designing:has(.cs-workspace) {
 
 .cs-studio__tools {
   --cs-rail-width: 144px;
-  --cs-rail-compact-width: 64px;
   /* Bảng hẹp lại (nhờ chia nhóm) để nhường chỗ cho canvas. */
   --cs-panel-width: clamp(312px, 25vw, 372px);
   display: grid;
@@ -5229,6 +5314,32 @@ body.is-designing:has(.cs-workspace) {
   touch-action: none;
 }
 
+/* WebKit có thể vẽ lớp lót che hình dán trên nắp đã đóng. */
+.cs-canvas__envelope[data-sticker-edit] .cs-env-stage[data-side="front"]
+  .cs-env:not(.is-opening, .is-open, .is-folding) .cs-env__flap-out:has(.cs-env__sticker) {
+  z-index: 1;
+}
+
+/* Dấu niêm ở Z = 6px có thể che tay nắm xoay. Cho lớp sticker nổi lên
+   khi chọn, giữ nắp giấy bên dưới dấu niêm. */
+.cs-canvas__envelope[data-sticker-edit] .cs-env:not(.is-opening, .is-open, .is-folding)
+  .cs-env__flap-out:has(.cs-env__sticker.is-selected) {
+  transform-style: preserve-3d;
+}
+
+.cs-canvas__envelope[data-sticker-edit] .cs-env:not(.is-opening, .is-open, .is-folding)
+  > .cs-env__stickers:has(.cs-env__sticker.is-selected) {
+  z-index: 1;
+  transform: translateZ(7px);
+}
+
+/* Chỉ mặt đang nhìn thấy nhận thao tác, kể cả khi bao lì xì có hình dán trên cả hai mặt. */
+.cs-canvas__envelope[data-sticker-edit] .cs-env-stage[data-side="back"] .cs-env > .cs-env__stickers,
+.cs-canvas__envelope[data-sticker-edit] .cs-env-stage[data-side="front"] .cs-env__back .cs-env__stickers,
+.cs-canvas__envelope[data-sticker-edit] .cs-env.is-open .cs-env__flap-out .cs-env__stickers {
+  visibility: hidden;
+}
+
 .cs-canvas__envelope.is-sticker-dragging,
 .cs-canvas__envelope.is-sticker-dragging .cs-env__sticker {
   cursor: grabbing;
@@ -5277,6 +5388,12 @@ body.is-designing:has(.cs-workspace) {
   inset-block-start: -34px;
   inset-inline-start: calc(50% - 9px);
   cursor: grab;
+}
+
+.cs-env__sticker[data-rotate-opposite] > .cs-env-handle--rotate {
+  inset-block-start: auto;
+  inset-block-end: -34px;
+  rotate: 180deg;
 }
 
 .cs-env-handle--rotate::before {
@@ -5520,20 +5637,7 @@ body.is-designing:has(.cs-workspace) {
 
 @media (width > 860px) {
   .cs-studio[data-panel-collapsed] .cs-studio__tools {
-    grid-template-columns: var(--cs-rail-compact-width);
-  }
-
-  .cs-studio[data-panel-collapsed] .cs-rail {
-    padding: 8px 5px;
-  }
-
-  .cs-studio[data-panel-collapsed] :is(.cs-rail__label) {
-    display: none;
-  }
-
-  .cs-studio[data-panel-collapsed] :is(.cs-rail__item) {
-    justify-content: center;
-    padding-inline: 0;
+    grid-template-columns: var(--cs-rail-width);
   }
 
   .cs-studio[data-panel-collapsed] .cs-panel {
@@ -5544,12 +5648,16 @@ body.is-designing:has(.cs-workspace) {
     padding-block: 8px;
   }
 
-  .cs-panel__toggle svg {
-    transform: rotate(90deg);
+  .cs-panel__toggle {
+    display: none;
   }
 }
 
 @media (max-width: 860px) {
+  .cs-rail-stack {
+    display: contents;
+  }
+
   .cs-topbar {
     grid-template-columns: auto minmax(0, 1fr) auto;
     grid-template-areas: "start start actions" "brand . history";
@@ -6465,37 +6573,45 @@ body.is-designing:has(.cs-workspace) {
   font-weight: 700;
 }
 
-/* Thiết kế: một hàng gạt gọn (Giấy, Chất liệu, Họa tiết, Lớp lót, Niêm phong, Phông nền), bám đầu bảng khi cuộn. */
+/* Thiết kế: bốn mục giấy ở hàng đầu. Các mục phong thư còn lại chia đều hàng dưới. */
 @media (min-width: 861px) {
   .cs-subnav--tabs {
     position: sticky;
     top: 0;
     z-index: 2;
-    /* Lưới bốn cột: bốn nhóm của Phong thư/Giấy thiệp chung một hàng; mục không chia nhóm (Niêm phong, Phông nền) rộng hai cột. */
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 3px;
-    padding: 3px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 12px;
     border: 1px solid #eae2f2;
     border-radius: 12px;
     background: #f6f1fb;
   }
 
   .cs-subnav--tabs .cs-subnav__button {
+    flex: 1 0 calc(25% - 4px);
     justify-content: center;
     min-height: 40px;
-    padding: 0 6px;
+    padding: 4px 0;
     border-color: transparent;
     border-radius: 9px;
     background: transparent;
     color: #5e5367;
-    font-size: 12.5px;
+    font-size: clamp(12px, 4cqi, 13px);
     font-weight: 650;
+    line-height: 1.3;
+    text-align: center;
     white-space: nowrap;
   }
 
   .cs-subnav--tabs .cs-subnav__button:not([data-sub-tab*=":"]) {
-    grid-column: span 2;
+    flex-basis: calc(100% / 3 - 4px);
+  }
+
+  .cs-subnav--tabs .cs-subnav__button:focus-visible {
+    outline: 2px solid var(--mode-link, var(--cs-focus));
+    outline-offset: 0;
   }
 
   .cs-subnav--tabs .cs-subnav__button:hover {
@@ -6503,8 +6619,9 @@ body.is-designing:has(.cs-workspace) {
   }
 
   .cs-subnav--tabs .cs-subnav__button[aria-pressed="true"] {
-    border-color: #e5dcf0;
+    border-color: #d6c4ec;
     background: #ffffff;
+    color: #5631a4;
     box-shadow: 0 4px 10px -6px rgb(40 20 60 / 35%);
   }
 }
@@ -6536,6 +6653,46 @@ body.is-designing:has(.cs-workspace) {
   }
 }
 
+.cs-enclosed-sticker-list:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+  gap: 6px;
+  max-height: 152px;
+  padding: 3px;
+  overflow-y: auto;
+}
+
+.cs-enclosed-sticker-choice {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 46px;
+  padding: 4px;
+  border-radius: 9px;
+  border: 1px solid var(--cs-line-strong);
+  background: var(--cs-paper);
+  cursor: pointer;
+}
+
+.cs-enclosed-sticker-choice > .cs-sticker {
+  width: 34px;
+  height: 34px;
+}
+
+.cs-enclosed-sticker-choice:is(:hover, [aria-pressed="true"]) {
+  border-color: var(--cs-focus);
+}
+
+.cs-enclosed-sticker-choice[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--cs-focus);
+  background: color-mix(in srgb, var(--cs-focus) 12%, var(--cs-paper));
+}
+
+.cs-enclosed-sticker-choice:focus-visible {
+  outline: 2px solid var(--cs-focus);
+  outline-offset: 1px;
+}
+
 .cs-enclosed-sticker {
   display: flex;
   align-items: center;
@@ -6547,6 +6704,7 @@ body.is-designing:has(.cs-workspace) {
   flex: none;
   width: 48px;
   height: 48px;
+  rotate: var(--item-angle, 0deg);
 }
 
 .cs-enclosed-sticker .cs-icon-button {
@@ -6744,6 +6902,9 @@ body.is-designing:has(.cs-workspace) {
   position: absolute;
   z-index: 1100;
   display: flex;
+  width: max-content;
+  /* Đo lại ngay khi đổi lớp, kể cả khi trình duyệt giảm chuyển động. */
+  transition-property: none;
   align-items: center;
   gap: 2px;
   padding: 3px;
@@ -6760,11 +6921,21 @@ body.is-designing:has(.cs-workspace) {
   display: flex;
   align-items: center;
   gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* Các lệnh này cũng có trong menu ⋮. Ưu tiên giữ đủ chỗ cho các nút định dạng chữ. */
+.cs-selection-bar[data-compact]:has([data-selection-tool="editText"])
+  :is([data-selection-tool="duplicate"], [data-selection-tool="delete"]) {
+  display: none;
 }
 
 .cs-selection-bar__tool,
 .cs-selection-more {
   display: grid;
+  flex: none;
   place-items: center;
   width: 36px;
   height: 36px;
@@ -7719,6 +7890,20 @@ body.is-designing:has(.cs-workspace) {
   }
 }
 
+@media (max-width: 860px) and (max-height: 700px) and (orientation: landscape) {
+  .cs-studio .cs-studio__body {
+    grid-template-columns: minmax(0, 1fr) var(--compact-tool-width, min(42vw, 320px));
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .cs-studio[data-tab] .cs-studio__body > .cs-studio__tools {
+    grid-row: 1;
+    grid-column: 2;
+    max-height: none;
+    border-inline-start-width: 1px;
+  }
+}
+
 @media (max-width: 860px) and (max-height: 500px) and (orientation: landscape) {
   .cs-studio .cs-topbar {
     grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -7727,19 +7912,6 @@ body.is-designing:has(.cs-workspace) {
 
   .cs-topbar__brand .brand-name {
     display: none;
-  }
-
-  .cs-studio:not([data-panel-collapsed]) .cs-studio__body {
-    grid-template-columns: minmax(0, 1fr) min(42vw, 320px);
-    grid-template-rows: minmax(0, 1fr);
-  }
-
-  .cs-studio[data-tab]:not([data-panel-collapsed]) .cs-studio__body > .cs-studio__tools {
-    grid-row: 1;
-    grid-column: 2;
-    grid-template-rows: minmax(0, 1fr) auto;
-    max-height: none;
-    border-inline-start-width: 1px;
   }
 }
 
@@ -8064,6 +8236,48 @@ body.is-designing:has(.cs-workspace) {
 
 /* Studio dọc: tên và trạng thái dùng trọn dòng trên, các lệnh nằm cùng dòng dưới. */
 @media (max-width: 860px) and (min-height: 501px) {
+  /* Căn theo chỗ còn lại sau thanh đầu và thông báo. Khi chọn sticker
+     đặt các trang cạnh tab đổi mặt để còn chỗ cho cả thiệp và bộ chọn. */
+  .cs-studio[data-tab="card-stickers"] .cs-studio__body {
+    container-type: size;
+    --cs-card-space: 302px;
+  }
+
+  .cs-studio[data-tab="card-stickers"]:not([data-panel-collapsed]) .cs-studio__body > .cs-studio__tools:has(.cs-section--sticker-picker) {
+    grid-template-rows: clamp(132px, 100cqh - var(--cs-card-space), min(55dvh, 420px)) auto;
+  }
+
+  .cs-studio[data-tab="card-stickers"] .cs-canvas__tools {
+    padding-block: 0;
+  }
+
+  .cs-studio[data-tab="card-stickers"] .cs-studio__body:has(.cs-card-pages:not([hidden])):not(:has(.cs-tool--close:not([hidden]))) {
+    --cs-card-space: 256px;
+
+    .cs-canvas {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(142px, 44vw, 220px);
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .cs-card-pages {
+      grid-area: 1 / 2;
+      gap: 4px;
+      padding: 2px 6px;
+      border-top: none;
+      border-bottom: 1px solid var(--cs-line);
+    }
+
+    .cs-canvas__view {
+      grid-area: 2 / 1 / 3 / -1;
+    }
+
+    .cs-canvas > .cs-zoom,
+    .cs-canvas .cs-tool--multi {
+      margin-block-end: 0;
+    }
+  }
+
   .cs-studio .cs-topbar:not(:has(.cs-set-fields)) {
     grid-template-columns: auto auto minmax(0, 1fr) 44px;
     grid-template-areas: "start start start theme" "logo history actions actions";
@@ -8226,6 +8440,10 @@ body.is-designing:has(.cs-workspace) {
   }
 
   @container studio-canvas (height < 260px) {
+    .cs-canvas:has(.cs-card-pages:not([hidden])) > .cs-zoom .cs-zoom__step {
+      display: none;
+    }
+
     .cs-studio[data-view="envelope"] .cs-canvas__tools {
       padding-block: 0;
     }
@@ -8569,10 +8787,6 @@ body.is-designing:has(.cs-workspace) {
   aspect-ratio: 5 / 9;
 }
 
-.cs-env[data-red-packet] .cs-env__flap-in {
-  transform: translateZ(-1.5px) rotateX(180deg);
-}
-
 .cs-env[data-red-packet].is-open:not(.is-folding) .cs-env__flap-in > svg {
   opacity: 1;
 }
@@ -8580,6 +8794,11 @@ body.is-designing:has(.cs-workspace) {
 .cs-env[data-red-packet] .cs-env__items {
   inset: 0 4.5% 4%;
   clip-path: inset(-240% 0 0);
+  container-type: size;
+}
+
+.cs-env[data-red-packet] .cs-env__items[data-blank-backs].is-risen {
+  clip-path: inset(-240% 0 100%);
 }
 
 .cs-env[data-red-packet] .cs-insert {

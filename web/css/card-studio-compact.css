@@ -1,0 +1,316 @@
+/* Keep the same select and cover action across rotations. Only their
+   presentation changes, so an open admin draft doesn't lose editor state. */
+.cs-set-options:not([popover]) {
+  display: contents;
+}
+
+.cs-set-options:popover-open {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  display: grid;
+  gap: 8px;
+  width: min(252px, 96vw);
+  padding: 12px;
+  border: 1px solid var(--cs-line);
+  border-radius: 14px;
+  background: var(--cs-paper);
+  color: var(--cs-ink);
+  box-shadow: 0 6px 24px rgb(44 29 60 / 16%);
+}
+
+.cs-set-options:popover-open .app-select {
+  width: 100%;
+  min-height: 44px;
+}
+
+@media (max-width: 1000px) {
+  .cs-set-fields {
+    position: relative;
+    min-width: 0;
+  }
+
+  .cs-set-fields .editor-title {
+    flex: 1 1 auto;
+  }
+
+  .cs-topbar:has(.cs-set-fields) .cs-topbar__doc {
+    padding-inline-end: 46px;
+    position: relative;
+  }
+
+  .cs-template-tools {
+    position: absolute;
+    inset-inline-start: calc(100% + 2px);
+    inset-block-start: 0;
+  }
+}
+
+@media (max-width: 670px) {
+  .cs-topbar:has(.cs-set-fields) :is(.cs-topbar__start, .cs-topbar__brand, .cs-topbar__actions, .cs-topbar__history) {
+    gap: 2px;
+  }
+
+  .cs-topbar:has(.cs-set-fields) .cs-top-button.is-primary {
+    padding-inline: 7px;
+    font-size: 13px;
+  }
+
+  .cs-topbar:has(.cs-set-fields) .cs-top-button.is-primary svg {
+    display: none;
+  }
+}
+
+@media (max-width: 670px) and (orientation: landscape) {
+  .cs-topbar:has(.cs-set-fields) .brand {
+    display: none;
+  }
+}
+
+/* A single invitation has no other page to return from. Don't repeat
+   the main stage chip next to the main stage button on narrow displays. */
+@media (max-width: 860px) {
+  .cs-studio:not([data-tab="draw"]) .cs-canvas__tools:has(.cs-page-strip:not([hidden])):not(:has(.cs-page-chip.is-custom)) .cs-stage-tabs {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .cs-studio:not([data-tab="draw"]) .cs-canvas__tools .cs-page-strip:not(:has(.is-custom)) {
+    flex: none;
+  }
+
+  .cs-studio:not([data-tab="draw"]) .cs-page-strip:not(:has(.is-custom)) [data-page="main"] {
+    display: none;
+  }
+
+  .cs-studio .cs-page-chip--add {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+    padding-inline: 10px;
+  }
+
+  @container studio-tools (max-width: 306px) {
+    .cs-panel__head {
+      gap: 4px;
+      padding: 3px 7px;
+    }
+
+    .cs-panel__title,
+    .cs-studio[data-tab="envelope-stickers"] .cs-panel__name {
+      font-size: 16px;
+    }
+
+    .cs-panel__stage,
+    .cs-panel__actions .cs-tool span {
+      display: none;
+    }
+
+    .cs-panel__actions .cs-tool {
+      padding: 0;
+      min-width: 44px;
+    }
+  }
+}
+
+@media (max-width: 380px), (max-height: 500px) and (max-width: 700px) {
+  .cs-studio .cs-page-chip--add span {
+    display: none;
+  }
+}
+
+/* Reserve room for the paper and the bottom rail even with a tall sheet. */
+@media (max-width: 860px) and (min-height: 501px) {
+  .cs-studio:not([data-tab="draw"]) .cs-studio__body {
+    container-type: size;
+  }
+
+  .cs-studio[data-tab="card-stickers"] .cs-studio__body:has(.cs-page-strip:not([hidden])):not(:has(.cs-page-chip.is-custom)) {
+    --cs-card-space: clamp(244px, 42vw, 340px);
+  }
+
+  .cs-studio[data-view="envelope"]:not([data-panel-collapsed]) .cs-studio__tools:has(.cs-section--sticker-picker) {
+    grid-template-rows: clamp(140px, 100cqh - 283px, min(51dvh, 400px)) auto;
+  }
+
+  .cs-studio[data-tab="effects"]:not([data-panel-collapsed]) .cs-studio__tools:has(.cs-effects) {
+    grid-template-rows: clamp(120px, 100cqh - 280px, min(42dvh, 350px)) auto;
+  }
+}
+
+@media (max-width: 860px) and (max-height: 700px) {
+  /* Search and the type selector can share one row. The remaining controls
+     and the library retain their full width and existing tab order. */
+  .cs-studio[data-tab="card-stickers"]:not([data-panel-collapsed]) .cs-panel__body:has(.cs-section--sticker-picker) {
+    display: grid;
+    grid-template-columns: minmax(94px, 38%) minmax(0, 1fr);
+    gap: 4px 6px;
+    align-content: start;
+    padding-top: 4px;
+  }
+
+  .cs-studio[data-tab="card-stickers"] .cs-panel__body > .cs-subnav {
+    grid-area: 1 / 1;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .cs-studio[data-tab="card-stickers"] .cs-section--sticker-picker {
+    display: contents;
+  }
+
+  .cs-studio[data-tab="card-stickers"] .cs-section--sticker-picker > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .cs-studio[data-tab="card-stickers"] .cs-section--sticker-picker > .cs-sticker-picker__toolbar {
+    grid-area: 1 / 2;
+  }
+
+  .cs-studio[data-tab="card-stickers"] .cs-subnav__select {
+    padding-inline-start: 6px;
+  }
+
+  .cs-studio .cs-section--sticker-picker {
+    gap: 4px;
+    padding-block-start: 2px;
+  }
+
+  .cs-studio .cs-sticker-category__preview {
+    height: 46px;
+    max-width: 62px;
+  }
+
+  .cs-studio .cs-sticker-category__preview .cs-sticker {
+    height: 42px;
+    width: 42px;
+  }
+
+  .cs-studio .cs-sticker-category {
+    gap: 3px;
+    padding: 0;
+    font-size: 12px;
+  }
+}
+
+/* Side-by-side tablet layout uses all remaining height above the tool rail,
+   ignoring the bottom sheet heights for each category. */
+@media (max-width: 860px) and (max-height: 700px) and (orientation: landscape) {
+  .cs-studio[data-tab][data-view]:not([data-panel-collapsed]) .cs-studio__body > .cs-studio__tools {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .cs-panel__head::before {
+    display: none;
+  }
+
+  .cs-studio .cs-stage-tabs {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .cs-studio .cs-stage-tab {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
+    padding-inline: 3px;
+    white-space: normal;
+    font-size: 12px;
+  }
+
+  .cs-studio .cs-stage-tab svg {
+    display: none;
+  }
+
+  /* Folding the inspector should never take vertical space away from a short canvas. */
+  .cs-studio[data-panel-collapsed] {
+    --compact-tool-width: 76px;
+  }
+
+  .cs-studio[data-panel-collapsed] .cs-studio__body > .cs-studio__tools {
+    grid-template-rows: auto minmax(0, 1fr) 44px;
+    border-radius: 0;
+  }
+
+  .cs-studio[data-panel-collapsed] .cs-panel__head {
+    justify-content: center;
+    padding: 2px;
+  }
+
+  .cs-studio[data-panel-collapsed] :is(.cs-panel__title, .cs-guide-button, .cs-panel__actions .cs-tool) {
+    display: none;
+  }
+
+  .cs-studio[data-panel-collapsed] .cs-rail {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    overflow: hidden auto;
+    scroll-snap-type: y proximity;
+  }
+
+  .cs-studio[data-panel-collapsed] .cs-rail__item {
+    min-height: 48px;
+  }
+
+  .cs-studio[data-panel-collapsed] .cs-rail-page {
+    grid-area: 3 / 1;
+    width: 100%;
+    border-inline-start: 0;
+  }
+
+  .cs-studio[data-panel-collapsed] .cs-rail-page svg {
+    transform: rotate(90deg);
+  }
+
+  .cs-studio[data-panel-collapsed] .cs-rail-page[data-end] svg {
+    transform: rotate(-90deg);
+  }
+
+  .cs-panel__toggle svg {
+    rotate: -90deg;
+  }
+}
+
+@media (max-width: 860px) and (max-height: 500px) and (orientation: landscape) {
+  .cs-studio[data-panel-collapsed]:not([data-tab="draw"]) .cs-canvas:has(.cs-card-pages:not([hidden])):not(:has(.cs-tool--close:not([hidden]))) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 48%);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  .cs-studio[data-panel-collapsed] .cs-canvas .cs-card-pages:not([hidden]) {
+    grid-area: 1 / 2;
+    padding-block: 2px;
+    border-top: none;
+    border-bottom: 1px solid var(--cs-line);
+  }
+
+  .cs-studio[data-panel-collapsed] .cs-canvas .cs-canvas__view {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+
+  .cs-studio[data-panel-collapsed] .cs-canvas:has(.cs-card-pages:not([hidden])) :is(.cs-tool--multi, .cs-zoom) {
+    margin-block-end: 0;
+  }
+}
+
+@media (561px <= width <= 860px) and (501px <= height <= 700px) and (orientation: landscape) {
+  /* At these widths both controls have horizontal labels and otherwise
+     cover the bottom line of a fitted card. */
+  .cs-studio:not([data-tab="draw"]):is([data-view="card"], [data-view="flow"]) .cs-canvas__view {
+    margin-bottom: 64px;
+  }
+}
+
+/* A fixed cover needs no column for choosing a destination. */
+body.is-designing .catalog-upload-dialog .admin-resource-upload__columns {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+body.is-designing .catalog-upload-dialog .admin-resource-upload__columns > div:first-child:not(:has(> :not([hidden]))) {
+  display: none;
+}

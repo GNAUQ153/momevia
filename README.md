@@ -40,19 +40,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `private-con
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Thanh Phong thư / Thiệp chính phía trên canvas có thêm tab "Lời hồi đáp" khi thiệp đã bật lời hồi đáp (thiệp mời: đã bật xác nhận tham dự). Bấm là mở thẳng trang hồi đáp và mục soạn bên trái.
-- Ở trang Lời hồi đáp: thanh thu phóng, dải trang và nút Chọn nhiều ẩn đi vì không dùng được ở đây; dòng gợi ý ghi trang tự co vừa khung. Sửa lỗi quay lại trang hồi đáp bị lệch xuống và hụt mép dưới: Studio căn lại đến khi bố cục đứng yên, dừng ngay khi người dùng tự cuộn.
-- Thanh thu phóng có nút "Vừa khung" luôn thấy cạnh ô phần trăm (màn lớn); màn nhỏ vẫn chọn Vừa trong danh sách mức.
-- Thống nhất tên gọi "Lời hồi đáp" trong trình soạn: nút "Cài đặt lời hồi đáp" ở tiện ích Xác nhận tham dự, danh sách phần của thiệp mời ở màn chọn loại thiệp.
+- Màu nút Tết (đỏ, viền vàng) chỉ bật trong khung Tết như nền Tết: tự tắt sau 21/2/2027, ngày 22/2 nút trở về màu thường. Trước đó quy tắc không gắn ngày nên hết Tết vẫn giữ.
+- Nút nằm trong thiệp (trang hồi đáp, xác nhận tham dự, khung thiết kế, phong thư, xem thiệp) giữ màu theo thiệp, không bị màu Tết đè. Trước đó khách mở thiệp mời thấy nút xác nhận tham dự màu kem/đỏ thay vì màu của thiệp.
+- Viền vàng chỉ áp cho nút của app (.btn, .app-button, .landing-button, nút nổi), không áp cho mọi nút (ô màu, ô lựa chọn, nút Thêm trang trong Studio giữ viền riêng).
+- Hộp thoại Tạo mẫu của admin hiện lại tên loại thiệp và gợi ý "Bắt đầu với thiệp chúc/thiệp mời trắng", thay cho lời chào của người gửi.
 
 **Các commit gần nhất trên `main`:**
 
+- `92a45f6` - fix(tet): keep original selector weight for Tet button colours (2027-01-02)
+- `61a6ce9` - fix(tet): gate Tet buttons to the festival window and keep card button colours (2027-01-02)
 - `1b739c3` - Merge pull request #115 from GNAUQ153/redesign-ui-tet-2027 (2027-01-02)
 - `5adb4b1` - feat(studio): reply stage tab, visible fit button and softer reply fields (2027-01-02)
 - `502a2e2` - feat(studio): compact reply card editor with content and appearance tabs (2027-01-01)
 - `3a430d3` - Merge pull request #114 from GNAUQ153/feat/card-studio-editing-and-packaging (2027-01-01)
-- `e6e7a70` - feat(admin): bulk actions and usage check for Studio resources (2027-01-01)
-- `3900848` - feat(admin): flat table, type tabs and full paging for Studio resources (2027-01-01)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

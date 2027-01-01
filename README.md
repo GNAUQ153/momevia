@@ -40,19 +40,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `private-con
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Trang SEO cố định ngôn ngữ (`/thiep-sinh-nhat`, `/en/birthday-cards`) không còn kéo cả app theo: rời trang đó (bấm logo, Khám phá, Studio) thì giao diện về lại ngôn ngữ người dùng đã chọn. Trước đây người đang dùng tiếng Việt mở trang tiếng Anh thì các trang sau vẫn tiếng Anh tới khi tải lại. Khách mới vào thẳng trang tiếng Anh (chưa từng chọn ngôn ngữ) vẫn giữ tiếng Anh trong phiên; bấm liên kết "English" / "Tiếng Việt" trên trang được tính là chọn ngôn ngữ, như ô ngôn ngữ trên header.
-- Đang xem tiếng Anh thì liên kết trang sinh nhật (trang chủ, đầu trang Khám phá, các trang dịp và bài viết) mở `/en/birthday-cards` thay vì trang tiếng Việt. HTML dựng sẵn vẫn trỏ bản tiếng Việt; đổi đích khi bấm trong app.
-- Hai nút Tạo thiệp ở trang chủ chỉ chờ kiểm tra đăng nhập tối đa 2 giây (trước đây chờ tới khi `/api/auth/me` trả về, có thể tới 45 giây khi Railway chậm qua relay Hostinger), và không còn bị khóa mãi nếu yêu cầu đó lỗi. Phiên đăng nhập chỉ quyết định admin có thêm lựa chọn tạo mẫu trong popup.
-- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+- Trang hồi đáp và xác nhận tham dự của thiệp có hình (tim, tròn, bầu dục, vuông, sao, tam giác) giữ đúng hình thiệp, form nằm trong vùng an toàn của từng hình thay vì chừa lề như thiệp chữ nhật (trước đây ô nhập và nút tràn ra ngoài viền tim). Khi thiệp có hình, nhãn ô chuyển thành chữ gợi ý trong ô (trình đọc màn hình vẫn đọc nhãn), nút lựa chọn tham dự bỏ biểu tượng; riêng thiệp tim, nút Gửi lời đáp nằm thấp ở mũi tim, dưới các ô nhập; form vẫn cao hơn thì thu nhỏ đều tới 75%, còn dài nữa thì cuộn bên trong hình với lớp mờ ở đáy. Cỡ chữ ô nhập vẫn 16px nên iPhone không tự phóng to. Thiệp chữ nhật không đổi.
+- Hộp thư lời đáp của người gửi: lời đáp dài hơn 4 dòng được thu gọn, có nút "Xem tiếp" / "Thu gọn"; lời đáp ngắn giữ nguyên. Người nhận vẫn viết tối đa 1000 ký tự như trước.
+- Thiệp nhiều trang có trang chi tiết hoặc hồi đáp: mọi trang trong trình xem dùng cùng một khung và cùng vị trí (thiệp sát trên, hàng nút ngay dưới), trang đầu không còn to hơn hay nằm thấp hơn trang cuối.
+- Trang người nhận thiệp nhiều trang: trang cuối có phần hồi đáp nối bên dưới cũng giữ hàng nút "Chia sẻ" + mũi tên tròn như các trang trước, thay vì đổi sang nút chữ "Trang trước" và hiện lại nút nổi "Chia sẻ lên story" ở góc.
 
 **Các commit gần nhất trên `main`:**
 
+- `838e0ec` - feat(replies): fit shaped reply forms, one reply per recipient (2027-01-01)
 - `83f0e61` - Merge pull request #113 from GNAUQ153/redesign-ui-tet-2027 (2027-01-01)
 - `24821cb` - fix(seo): restore the chosen locale off pinned pages and keep home create buttons responsive (2026-12-31)
 - `a64bd39` - Merge pull request #112 from GNAUQ153:feat/momevia-seo-wave-a (2026-12-31)
 - `e3d57aa` - feat(studio): filter and sort card plan orders with plan and card names (2026-12-31)
 - `0d91469` - feat(studio): compact the dashboard header and flatten lists with an overview for All (2026-12-31)
-- `4c8b594` - feat(home): replace the Tet hero branch with a kumquat pot and gold ingots (2026-12-30)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

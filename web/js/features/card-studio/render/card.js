@@ -230,6 +230,9 @@ export function applyCardResponseTheme(node, card, config, signal) {
   }
   // Phần khung các ô nhập được dùng khi nút Gửi nằm riêng ở khoảng hẹp phía dưới.
   const wideShare = safe ? (100 - safe[0] - safe[2]) / (100 - safe[0] - (safe[3] ?? safe[2])) : 1;
+  // Nền lót chỉ phủ phần rộng (các ô nhập), không lấn xuống mũi tim nơi đặt nút Gửi.
+  if (safe?.[3]) node.style.setProperty('--cs-response-wide-share', String(wideShare));
+  else node.style.removeProperty('--cs-response-wide-share');
   node.toggleAttribute('data-response-shade', Boolean(surface.gradient || surface.pattern !== 'none' || surface.material === 'pearl'));
   for (const [name, value] of Object.entries({
     paper: config?.paper ?? card.paper,

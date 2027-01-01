@@ -1,3 +1,9 @@
+## Unreleased - Form lời đáp trên thiệp tim không còn đè lên viền (2027-01-01)
+
+- Thiệp tim có hoa văn (chấm bi, kẻ...) lót một lớp nền nhạt dưới form lời đáp cho dễ đọc. Lớp nền này trước đây là hình chữ nhật kéo xuống tận nút "Gửi lời đáp", nên ở mũi tim (chỗ hẹp dần) nó đè lên viền tim, rõ nhất với viền da báo.
+- Lớp nền giờ chỉ phủ phần rộng có các ô nhập; nút Gửi ở mũi tim vẫn có nền riêng. Thiệp chữ nhật và các hình khác không đổi.
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+
 ## Unreleased - Trang SEO có hàng mẫu gợi ý và nút sao chép lời chúc (2027-01-01)
 
 - Ngay dưới đầu trang thêm hàng "Mẫu gợi ý": 3 mẫu thật từ thư viện khớp loại thiệp và dịp của trang (Thiệp cưới → thiệp mời cưới, Lời chúc sinh nhật → thiệp chúc sinh nhật, Hướng dẫn → 3 mẫu đầu thư viện), thẻ giống Khám phá với "Dùng bộ này" và "Xem thử"; link "Xem tất cả mẫu" tới đúng bộ lọc.

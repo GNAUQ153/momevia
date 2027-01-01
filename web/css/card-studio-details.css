@@ -3495,6 +3495,11 @@
   inset: 0;
 }
 
+/* Nút Gửi ở mũi tim có nền riêng: nền lót dừng ở phần rộng để không đè lên viền tim đang hẹp dần. */
+.cs-detail--response[data-response-button-zone] .reply-card::before {
+  bottom: calc((1 - var(--cs-response-wide-share, 1)) * 100%);
+}
+
 /* Form lời đáp trên thiệp tim: nút Gửi xuống mũi tim (khoảng hẹp phía dưới), lời nhắn trạng thái ở trên nút. */
 .cs-detail--response[data-response-button-zone] .reply-card:has(> .reply-card__submit) {
   display: flex;

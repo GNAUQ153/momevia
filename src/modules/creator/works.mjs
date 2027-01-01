@@ -5,6 +5,7 @@ import { createDocument, validateDocument } from '../../../web/js/shared/canvas/
 import { STICKER_IDS } from '../../../web/js/shared/card-studio/index.js';
 import { setLayoutFromDraft } from '../studio-catalog/set-layout.mjs';
 import { canvasError, fields } from '../designs/errors.mjs';
+import { canPublishTemplateSource } from '../designs/design-views.mjs';
 import { hash } from '../designs/document-hash.mjs';
 import { seller } from './subscription.mjs';
 import { me } from './profiles.mjs';
@@ -17,15 +18,10 @@ export function requireCreator(state, actor) {
   return identity.profile;
 }
 
-export function originalDraft({ source, document, provenance }) {
-  return source.kind === 'blank' && document.cardStudio && !document.cardStudio.templateId &&
-    !provenance?.publishedEdit && !provenance?.selectedCardTemplate && !provenance?.communityVersion && !provenance?.regift && !provenance?.derived;
-}
-
 export function cleanTemplate(design, editable, links = []) {
   const { document } = design;
-  if (!originalDraft(design))
-    throw canvasError(403, 'CREATOR_SOURCE', 'Hãy dùng một bản nháp tự thiết kế từ thiệp trống.');
+  if (!canPublishTemplateSource(design))
+    throw canvasError(403, 'CREATOR_SOURCE', 'Hãy chọn bản nháp từ thiệp trống hoặc mẫu hệ thống.');
   const layout = setLayoutFromDraft(document, builtins);
   delete layout.envelope.letter;
   // A drawing may itself contain a private message. Do not copy strokes or free text.

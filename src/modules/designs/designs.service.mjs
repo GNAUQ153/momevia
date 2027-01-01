@@ -217,9 +217,8 @@ export class DesignsService {
     if (policy.photoId) policy.photoId = mapping.get(policy.photoId);
     const now = new Date().toISOString();
     const provenance=copy(current.provenance);
-    if (provenance.publishedEdit || provenance.selectedCardTemplate) provenance.derived = true;
+    if (provenance.publishedEdit) provenance.derived = true;
     delete provenance.slotMap;
-    delete provenance.selectedCardTemplate;
     delete provenance.publishedEdit;
     const record = { ...copy(current), provenance, id: randomUUID(), title: title(`${repairDraftTitle(current.title).slice(0, 108)} (bản sao)`), document, documentHash: hash(document), revision: 1, policy, createdAt: now, updatedAt: now, archivedAt: null };
     await this.assetsFor(user.sub, document, current);

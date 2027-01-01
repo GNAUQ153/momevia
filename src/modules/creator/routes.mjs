@@ -1,5 +1,5 @@
 import { prepareEffect } from './media/effects.mjs';
-import { artworkCover, artworkView, artworkBytes, prepareArtwork, submitArtwork, reviewArtwork } from './media/artwork.mjs';
+import { artworkCover, artworkView, artworkBytes, draftArtworkIds, prepareArtwork, submitArtwork, reviewArtwork } from './media/artwork.mjs';
 import { localizedError, parseJson, sendJson } from '../../shared/http.mjs';
 import { RateLimiter } from '../../shared/rate-limit.mjs';
 import { requireAdminPermission } from '../admin-audit/index.mjs';
@@ -7,7 +7,8 @@ import { dataPath } from '../../shared/paths.mjs';
 import { prepareAsset, saveAsset, listAssets, readAsset, archiveAsset, downloadAsset, updateAssetMetadata,
   downloadDesignAsset, mediaExtensions } from './media/assets.mjs';
 import { prepareAvatar, readAvatar, saveCreatorProfile } from './media/avatars.mjs';
-import { originalDraft, requireCreator, saveWork, workSummary } from './works.mjs';
+import { canPublishTemplateSource } from '../designs/design-views.mjs';
+import { requireCreator, saveWork, workSummary } from './works.mjs';
 import { registerCommerce } from './commerce-routes.mjs';
 import { registerMembership, simulationFlags } from './membership-routes.mjs';
 import { seller } from './subscription.mjs';
@@ -203,12 +204,13 @@ export function registerCreatorRoutes(router, { resolveUser, currentAccount, act
       const draft = async (actor, id) => {
         await creator(actor);
         const design = await designs.get(actor, id);
-        if (!originalDraft(design)) throw localizedError(403, 'errors.forbidden');
+        if (!canPublishTemplateSource(design)) throw localizedError(403, 'errors.forbidden');
         return design;
       };
       registerGet(assetPublicationRouter)('/creator/drafts/:designId/artwork', async (actor, { params }) => {
         const design = await draft(actor, params.designId);
-        return store.read(state => artworkView(state, actor, design));
+        const ids = await draftArtworkIds(designs, actor, design);
+        return store.read(state => artworkView(state, actor, design, ids));
       });
       assetPublicationIntake('/creator/drafts/:designId/artwork', (state, actor, input, { prepared }) => submitArtwork(state, actor, prepared),
         null, async (actor, input, { params }) => prepareArtwork(designs, actor, await draft(actor, params.designId), input));
@@ -227,12 +229,12 @@ export function registerCreatorRoutes(router, { resolveUser, currentAccount, act
       const offset = Number(url.searchParams.get('offset') || 0);
       if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100000) throw localizedError(422, 'errors.validation');
       const rows = mode === 'mysql'
-        ? (await mysqlClient.execute(`SELECT id,title,revision,JSON_UNQUOTE(JSON_EXTRACT(document,'$.cardStudio.templateId')) AS template,
-          JSON_CONTAINS_PATH(provenance,'one','$.publishedEdit','$.selectedCardTemplate','$.communityVersion','$.regift','$.derived') AS derived
+        ? (await mysqlClient.execute(`SELECT id,title,revision,
+          JSON_CONTAINS_PATH(provenance,'one','$.publishedEdit','$.communityVersion','$.paidCommunity','$.regift','$.derived') AS derived
           FROM designs WHERE owner_id=? AND archived_at IS NULL AND source_kind='blank'
           AND JSON_CONTAINS_PATH(document,'one','$.cardStudio') ORDER BY updated_at DESC,id DESC LIMIT ? OFFSET ?`, [actor.sub, 100, offset]))[0]
         : await designs.repository.list(actor.sub, { offset, limit: 100 });
-      const eligible = mode === 'mysql' ? row => !row.derived && (!row.template || row.template === 'null') : originalDraft;
+      const eligible = mode === 'mysql' ? row => row.derived === 0 : canPublishTemplateSource;
       return { designs: rows.filter(eligible).map(({ id, title, revision }) => ({ id, title, revision })), nextOffset: rows.length === 100 ? offset + 100 : null };
     });
     workRouter.on('GET', '/creator/works/:id/cover', async ({ req, res, params }) => {

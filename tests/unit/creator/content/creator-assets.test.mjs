@@ -13,6 +13,7 @@ import { artworkStorageKey } from '../../../../src/modules/designs/assets.servic
 import { DesignsService } from '../../../../src/modules/designs/designs.service.mjs';
 import { localizedError, Router } from '../../../../src/shared/http.mjs';
 import { createCardDesign } from '../../../../web/js/shared/card-studio/index.js';
+import { createDocument } from '../../../../web/js/shared/canvas/index.js';
 import { encodeWav } from '../../../../web/js/shared/canvas/resources/audio-pcm.js';
 
 const owner = { sub: 'qa-owner', role: 'sender' };
@@ -274,6 +275,62 @@ test('Only personal audio and music with matching types are exported, and local 
   assert.equal((await wrong.request(owner, wrong.url)).status, 422);
   const video = await savedElement(t, bytes, 'video', 'video/webm', 'webm');
   assert.equal((await video.request(owner, video.url)).status, 403);
+});
+
+test('Creator can submit a system template for review through the same draft and artwork routes as a blank card', async t => {
+  const { dir } = await fixture(t);
+  const draft = templateId => {
+    const document = createDocument({ presetId: 'envelope-basic' });
+    document.cardStudio = createCardDesign({ templateId });
+    return { id: randomUUID(), title: 'QA Card', revision: 3, ownerId: owner.sub, document,
+      source: { kind: 'blank' }, provenance: templateId ? { selectedCardTemplate: templateId } : {} };
+  };
+  const blank = draft(null), system = draft('editorial-noir'), received = draft('cherry-post');
+  blank.document.cardStudio.card.elements = structuredClone(system.document.cardStudio.card.elements)
+    .filter(item => item.type === 'image' || item.props.binding === 'message');
+  system.createdAt = '2026-10-01T10:00:00Z';
+  const imported = { id: randomUUID(), createdAt: system.createdAt, ownerId: owner.sub, designId: system.id, status: 'ready' };
+  const uploaded = { ...imported, id: randomUUID(), createdAt: '2026-10-01T11:00:00Z' };
+  system.document.cardStudio.card.assetId = imported.id;
+  system.document.cardStudio.envelope.assetId = uploaded.id;
+  system.document.assets = [imported, uploaded].map(asset => ({ assetId: asset.id, kind: 'image' }));
+  received.provenance.regift = true;
+  const rows = [blank, system, received];
+  const designs = {
+    repository: {
+      list: async () => rows,
+      draftImages: async () => [imported, uploaded],
+      getAsset: async (_, id) => [imported, uploaded].find(asset => asset.id === id),
+    },
+    get: async (_, id) => rows.find(row => row.id === id),
+    studioCatalog: { requireSelectableStickers() {}, requireSelectableResources() {} },
+  };
+  const request = routes(t, dir, { CREATOR_ASSETS: 'true', CREATOR_PROFILES: 'true', COMMUNITY_PUBLISH: 'true' }, designs);
+  const profile = { handle: 'qa-cards', name: 'QA Cards', avatar: 'cat', bio: '', accepted: true, expectedRevision: 0 };
+  assert.equal((await request(owner, '/creator/profile', profile)).status, 200);
+  const admin = { sub: 'qa-admin', role: 'admin' };
+  assert.equal((await request(admin, '/admin/community/profile', {
+    userId: owner.sub, expectedRevision: 1, decision: 'approve', reason: '',
+  })).status, 200);
+  const drafts = await request(owner, '/creator/drafts');
+  assert.deepEqual(drafts.body.designs.map(row => row.id), [blank.id, system.id]);
+  const form = { id: null, expectedRevision: 0, designId: system.id, designRevision: 3, title: 'QA Card',
+    topic: '', style: '', collection: '', fields: ['message', 'photo'], rights: true, artworkIds: [] };
+  assert.equal((await request(owner, '/creator/drafts/' + received.id + '/artwork')).status, 403);
+  const artwork = '/creator/drafts/' + system.id + '/artwork';
+  assert.deepEqual((await request(owner, artwork)).body.images.map(image => image.assetId), [uploaded.id]);
+  assert.equal((await request(owner, artwork, { assetId: imported.id, designRevision: 3, confirmed: true })).status, 403);
+  assert.equal((await request(owner, '/creator/works', { ...form, designId: received.id })).status, 403);
+  assert.equal((await request(owner, '/creator/works', { ...form, rights: false })).status, 422);
+  assert.equal((await request(owner, '/creator/works', { ...form, designRevision: 2 })).status, 409);
+  for (const design of [blank, system]) {
+    assert.equal((await request(owner, '/creator/drafts/' + design.id + '/artwork')).status, 200);
+    const saved = await request(owner, '/creator/works', { ...form, designId: design.id });
+    assert.equal(saved.status, 200);
+    const submitted = await request(owner, '/creator/works/' + saved.body.work.id + '/submit', { expectedRevision: 1, confirmed: true });
+    assert.equal(submitted.status, 200);
+    assert.equal(submitted.body.work.status, 'pending');
+  }
 });
 
 test('Publishing still requires a Creator and changing feature flags hides existing profile data', async t => {

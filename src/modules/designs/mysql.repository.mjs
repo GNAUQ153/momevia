@@ -256,6 +256,15 @@ export class MySqlDesignsRepository {
   async getAsset(ownerId, assetId) {
     return assetsModule.getAsset(this.client, ownerId, assetId);
   }
+  async draftImages(ownerId, designId, ids) {
+    if (!ids.length) return [];
+    const [rows] = await this.client.execute(
+      `SELECT id,created_at FROM design_assets WHERE owner_id=? AND design_id=? AND status='ready'
+       AND media_kind='image' AND id IN (${ids.map(() => '?').join(',')})`,
+      [ownerId, designId, ...ids],
+    );
+    return rows.map(row => ({ id: row.id, ownerId, designId, createdAt: iso(row.created_at) }));
+  }
   async close() {
     await this.client.close();
   }

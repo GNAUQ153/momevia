@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { cleanTemplate } from '../../../../src/modules/creator/works.mjs';
+import { designView } from '../../../../src/modules/designs/design-views.mjs';
+import { authoredSetDefinition } from '../../../../src/modules/studio-catalog/set-editor.mjs';
+import { setLayoutFromDraft } from '../../../../src/modules/studio-catalog/set-layout.mjs';
 import { createEditorStore } from '../../../../web/js/features/canvas-editor/store.js';
 import { assetIds, createDocument, duplicateDocument, publicDocument, validateDocument } from '../../../../web/js/shared/canvas/index.js';
 import { cleanGiftLayout } from '../../../../web/js/shared/canvas/documents/clean-layout.js';
@@ -139,6 +142,31 @@ test('Q08 A regift must not carry personal text, sender letters, event fields or
   assert.equal(clean.cardStudio.pages[1].card.ink, undefined);
 });
 
+test('Personal red-packet titles stay on the original gift and authored template only', () => {
+  const document = createDocument({ presetId: 'envelope-basic' });
+  document.cardStudio = createCardDesign({ mode: 'greeting' });
+  const { envelope } = document.cardStudio;
+  Object.assign(envelope, { delivery: 'red-packet', packetShape: 'straight', packetTitle: secret });
+  for (const delivery of ['red-packet', 'envelope']) {
+    // Switching the wrapping can leave a title on a currently hidden packet.
+    envelope.delivery = delivery;
+    const snapshot = publicDocument(validateDocument(document));
+    const copies = [
+      validateDocument(cleanGiftLayout(snapshot)).cardStudio,
+      cleanTemplate(original(document), fields).cardStudio,
+      setLayoutFromDraft(document, new Set()),
+    ];
+    for (const copy of copies) {
+      assert.equal(copy.envelope.packetTitle, undefined);
+      assert.equal(copy.envelope.delivery, delivery);
+      assert.equal(copy.envelope.packetShape, 'straight');
+    }
+    assert.equal(snapshot.cardStudio.envelope.packetTitle, secret);
+    assert.equal(authoredSetDefinition(document).document.envelope.packetTitle, secret);
+    assert.equal(envelope.packetTitle, secret);
+  }
+});
+
 test('Q08 A catalog track survives a regift without a private title', () => {
   const { document } = placed();
   document.cardStudio.music = { trackId: 'music-happy', title: secret };
@@ -189,17 +217,31 @@ test('Q10 Community conversion strips all sender data, preserves style and selec
   for (const id of assetIds(design.document)) assert(!payload.includes(id));
 });
 
-test('Q10 A legacy catalog design remains readable and duplicable without becoming an original Creator submission', () => {
+test('Creator templates accept blank and system drafts while excluding received and community designs', () => {
   const document = createDocument({ presetId: 'envelope-basic' });
   document.cardStudio = createCardDesign({ templateId: 'cherry-post' });
   const legacy = validateDocument(JSON.parse(JSON.stringify(document)));
   const copy = duplicateDocument(legacy);
   assert.deepEqual(publicDocument(copy).cardStudio, legacy.cardStudio);
-  const blocked = design => assert.throws(() => cleanTemplate(design, fields), { status: 403, code: 'CREATOR_SOURCE' });
-  blocked(original(copy));
+  const blocked = design => {
+    assert.equal(designView(design).canPublishTemplateSource, false);
+    assert.throws(() => cleanTemplate(design, fields), { status: 403, code: 'CREATOR_SOURCE' });
+  };
   const blank = original(placed().document);
+  const selected = original(copy);
+  selected.provenance.selectedCardTemplate = 'cherry-post';
+  const catalog = structuredClone(selected);
+  catalog.document.cardStudio.templateId = 'catalog-set:cherry-post:2';
+  for (const design of [blank, original(legacy), selected, catalog]) {
+    const view = designView(design);
+    assert.equal(view.canPublishTemplateSource, true);
+    assert.equal(view.provenance, undefined);
+    const clean = cleanTemplate(design, fields);
+    assert.equal(clean.cardStudio.templateId, null);
+    assert.deepEqual(clean.assets, []);
+  }
   blocked({ ...blank, source: { kind: 'template' } });
-  for (const key of ['publishedEdit', 'regift', 'communityVersion', 'selectedCardTemplate', 'derived']) {
-    blocked({ ...blank, provenance: { adapter: 'blank', [key]: true } });
+  for (const key of ['publishedEdit', 'regift', 'communityVersion', 'paidCommunity', 'derived']) {
+    blocked({ ...selected, provenance: { ...selected.provenance, [key]: true } });
   }
 });

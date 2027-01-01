@@ -1,13 +1,72 @@
-import { message, setAttr, setText } from '../../../core/i18n.js';
+import { message, setAttr, setText, t } from '../../../core/i18n.js';
 import { CARD_LIMITS, cardPages, pageViewCard } from '../../../shared/card-studio/model.js';
 import { CardView } from '../render/card.js';
 import { html } from '../render/paint.js';
 import { ControlSet } from './controls.js';
 import { icon } from './icons.js';
 import { pageSettings } from './panels/page-panel.js';
+import { bindListOrder } from './editing/list-order.js';
 
 // Vẽ lại ảnh thu nhỏ khi trang ngừng đổi một nhịp, để kéo, gõ chữ trên thiệp không bị chậm.
 const REPAINT_MS = 400;
+
+function pagePreview(api, design, id) {
+  const card = pageViewCard(design, id);
+  const node = new CardView({ assetUrl: api.assetUrl, thumbnail: true, text: api.text }).render({ ...design, card });
+  for (const media of node.querySelectorAll('iframe, video, audio')) media.remove();
+  node.inert = true;
+  return node;
+}
+
+export function bindDetailStrip(strip, api) {
+  bindListOrder(strip, {
+    selector: '.cs-page-chip.is-custom[data-page]',
+    move: (row, target, delta) => {
+      const id = row.dataset.page;
+      api.moveDetailPage(id.slice('page:'.length), delta);
+      [...strip.querySelectorAll('[data-page]')].find(chip => chip.dataset.page === id)?.focus();
+    },
+  });
+}
+
+// Danh sách mọi trang, kể cả trang đã cuộn khỏi dải thu nhỏ. Chỉ dựng khi mở.
+export function pageOverview(api, onSelect) {
+  const toggle = html('button', 'cs-pages-overview__toggle', icon('templates', 18));
+  toggle.type = 'button';
+  const label = message('cardStudio.pages.overview');
+  setAttr(toggle, 'aria-label', label);
+  setAttr(toggle, 'title', label);
+  const grid = html('div', 'cs-pages-overview__grid');
+  grid.popover = 'auto';
+  grid.setAttribute('role', 'dialog');
+  setAttr(grid, 'aria-label', label);
+  toggle.popoverTargetElement = grid;
+  toggle.setAttribute('aria-expanded', 'false');
+  grid.addEventListener('toggle', () => {
+    const open = grid.matches(':popover-open');
+    toggle.setAttribute('aria-expanded', String(open));
+    grid.replaceChildren();
+    if (!open) return;
+    const design = api.document().cardStudio;
+    const pages = [...cardPages(design)];
+    if (design.mode === 'invitation') pages.unshift(...pages.splice(pages.findIndex(page => page.id === 'main'), 1));
+    for (const [index, page] of pages.entries()) {
+      const art = html('span', 'cs-pages-overview__preview', pagePreview(api, design, page.id));
+      art.setAttribute('aria-hidden', 'true');
+      const name = page.title?.trim() || t('cardStudio.tf.pageNumber', { number: index + 1 });
+      const item = html('button', 'cs-pages-overview__page', art, html('span', '', name));
+      item.type = 'button';
+      if (api.pageId() === page.id) item.setAttribute('aria-current', 'page');
+      item.addEventListener('click', () => {
+        grid.hidePopover();
+        onSelect(page.id);
+      });
+      grid.append(item);
+    }
+    grid.querySelector('[aria-current="page"]')?.focus();
+  });
+  return html('div', 'cs-pages-overview', toggle, grid);
+}
 
 /**
  * Dải trang dưới canvas của thiệp chúc nhiều trang: ảnh thu nhỏ từng trang (bấm để chuyển trang), nút Thêm trang
@@ -20,6 +79,13 @@ export function pageStrip({ api, signal, assetUrl, text, onSelect }) {
   const list = html('div', 'cs-card-pages__list');
   list.setAttribute('role', 'group');
   setAttr(list, 'aria-label', message('cardStudio.pages.strip'));
+  bindListOrder(list, {
+    selector: '.cs-card-pages__page',
+    move: (row, target, delta) => {
+      api.changePageOrder(row.dataset.page, delta);
+      [...list.children].find(item => item.dataset.page === row.dataset.page)?.focus();
+    },
+  });
   const addLabel = html('span', 'cs-card-pages__label');
   setText(addLabel, message('cardStudio.pages.add'));
   const add = html('button', 'cs-card-pages__add', icon('plus', 18), addLabel);
@@ -45,7 +111,12 @@ export function pageStrip({ api, signal, assetUrl, text, onSelect }) {
   setAttr(menu, 'aria-label', message('cardStudio.pages.settings'));
   more.popoverTargetElement = menu;
   more.setAttribute('aria-controls', menu.id);
-  const element = html('div', 'cs-card-pages', list, add, more, menu);
+  const duplicate = html('button', 'cs-pages-duplicate', icon('copy', 18));
+  duplicate.type = 'button';
+  setAttr(duplicate, 'title', message('cardStudio.tf.duplicate'));
+  setAttr(duplicate, 'aria-label', message('cardStudio.tf.duplicate'));
+  duplicate.addEventListener('click', () => api.duplicatePage(api.pageId()), { signal });
+  const element = html('div', 'cs-card-pages', list, add, duplicate, pageOverview(api, onSelect), more, menu);
   element.hidden = true;
 
   let latest = null;
@@ -77,6 +148,8 @@ export function pageStrip({ api, signal, assetUrl, text, onSelect }) {
     const button = html('button', 'cs-card-pages__page', thumb, number);
     button.type = 'button';
     button.dataset.page = page.id;
+    button.setAttribute('aria-keyshortcuts', 'Alt+ArrowLeft Alt+ArrowRight');
+    setAttr(button, 'aria-description', message('cardStudio.pages.move'));
     const name = page.title?.trim();
     setAttr(button, 'aria-label', name ? message('cardStudio.pages.named', { number: index + 1, title: name })
       : message('cardStudio.tf.pageNumber', { number: index + 1 }));
@@ -97,15 +170,28 @@ export function pageStrip({ api, signal, assetUrl, text, onSelect }) {
       const key = words + JSON.stringify(card);
       if (drawn.get(id) === key) continue;
       drawn.set(id, key);
-      const node = new CardView({ assetUrl, thumbnail: true, text }).render({ ...design, card });
-      // Cỡ thu nhỏ theo biến CSS --cs-thumb-scale (40px máy tính, 32px điện thoại).
-      for (const media of node.querySelectorAll('iframe, video, audio')) media.remove();
+      const node = pagePreview({ assetUrl, text }, design, id);
       const thumb = button.querySelector('.cs-card-pages__thumb');
       thumb.inert = true;
       thumb.replaceChildren(node);
     }
   }
-  signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
+  // Mã trang không đổi khi người dùng đổi thứ tự bằng menu hoặc xoay điện thoại.
+  // Cuộn riêng dải ảnh để trang hiện tại vẫn nằm trong vùng nhìn thấy.
+  function revealCurrent() {
+    const chosen = list.querySelector('[aria-current="page"]');
+    if (!chosen || !list.clientWidth) return;
+    const left = chosen.offsetLeft;
+    const right = left + chosen.offsetWidth;
+    if (left < list.scrollLeft) list.scrollLeft = left - 4;
+    else if (right > list.scrollLeft + list.clientWidth) list.scrollLeft = right - list.clientWidth + 4;
+  }
+  const resize = new ResizeObserver(revealCurrent);
+  resize.observe(list);
+  signal.addEventListener('abort', () => {
+    clearTimeout(timer);
+    resize.disconnect();
+  }, { once: true });
 
   return {
     element,
@@ -119,7 +205,8 @@ export function pageStrip({ api, signal, assetUrl, text, onSelect }) {
       latest = { design, document };
       const pages = cardPages(design);
       const next = JSON.stringify(pages.map(page => [page.id, page.title ?? '']));
-      if (next !== shape) {
+      const changed = next !== shape;
+      if (changed) {
         shape = next;
         list.replaceChildren(...pages.map(chip));
         for (const id of drawn.keys()) if (!pages.some(page => page.id === id)) drawn.delete(id);
@@ -129,16 +216,13 @@ export function pageStrip({ api, signal, assetUrl, text, onSelect }) {
         if (button.dataset.page === current) button.setAttribute('aria-current', 'page');
         else button.removeAttribute('aria-current');
       }
-      add.disabled = pages.length >= CARD_LIMITS.pages;
+      add.disabled = duplicate.disabled = pages.length >= CARD_LIMITS.pages;
       if (menu.matches(':popover-open')) set.update(design);
       clearTimeout(timer);
       timer = setTimeout(paint, drawn.size ? REPAINT_MS : 0);
-      // Đổi trang: cuộn dải (chỉ dải, không cuộn trang web) để thấy trang đang mở.
-      if (current !== shown) {
+      if (changed || current !== shown) {
         shown = current;
-        const chosen = list.querySelector('[aria-current="page"]');
-        if (chosen && (chosen.offsetLeft < list.scrollLeft || chosen.offsetLeft + chosen.offsetWidth > list.scrollLeft + list.clientWidth))
-          list.scrollLeft = chosen.offsetLeft - 8;
+        revealCurrent();
       }
     },
   };

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
-import { cardStudioAssetIds, remapCardMedia, STICKER_IDS, stickerById, UPLOADED_STICKER, validateCardStudio } from '../../../../web/js/shared/card-studio/index.js';
+import { cardStudioAssetIds, enclosedStickerKeys, envelopeLayers, ITEM_LAYER_MAX, remapCardMedia, STICKER_IDS, stickerById, UPLOADED_STICKER, validateCardStudio } from '../../../../web/js/shared/card-studio/index.js';
 import { localizedError } from '../../../shared/http.mjs';
 import { stableAssetId, artworkStorageKey } from '../../designs/assets.service.mjs';
 import { setLayoutFromDraft } from '../../studio-catalog/set-layout.mjs';
@@ -10,7 +10,7 @@ import { verifiedBytes } from './assets.mjs';
 
 const stock = new Set(STICKER_IDS);
 const surfaceKeys = ['imageOpacity', 'imageZoom', 'focusX', 'focusY'];
-const position = ['x', 'y', 'rotation', 'layer'];
+const position = ['x', 'y', 'packagePosition', 'rotation', 'layer'];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const pick = (item, keys) => Object.fromEntries(keys.filter(key => Object.hasOwn(item, key)).map(key => [key, item[key]]));
 const invalid = () => { throw Object.assign(localizedError(422, 'errors.validation'), { code: 'CREATOR_ARTWORK_INVALID' }); };
@@ -50,7 +50,9 @@ export function eligibleImageIds(studio) {
   for (const page of pages ?? []) if (page.card) ids.push(...pageImages(page.card));
   if (items.paper) ids.push(...pageImages(items.paper.card));
   if (items.photo) ids.push(items.photo.assetId, ...(items.photo.photoAssetIds ?? []));
-  if (items.sticker?.stickerId === UPLOADED_STICKER) ids.push(items.sticker.assetId);
+  for (const key of enclosedStickerKeys(items)) {
+    if (items[key].stickerId === UPLOADED_STICKER) ids.push(items[key].assetId);
+  }
   for (const item of items.decor?.stickers ?? []) if (item.stickerId === UPLOADED_STICKER) ids.push(item.assetId);
   return [...new Set(ids.filter(Boolean))];
 }
@@ -70,8 +72,8 @@ function restoreElements(clean, originals, selected, nextId) {
     const { type, props, hidden } = item;
     if (type === 'sticker' && props.sticker === UPLOADED_STICKER) {
       const assetId = selected.get(props.assetId);
-      if (!hidden && assetId) output.push({ id: nextId(), type, ...pick(item, ['x', 'y', 'width', 'height', 'rotation']),
-        props: { sticker: UPLOADED_STICKER, assetId, ...pick(props, ['color', 'accent', 'tint', 'animate', 'flipX']) } });
+      if (!hidden && assetId) output.push({ id: nextId(), type, ...pick(item, ['x', 'y', 'width', 'height', 'rotation', 'surface']),
+        props: { sticker: UPLOADED_STICKER, assetId, ...pick(props, ['color', 'accent', 'tint', 'opacity', 'animate', 'flipX']) } });
       continue;
     }
     if (!['image', 'text', 'shape', 'sticker'].includes(type)) continue;
@@ -91,14 +93,16 @@ function restoreElements(clean, originals, selected, nextId) {
 }
 
 function restoreInserts(target, studio, selected, nextId) {
-  const { sticker, decor, photo, paper } = studio.items;
-  if (sticker?.stickerId === UPLOADED_STICKER && selected.has(sticker.assetId)) {
-    target.sticker = { kind: 'sticker', stickerId: UPLOADED_STICKER, assetId: selected.get(sticker.assetId),
-      ...pick(sticker, [...position, 'size', 'tint', 'flipX', 'animate']) };
+  const { decor, photo, paper } = studio.items;
+  for (const key of enclosedStickerKeys(studio.items)) {
+    const sticker = studio.items[key];
+    if (sticker.stickerId !== UPLOADED_STICKER || !selected.has(sticker.assetId)) continue;
+    target[key] = { kind: 'sticker', stickerId: UPLOADED_STICKER, assetId: selected.get(sticker.assetId),
+      ...pick(sticker, [...position, 'size', 'tint', 'opacity', 'flipX', 'animate']) };
   }
   const stickers = (decor?.stickers ?? []).filter(row => row.stickerId === UPLOADED_STICKER && selected.has(row.assetId))
     .map(row => ({ id: nextId(), stickerId: UPLOADED_STICKER, assetId: selected.get(row.assetId),
-      ...pick(row, ['x', 'y', 'layer', 'tint', 'effect']) }));
+      ...pick(row, ['x', 'y', 'packagePosition', 'layer', 'tint', 'opacity', 'effect']) }));
   if (stickers.length) target.decor = { kind: 'decor', stickers };
   if (photo) {
     const photos = (photo.photoAssetIds ?? [photo.assetId]).map(id => selected.get(id)).filter(Boolean);
@@ -151,6 +155,8 @@ export function attachArtwork(layout, originalCardStudio, links) {
     if (page.card) restorePage(clean.pages?.[index]?.card, page.card);
   }
   restoreInserts(clean.items, studio, selected, nextId);
+  // Nếu mọi lớp đã dành cho vật phẩm, giữ thẻ chính ẩn như trong bản nháp.
+  if (!studio.items.card.enabled && envelopeLayers(clean).length > ITEM_LAYER_MAX) clean.items.card.enabled = false;
   validateCardStudio(clean, { assetIds: ids });
   const refs = new Set(cardStudioAssetIds(clean));
   if (refs.size !== ids.size || [...ids].some(id => !refs.has(id))) invalid();

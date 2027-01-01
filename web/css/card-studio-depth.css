@@ -1,0 +1,325 @@
+/* Perspective belongs to the stage. Keep the hinges, walls and the envelope
+   in the same 3D context, including during an edge-on turn. */
+.cs-env > .cs-package {
+  perspective: none;
+  transform-style: preserve-3d;
+}
+
+.cs-package__sample .cs-pack-depth__wall {
+  display: none;
+}
+
+.cs-env .cs-pack-depth {
+  transform-style: preserve-3d;
+}
+
+.cs-pack-depth__wall {
+  position: absolute;
+  display: block;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  background: var(--pack-board-grain), linear-gradient(110deg, var(--pack-edge), var(--pack-paper) 16%, var(--pack-shade));
+  background-blend-mode: soft-light;
+  box-shadow: inset 0 0 0 .6px #291e1647, inset 0 0 .24em #21170e3d;
+}
+
+.cs-pack-depth__wall:is([data-wall="left"], [data-wall="right"]) {
+  width: var(--wall-depth);
+  height: 100%;
+  transform: rotateY(-90deg);
+}
+
+.cs-pack-depth__wall[data-wall="right"] {
+  left: 100%;
+}
+
+.cs-pack-depth__wall:is([data-wall="top"], [data-wall="bottom"]) {
+  height: var(--wall-depth);
+  width: 100%;
+  transform: rotateX(90deg);
+}
+
+.cs-pack-depth__wall[data-wall="bottom"] {
+  top: 100%;
+}
+
+.cs-env .cs-package--drawer .cs-package__base {
+  --wall-depth: 6cqw;
+  inset: 6% 40% 6% 20%;
+  translate: 0 0 -3cqw;
+  border: 0;
+}
+
+.cs-env .cs-package--drawer .cs-package__sleeve {
+  translate: 0 0 3cqw;
+}
+
+.cs-env .cs-package--drawer .cs-package__trim {
+  translate: 0 0 3.1cqw;
+  backface-visibility: hidden;
+}
+
+.cs-env .cs-package--drawer .cs-package__tray {
+  --wall-depth: 4.8cqw;
+  translate: 0 0 -2.4cqw;
+  border: 0;
+  border-radius: .24em;
+  box-shadow: inset 0 0 0 .36em var(--pack-shade), inset .26em 0 .62em #2b14263b;
+}
+
+.cs-env .cs-package--drawer .cs-package__tray > [data-wall="right"] {
+  background: var(--pack-cloth-grain), linear-gradient(90deg, var(--pack-edge), var(--pack-paper) 24% 80%, var(--pack-shade));
+}
+
+.cs-env .cs-package--drawer .cs-package__handle {
+  translate: 0 0 .2cqw;
+}
+
+/* A continuous outer lining covers the printed bottom when seen in reverse. */
+.cs-env .cs-package:not(.cs-package--scroll) .cs-package__base::after,
+.cs-env .cs-package--drawer .cs-package__tray::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  transform: rotateY(180deg) translateZ(.5px);
+  backface-visibility: hidden;
+  background: var(--pack-cloth-grain), var(--pack-matte);
+  background-blend-mode: soft-light;
+  box-shadow: inset 0 0 0 1px var(--pack-edge), inset 0 0 .5em #20121852;
+}
+
+.cs-env .cs-package--box .cs-package__base {
+  inset: 17% 12% 15%;
+  border: 0;
+  --wall-depth: 7.2cqw;
+  translate: 0 0 -3.6cqw;
+  box-shadow: var(--pack-depth), inset 0 0 0 .34em var(--pack-edge);
+}
+
+.cs-env .cs-package--box .cs-package__lid {
+  --wall-depth: .65cqw;
+  translate: 0 0 3.6cqw;
+}
+
+.cs-env .cs-package--box :is(.cs-package__ribbon-v, .cs-package__ribbon-cast) {
+  translate: 0 0 4.4cqw;
+}
+
+.cs-env .cs-package--box .cs-package__ribbon-v {
+  bottom: 15%;
+}
+
+.cs-env .cs-package--box .cs-package__bow {
+  translate: 0 0 5cqw;
+}
+
+/* Hardback, page block, cloth hinge, then the swinging board. */
+.cs-env .cs-package--book .cs-package__base {
+  --wall-depth: .48cqw;
+  translate: 0 0 -2.5cqw;
+}
+
+.cs-env .cs-package--book .cs-package__pages {
+  --wall-depth: 2.7cqw;
+  translate: 0 0 -2cqw;
+  background: var(--pack-paper-grain), linear-gradient(90deg, var(--pack-edge), var(--pack-lining) 10% 96%, var(--pack-edge));
+}
+
+.cs-env .cs-package--book .cs-package__pages > .cs-pack-depth__wall {
+  background: repeating-linear-gradient(90deg, var(--pack-lining) 0 1px, var(--pack-edge) 1.6px 2px);
+}
+
+.cs-env .cs-package--book .cs-package__pages > :is([data-wall="top"], [data-wall="bottom"]) {
+  background: repeating-linear-gradient(0deg, var(--pack-lining) 0 1px, var(--pack-edge) 1.6px 2px);
+}
+
+.cs-env .cs-package--book .cs-package__pages::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateZ(var(--wall-depth));
+  background: inherit;
+  background-blend-mode: soft-light;
+}
+
+.cs-env .cs-package--book .cs-package__spine {
+  --wall-depth: 4cqw;
+  translate: 0 0 -2.5cqw;
+}
+
+.cs-env .cs-package--book .cs-package__spine > .cs-pack-depth__wall {
+  background: var(--pack-cloth-grain), linear-gradient(90deg, var(--pack-shade), var(--pack-paper) 45%, var(--pack-shade));
+}
+
+.cs-env .cs-package--book .cs-package__ribbon {
+  translate: 0 0 .8cqw;
+}
+
+.cs-env .cs-package--book .cs-package__cover {
+  --wall-depth: .5cqw;
+  translate: 0 0 1.5cqw;
+}
+
+.cs-env .cs-package--book .cs-package__contents {
+  transform-style: preserve-3d;
+  translate: 0 0 1cqw;
+}
+
+.cs-env .cs-package--book[data-closed] .cs-package__contents {
+  visibility: hidden;
+}
+
+/* Flat renderers need an explicit stacking swap when the cover passes 90°. */
+.cs-package--book[data-cover-turned] .cs-package__contents {
+  z-index: 5;
+}
+
+.cs-env-stage[data-side="front"] .cs-package--book[data-flat-renderer]:not([data-cover-turned]) .cs-package__cover::after,
+.cs-package--book[data-cover-turned] .cs-package__decals {
+  visibility: hidden;
+}
+
+.cs-env-stage[data-side="front"] .cs-package--book:not([data-closed]) .cs-env__stickers--inside {
+  display: block;
+  /* A clip on this plane flattens the left-page artwork behind the cover
+     in the recipient view, even when computed transform-style is preserve-3d. */
+  overflow: visible;
+  transform-style: preserve-3d;
+}
+
+/* Left-page artwork turns about the spine with the cover. Keep the original
+   flat spread coordinates for drag, zoom and saved designs. */
+.cs-package--book .cs-package__contents [data-left-page] {
+  --dx: calc(var(--spine-distance) * (1 - cos(var(--page-turn))));
+  --dz: calc(.5cqw + var(--spine-distance) * sin(var(--page-turn)) + 2px);
+  translate: var(--dx) 0 var(--dz);
+  rotate: y var(--page-turn);
+  backface-visibility: hidden;
+}
+
+.cs-package--book .cs-package__contents .cs-env__sticker[data-left-page] {
+  translate: calc(-50% + var(--dx)) -50% var(--dz);
+}
+
+.cs-env .cs-package--book .cs-package__contents .cs-insert {
+  transform: rotate(var(--spread-angle, 0deg));
+}
+
+/* Thin folded stock. The printed lining of each wing is on the reverse
+   of the hinged face, while the back panel stays with the central leaf. */
+.cs-env .cs-package--gatefold .cs-package__base,
+.cs-env .cs-package--parcel .cs-package__base {
+  --wall-depth: 1.15cqw;
+  translate: 0 0 -.58cqw;
+  border: 0;
+}
+
+.cs-env .cs-package--gatefold .cs-package__base {
+  inset: 8% 12% 10%;
+}
+
+.cs-env .cs-package--gatefold :is(.cs-package__left, .cs-package__right) {
+  translate: 0 0 .62cqw;
+}
+
+.cs-env .cs-package--gatefold :is(.cs-package__left, .cs-package__right)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--pack-paper-grain), linear-gradient(var(--fold-direction, 90deg), var(--pack-edge), var(--pack-lining) 10% 97%, var(--pack-paper));
+  background-blend-mode: soft-light;
+  box-shadow: inset 0 0 0 1px var(--pack-edge), inset 0 0 0 .32em var(--pack-lining), inset 0 0 0 .39em var(--pack-foil);
+  transform: rotateY(180deg) translateZ(1px);
+  backface-visibility: hidden;
+}
+
+.cs-env .cs-package--gatefold .cs-package__left {
+  --fold-direction: -90deg;
+}
+
+.cs-env .cs-package--gatefold .cs-package__stamp {
+  translate: 0 0 1cqw;
+}
+
+.cs-env .cs-package--gatefold .cs-package__close-edge {
+  transform: translateZ(-2px);
+}
+
+.cs-env .cs-package--parcel :is(.cs-package__left, .cs-package__right) {
+  translate: 0 0 .58cqw;
+}
+
+.cs-env .cs-package--parcel .cs-package__flap {
+  translate: 0 0 .72cqw;
+}
+
+.cs-env .cs-package--parcel :is(.cs-package__strip, .cs-package__seam) {
+  translate: 0 0 .8cqw;
+}
+
+.cs-env .cs-package--parcel .cs-package__peel {
+  translate: 0 0 1cqw;
+}
+
+.cs-env .cs-package--parcel .cs-package__contents {
+  translate: 0 0 -.1cqw;
+}
+
+.cs-env .cs-package--parcel .cs-package__base::before {
+  content: '';
+  position: absolute;
+  inset: 62% 0 0;
+  transform: translateZ(1.23cqw);
+  clip-path: polygon(0 30%, 44% 3%, 50% 0, 56% 3%, 100% 30%, 100% 100%, 0 100%);
+  background: var(--pack-paper-grain), linear-gradient(155deg, var(--pack-paper), var(--pack-edge));
+  background-blend-mode: soft-light;
+}
+
+.cs-env-stage[data-side="front"] .cs-package[data-flat-renderer] :is(.cs-package__base, .cs-package__tray)::after,
+.cs-env-stage[data-side="front"] .cs-env:not(.is-open) .cs-package--gatefold[data-flat-renderer] :is(.cs-package__left, .cs-package__right)::after,
+.cs-env-stage[data-side="back"] .cs-package[data-flat-renderer] :is(.cs-package__cover, .cs-package__lid, .cs-package__left, .cs-package__right)::after,
+.cs-env-stage[data-side="back"] .cs-package[data-flat-renderer] :is(.cs-package__trim, .cs-package__pages, .cs-package__ribbon),
+.cs-env-stage[data-side="back"] .cs-package--parcel[data-flat-renderer] :is(.cs-package__left, .cs-package__right, .cs-package__seam, .cs-package__strip, .cs-package__peel) {
+  visibility: hidden;
+}
+
+.cs-pack-profile {
+  grid-area: 1 / 1;
+  pointer-events: none;
+  border-radius: 2px;
+  z-index: 1;
+  background: url('/assets/card-studio/packaging/cloth-grain.webp') 0 0 / 175px 108px,
+    linear-gradient(100deg, var(--pack-shade), var(--pack-paper) 34%, var(--pack-shade));
+  background-blend-mode: soft-light;
+  box-shadow: inset 0 0 0 1px rgb(38 24 14 / 18%);
+}
+
+.cs-pack-profile[data-kind="scroll"] {
+  border-radius: 50%;
+  background: radial-gradient(circle, #573624 8%, #8b5630 20%, transparent 25%),
+    repeating-radial-gradient(circle, #fef2cf 0 5%, #af743f 7%, #e2bf88 9% 14%);
+}
+
+/* Without nested depth the back half of the cylinder covers the front.
+   Keep the illustrated roll and its independently projected end cap. */
+.cs-env .cs-package--scroll[data-flat-renderer] .cs-scroll-drum {
+  display: none;
+}
+
+.cs-env .cs-package--scroll[data-flat-renderer][data-scroll-depth] .cs-package__roll {
+  background-size: 100% 100%;
+}
+
+.cs-env-stage:not(.is-dragging) > .cs-env__shadow {
+  transition: scale .5s cubic-bezier(.2, .8, .2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cs-env-stage:not(.is-dragging) > .cs-env__shadow {
+    transition: none;
+  }
+}

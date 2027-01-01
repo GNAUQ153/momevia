@@ -152,6 +152,32 @@ async function dragClose(context, page, body, kind, touch) {
   await body.locator('.cs-package__trigger').waitFor();
 }
 
+async function checkSideDepth(page, body, kind, screenshot) {
+  const trigger = body.locator('.cs-package__trigger');
+  await trigger.focus();
+  const turn = async (key) => {
+    for (let step = 0; step < 6; step++) await page.keyboard.press(key);
+    return body.evaluate(async (node) => {
+      await Promise.allSettled(node.getAnimations().map((animation) => animation.finished));
+      const matrix = new globalThis.DOMMatrix(globalThis.getComputedStyle(node).transform);
+      return (Math.atan2(matrix.m31, matrix.m11) * 180) / Math.PI;
+    });
+  };
+  assert(Math.abs((await turn('ArrowRight')) - 90) < 0.1, `${kind} turns edge-on with the keyboard`);
+  // Measure the projected side itself. The invisible opening button spans the whole package.
+  const side = kind === 'scroll' ? '.cs-scroll-cap--start' : '.cs-pack-depth__wall:is([data-wall="left"], [data-wall="right"])';
+  const visible = await body.locator(side).evaluateAll((walls) =>
+    walls.some((wall) => {
+      const rect = wall.getBoundingClientRect();
+      return rect.width > 1 && rect.height > 1 && wall.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+    }),
+  );
+  assert(visible, `${kind} has a visible side at 90 degrees`);
+  await screenshot(page, `studio-${kind}-side.png`);
+  assert(Math.abs(await turn('ArrowLeft')) < 0.1, `${kind} returns to its front with the keyboard`);
+  assert(await trigger.evaluate((node) => node.ownerDocument.activeElement === node));
+}
+
 export async function runPackagingBrowser(base, account, { browserType = chromium, device = 'Pixel 7' } = {}) {
   const browser = await browserType.launch({
     channel: browserType === chromium ? process.env.BROWSER_CHANNEL || undefined : undefined,
@@ -201,6 +227,8 @@ export async function runPackagingBrowser(base, account, { browserType = chromiu
     for (const kind of PACKAGING_KINDS) {
       await picker.locator(`[data-value="${kind}"]`).click();
       await body.locator(`.cs-package--${kind}`).waitFor();
+      const unavailable = ['seal', 'envelope:material', 'envelope:liner', 'envelope:pattern'];
+      assert.equal(await studio.locator(unavailable.map(tab => `[data-sub-tab="${tab}"]`).join(',')).count(), 0);
       assert.equal(await body.locator('.cs-env__sticker').count(), 0, 'Legacy envelope motifs stay on the envelope');
       assert(
         await body.locator('.cs-package__prompt').evaluate((node) => {
@@ -231,8 +259,11 @@ export async function runPackagingBrowser(base, account, { browserType = chromiu
         skin,
       );
       await screenshot(sender, `studio-${kind}-closed.png`);
+      await checkSideDepth(sender, body, kind, screenshot);
       await body.locator('.cs-package__trigger').press('Enter');
       await body.locator('.cs-env__items.is-settled').waitFor();
+      assert.equal(await closeWrap.count(), 1);
+      assert(await studio.locator('.cs-envelope-tools .is-primary').isHidden());
       assert.equal(await closedSkin.evaluate((node) => globalThis.getComputedStyle(node).backgroundImage), skin);
       const inside = body.locator('.cs-package__contents');
       const card = inside.locator('[data-item="card"]');
@@ -272,6 +303,18 @@ export async function runPackagingBrowser(base, account, { browserType = chromiu
         });
         assert(spread.size >= packageBox.width * 0.9, 'Open book nearly fills the staging width');
         assert(spread.gap <= spread.spine, 'Spine bridges both covers');
+        const start = await card.boundingBox();
+        const pageWidth = (await inside.boundingBox()).width;
+        const x = start.x + start.width / 2;
+        const y = start.y + start.height / 2;
+        await sender.mouse.move(x, y);
+        await sender.mouse.down();
+        await sender.mouse.move(x - pageWidth, y, { steps: 10 });
+        await sender.mouse.up();
+        assert.equal(await studio.getAttribute('data-view'), 'envelope');
+        assert((await card.boundingBox()).x < start.x - pageWidth * .8, 'Kéo thiệp sang trang trái của sổ');
+        await studio.locator('[data-editor-action="undo"]').click();
+        assert.ok(Math.abs((await card.boundingBox()).x - start.x) < 2, 'Hoàn tác trả thiệp về trang phải');
       }
       await screenshot(sender, `studio-${kind}-open.png`);
       if (closePart[kind]) {
@@ -378,13 +421,46 @@ export async function runPackagingBrowser(base, account, { browserType = chromiu
 
     await picker.locator('[data-value="book"]').click();
     await rail('components').click();
-    await studio.locator('[data-sub-tab="envelope-stickers"]').click();
+    assert.equal(await studio.getAttribute('data-tab'), 'envelope-stickers');
     await studio.locator('.cs-sticker-search__input').fill('heart-stamp');
     await studio.locator('.cs-sticker-tile[data-sticker="heart-stamp"]').click();
     const decal = body.locator('.cs-package__cover .cs-package__decals > .cs-env__sticker');
     await decal.waitFor();
     assert.equal(await body.locator('.cs-env__sticker').count(), 1, 'User-added sticker is on the book cover');
     const decalId = await decal.getAttribute('data-element-id');
+    await rail('design').click();
+    await picker.locator('[data-value="drawer"]').click();
+    await rail('components').click();
+    await body.locator('.cs-package__trigger').press('Enter');
+    await body.locator('.cs-env__items.is-settled').waitFor();
+    const sticker = body.locator(`.cs-env__sticker[data-element-id="${decalId}"][role="button"]`);
+    const sleeve = body.locator('.cs-package__sleeve .cs-package__decals');
+    const tray = body.locator('.cs-env__stickers--inside');
+    const transfer = async (destination) => {
+      const from = await sticker.boundingBox();
+      const to = await destination.boundingBox();
+      await sender.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+      await sender.mouse.down();
+      await sender.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 9 });
+      await sender.mouse.up();
+      await destination.locator('.cs-env__sticker.is-selected').waitFor();
+      assert.equal(await sticker.count(), 1);
+      assert.equal(await body.locator('.cs-env__items.is-settled').count(), 1);
+    };
+    assert.equal(await tray.locator('.cs-env__sticker').count(), 0);
+    await transfer(tray);
+    await closeWrap.click();
+    await body.locator('.cs-package__trigger').waitFor();
+    assert.equal(await sticker.count(), 0, 'The closed drawer protects the inside sticker');
+    await body.locator('.cs-package__trigger').press('Enter');
+    await body.locator('.cs-env__items.is-settled').waitFor();
+    await transfer(sleeve);
+    await studio.locator('[data-editor-action="undo"]').click();
+    await tray.locator('.cs-env__sticker').waitFor();
+    await studio.locator('[data-editor-action="redo"]').click();
+    await sleeve.locator('.cs-env__sticker').waitFor();
+    await closeWrap.click();
+    await body.locator('.cs-package__trigger').waitFor();
     await rail('design').click();
     await picker.locator('[data-value="envelope"]').click();
     assert.equal(await body.locator('.cs-env__sticker').count(), envelopeStickers + 1);

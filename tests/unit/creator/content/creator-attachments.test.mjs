@@ -32,6 +32,8 @@ function fixture() {
   Object.assign(studio.background, { assetId: ids[2], focusY: 0 });
   studio.backgroundEffect = { kinds: ['snow'], intensity: 1, assetId: ids[3], motion: 'spin', imageSize: 38, frameDelays: [120,160,130], frameSpeed: 1.5 };
   studio.envelope.stickers = [sticker(ids[4]), element('sticker', { sticker: 'daisy' })];
+  studio.envelope.stickers[0].surface = 'inside';
+  studio.envelope.stickers[0].props.opacity = 25;
   studio.card.assetId = ids[5];
   studio.card.ink = structuredClone(ink);
   studio.card.elements = [text(), sticker(ids[6]), frame(ids[7]), element('sticker', { sticker: 'cherry' }),
@@ -43,7 +45,8 @@ function fixture() {
   studio.items.paper = { kind: 'paper', x: 35, rotation: 22, card: {
     ...structuredClone(studio.card), assetId: ids[9], elements: [text(), sticker(ids[9]), frame(ids[9])],
   } };
-  studio.items.sticker = { kind: 'sticker', stickerId: UPLOADED_STICKER, assetId: ids[10], note: 'PRIVATE', rotation: 55 };
+  studio.items.sticker = { kind: 'sticker', stickerId: UPLOADED_STICKER, assetId: ids[10], note: 'PRIVATE', rotation: 55,
+    packagePosition: { x: 13, y: 25 } };
   studio.items.decor = { kind: 'decor', stickers: [
     { id: 'PRIVATE', stickerId: UPLOADED_STICKER, assetId: ids[11], effect: 'glow', x: 3, y: 5 },
   ] };
@@ -71,6 +74,8 @@ test('D06 Only selected artwork enters the sanitized layout, preserving placemen
   assert.deepEqual(layout.backgroundEffect.frameDelays, [120,160,130]);
   assert.equal(layout.backgroundEffect.frameSpeed, 1.5);
   assert.equal(layout.envelope.stickers[0].props.assetId, approved[4]);
+  assert.equal(layout.envelope.stickers[0].surface, 'inside');
+  assert.equal(layout.envelope.stickers[0].props.opacity, 25);
   assert.equal(layout.envelope.stickers[1].props.sticker, 'daisy');
   const [copy, upload, photo, stock, print] = layout.card.elements;
   assert.equal(layout.card.assetId, approved[5]);
@@ -87,6 +92,7 @@ test('D06 Only selected artwork enters the sanitized layout, preserving placemen
   assert.deepEqual(layout.items.paper.card.elements.map(row => row.type), ['sticker', 'image']);
   assert.equal(layout.items.sticker.assetId, approved[10]);
   assert.equal(layout.items.sticker.rotation, 55);
+  assert.deepEqual(layout.items.sticker.packagePosition, { x: 13, y: 25 });
   assert.equal(layout.items.decor.stickers[0].assetId, approved[11]);
   assert.equal(layout.items.photo.assetId, approved[7]);
   const body = JSON.stringify(layout);
@@ -94,6 +100,21 @@ test('D06 Only selected artwork enters the sanitized layout, preserving placemen
   assert.doesNotMatch(body, /PRIVATE|"ink"|"caption"|"note"|"music"|"video"/);
   const submitted = validateDocument({ ...createDocument({ presetId: 'envelope-basic' }), cardStudio: layout, assets });
   assert.deepEqual(assetIds(cleanGiftLayout(submitted)), []);
+});
+
+test('Preserving a full set of approved enclosures does not enable a 33rd layer', () => {
+  const doc = createDocument({ presetId: 'envelope-basic' });
+  const studio = doc.cardStudio = createCardDesign();
+  const assetId = randomUUID();
+  doc.assets = [{ assetId, kind: 'image' }];
+  studio.items.card.enabled = false;
+  for (let i = 0; i < 32; i++) {
+    studio.items['sticker:' + i] = { kind: 'sticker', stickerId: UPLOADED_STICKER, assetId, packagePosition: { x: i * 3, y: 40 } };
+  }
+  const layout = setLayoutFromDraft(validateDocument(doc), new Set(STICKER_IDS));
+  attachArtwork(layout, studio, [art(assetId)]);
+  assert.equal(layout.items.card.enabled, false);
+  assert.deepEqual(layout.items['sticker:31'].packagePosition, { x: 93, y: 40 });
 });
 
 test('D06 No automatic sharing; invalid, hidden, non-image, duplicate or dangling selections cannot change the layout', () => {

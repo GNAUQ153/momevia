@@ -3,7 +3,7 @@ import { localeTag } from "../shared/locale.js";
 import { errorCopy } from "../core/api.js";
 import { onSessionReady } from '../core/session-activity.js';
 import { validateDocument } from "../shared/canvas/index.js";
-import { CARD_MUSIC_LIMITS, createDetails } from "../shared/card-studio/model.js";
+import { CARD_MUSIC_LIMITS, createDetails, pageViewCard } from "../shared/card-studio/model.js";
 import { createEditorStore } from "../features/canvas-editor/store.js";
 import { createSaveSession } from "../features/canvas-editor/session.js";
 import { watchDraft } from '../features/canvas-editor/live-watch.js';
@@ -14,6 +14,7 @@ import { studioGuide, withNetworkRetry } from '../features/canvas-editor/studio-
 import { clearInboxTarget, currentInboxTarget, inboxTarget, rememberInboxTarget } from '../features/inbox/inbox-target.js';
 import { deliveryDraftFor, openGiftAccessDialog } from "../features/canvas-editor/gift-access-dialog.js";
 import { button, node, trapDialog } from "../ui/editor-dom.js";
+import { templateHref } from '../ui/create-dialog.js';
 import { trackDraftEdit } from "../features/analytics/journey.js";
 import { watchPlan } from '../features/card-plan/sale-watch.js';
 import { CardStudio } from "../features/card-studio/studio/studio.js";
@@ -56,6 +57,9 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
     : design?.publishedEdit ? 'gift.contentEdit.apply' : 'cardStudio.top.publish');
   // Thiệp admin đã gửi trước đây vẫn sửa nội dung được; bản nháp cá nhân thì không gửi.
   const canPublish = () => Boolean(catalogPath || design?.publishedEdit || !isAdmin);
+  // Mẫu hệ thống cũng dùng source.kind = 'blank'. Máy chủ xét nguồn gốc đầy đủ của bản nháp.
+  const canShareTemplate = () => !catalogPath && !design.publishedEdit && (isGuest ||
+    Boolean(creator && design.source?.kind === 'blank' && design.canPublishTemplateSource !== false));
   const editCount = () => ({ edited: design.contentEdit.edited, limit: design.contentEdit.available_edit });
   let hasDefinition = true;
   let publishedReply;
@@ -65,6 +69,7 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
   // Trạng thái Gói thiệp của thiết kế đang mở (đã mở gói chưa), tải một lần khi cần và làm mới sau khi thanh toán.
   let planStatus = null;
   let studio = null, sendNotice = null, studioLifetime = null, assetPending = false, publishing = false, creating = false, closePreview = null;
+  let pausedPublication, resumePublication;
   let leaveWait = null;
   let composing = false;
   main.addEventListener('compositionstart', () => { composing = true; }, { signal });
@@ -116,22 +121,21 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
     }
   };
 
-  const compactHeader = globalThis.matchMedia('(max-width: 860px)');
-  let savedLabel;
-  function updateSavedLabel() {
-    const status = main.querySelector('.editor-save-status[data-tone="saved"]');
-    if (status && savedLabel) setText(status, compactHeader.matches ? message('editor.saveFeedback.saved') : savedLabel);
-  }
-  compactHeader.addEventListener('change', updateSavedLabel, { signal });
   function renderSaveFeedback({ label, tone, detail = "" }) {
     const status = main.querySelector(".editor-save-status");
     if (status) {
       const untouched = catalogPath && session?.revision === 0 && session.status === 'clean';
       status.dataset.tone = tone;
-      savedLabel = !untouched && label?.key === 'editor.status.clean' ? label : null;
-      if (savedLabel) updateSavedLabel();
-      else setText(status, untouched ? message('admin.studioCatalog.unsavedTemplate') : label);
-      setAttr(status, "title", untouched ? message('admin.studioCatalog.unsavedTemplate') : detail);
+      if (untouched) {
+        label = detail = message('admin.studioCatalog.unsavedTemplate');
+      } else if (label?.key === 'editor.status.clean') {
+        detail = message('editor.saveFeedback.detail', {
+          status: { format: 'message', ...label }, detail: { format: 'message', ...detail },
+        });
+        label = message('editor.saveFeedback.saved');
+      }
+      setText(status, label);
+      setAttr(status, "title", detail);
     }
   }
   const markStatus = (key, tone) => renderSaveFeedback({ label: message(key), tone });
@@ -231,6 +235,12 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
         button(message('editor.live.theirs'), 'keep-remote', { 'data-live-choice': '', hidden: true }),
         button(message("editor.interface.useServer"), "server-reload")),
     ];
+    if (creator && canShareTemplate()) {
+      resumePublication = button(message('creator.resumeTemplate'), 'resume-template', {
+        class: 'cs-button', hidden: !pausedPublication,
+      });
+      notices.push(resumePublication);
+    }
     if (design.publishedEdit) {
       const usage = design.contentEdit;
       notices.push(node('p', { class: 'cs-plan-note', role: 'status' },
@@ -255,6 +265,7 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
       publishedReply,
       catalogEditor: Boolean(catalogPath),
       commit,
+      endMerge: () => store.endMerge(),
       upload: uploadPhoto,
       creatorLibrary: !catalogPath && !isGuest && !design.publishedEdit ? creatorLibrary : null,
       exportAsset: !catalogPath && !design.publishedEdit && creator ? exportAsset : null,
@@ -277,7 +288,7 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
       flushSave: safe(flushSave),
       backLabel: message(catalogPath ? 'admin.studioCatalog.backToList' : isGuest ? 'guestDraft.back' : 'editor.actions.studio'),
       publishLabel: canPublish() ? publishLabel() : null,
-      publishTemplate: !catalogPath && !design.publishedEdit && (isGuest || Boolean(creator)),
+      publishTemplate: canShareTemplate(),
       saveLabel: catalogPath ? message('admin.studioCatalog.saveDraft') : isGuest ? message('guestDraft.save') : null,
     });
     main.replaceChildren(node("section", { class: "cs-workspace" }, studio.element));
@@ -530,11 +541,25 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
       if (card.mode === 'invitation') card.replyCard = { ...card.replyCard, enabled: publishedReply };
       else card.event = { ...card.event, reply: publishedReply };
     }
+    const origin = studio;
+    const restore = studio.previewReturn();
+    const positions = [...studio.element.querySelectorAll('.cs-panel__body, .cs-rail, .cs-canvas__view, .cs-canvas__flow, .cs-editor')]
+      .map(node => ({ node, left: node.scrollLeft, top: node.scrollTop }));
+    const sequence = store.sequence;
     closePreview = openCardPreview({
-      document, assetUrl, signal, dialogs,
+      document, assetUrl, signal, dialogs, templateEditor: Boolean(catalogPath),
       sendLabel: !canPublish() ? null : catalogPath || design.publishedEdit ? publishLabel() : undefined,
       onSend: () => void safe(publish)(),
-      onClose: () => { closePreview = null; },
+      onClose: () => {
+        closePreview = null;
+        if (disposed || origin !== studio || store.sequence !== sequence) return;
+        restore();
+        for (const { node, left, top } of positions) {
+          if (!node.isConnected) continue;
+          node.scrollLeft = left;
+          node.scrollTop = top;
+        }
+      },
     });
   }
 
@@ -708,6 +733,7 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
   }
 
   let openingPublication = false;
+  let closePublication;
   async function openTemplatePublication(target, { preview, sale = false } = {}) {
     if (guest) return guest.prompt('community');
     if (!creator || catalogPath || design.publishedEdit || openingPublication) return;
@@ -716,16 +742,29 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
       const { openCreatorIntent } = await import('../features/creator/publication.js');
       if (disposed) return;
       const prepare = async () => {
-        const studioDocument = store.get().document;
-        if (design.source?.kind !== 'blank' || studioDocument.cardStudio.templateId ||
-          ['selectedCardTemplate', 'communityVersion', 'regift', 'derived', 'publishedEdit'].some(key => design.provenance?.[key])) {
-          throw new Error(t('creator.originalOnly'));
-        }
+        if (!canShareTemplate()) throw new Error(t('creator.originalOnly'));
+        const { openDraftPublication } = await import('../features/creator/works.js');
+        if (disposed) return;
         const saved = await flushSave();
         if (session.dirty || session.revision !== saved.revision) throw new Error(t('editor.preflight.changed'));
-        const { openDraftPublication } = await import('../features/creator/works.js');
-        if (!disposed) openDraftPublication(target, { api: creator.api, signal,
-          draft: { id: design.id, revision: saved.revision, title: store.get().title } });
+        if (disposed || !target.isConnected) return;
+        const sequence = store.sequence;
+        closePublication = openDraftPublication(target, { api: creator.api, signal,
+          onClose: () => { closePublication = null; },
+          onCorrect(field, paused) {
+            if (disposed || !canShareTemplate()) return;
+            pausedPublication = paused;
+            resumePublication.hidden = false;
+            // Một bản sửa từ tab khác có thể đã thêm trường này trong khi hộp thoại mở.
+            if (store.sequence !== sequence) return warn(new Error(t('editor.preflight.changed')));
+            studio.addTemplateField(field);
+          },
+          draft: { id: design.id, revision: saved.revision, title: store.get().title,
+            cardStudio: store.get().document.cardStudio, resume: pausedPublication?.edit } });
+        if (closePublication) {
+          pausedPublication = null;
+          resumePublication.hidden = true;
+        }
       };
       await openCreatorIntent({
         trigger: target, signal, access: creator.access, preview,
@@ -773,7 +812,7 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
     if (name === "redo") return store.redo();
     if (name === "retry-save" || name === "save-draft") return flushSave();
     if (name === "preview") return openPreview();
-    if (name === 'publish-template') return openTemplatePublication(target);
+    if (name === 'publish-template' || name === 'resume-template') return openTemplatePublication(target);
     if (name === "publish") return publish();
     if (name === 'keep-local' || name === 'keep-remote')
       return session.resolveOverlap(name === 'keep-local' ? 'local' : 'remote');
@@ -801,6 +840,10 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
     if (!target || !main.contains(target) || target.disabled) return;
     await action(target.dataset.editorAction, target);
   }), { signal });
+  // Mỗi lần vào ô soạn là một bước Hoàn tác, kể cả khi máy chủ lưu giữa lúc gõ.
+  main.addEventListener('focusout', event => {
+    if (event.target.matches?.('[data-editor-field="title"], .cs-panel__body textarea, .cs-panel__body input')) store?.endMerge();
+  }, { signal });
   // Tên thiệp: gộp các lần gõ thành một bước Hoàn tác.
   main.addEventListener("input", safe(event => {
     if (!event.target.matches?.('[data-editor-field="title"]') || !store) return;
@@ -814,14 +857,29 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
       event.target.value = 'invitation';
       return;
     }
-    commit(next => {
-      const card = next.document.cardStudio;
-      card.mode = mode;
-      if (mode === 'invitation') {
-        card.details = { ...createDetails(), layout: 'pages' };
-        (card.event ??= {}).rsvp ??= true;
-      } else delete card.details;
-    }, t('catalog.cardType.label'));
+    try {
+      commit(next => {
+        const card = next.document.cardStudio;
+        if (mode === 'invitation') {
+          card.details = { ...createDetails(), layout: 'pages' };
+          (card.event ??= {}).rsvp ??= true;
+        } else {
+          // Chốt kiểu giấy và chữ đang kế thừa trước khi chuyển trang chi tiết thành trang thiệp thường.
+          for (const page of card.pages ?? []) {
+            if (!page.card) continue;
+            const { detailTheme, mainStyle, ...paper } = pageViewCard(card, page.id);
+            page.card = paper;
+            delete page.detailTheme;
+            delete page.patternOverride;
+            delete page.borderOverride;
+          }
+          delete card.details;
+        }
+        card.mode = mode;
+      }, t('catalog.cardType.label'));
+    } finally {
+      event.target.value = store.get().document.cardStudio.mode;
+    }
   }), { signal });
 
   function hasUnsaved() {
@@ -837,6 +895,8 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
     else markStatus('editor.interface.waitForSave', 'saving');
   }
   function beforeLeave(resume) {
+    if (closePublication && !closePublication()) return false;
+    if (pausedPublication && !pausedPublication.canLeave()) return false;
     if (!hasUnsaved()) return true;
     if (leaveWait && !leaveWait.slow) return false;
     if (leaveWait || !resume || assetPending || publishing || globalThis.navigator.onLine === false ||
@@ -873,7 +933,7 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
     return false;
   }
   globalThis.addEventListener("beforeunload", event => {
-    if (!hasUnsaved()) return;
+    if (!hasUnsaved() && !pausedPublication?.changed) return;
     if (leaveWait) {
       cancelLeaveWait();
       renderSaveFeedback(describeSaveFeedback(session, message));
@@ -961,6 +1021,12 @@ export function mountDesigner(main, { id = null, cardSet = null, creatorLibrary 
     } else {
       if (!["greeting", "invitation"].includes(cardMode)) cardMode = await chooseCardMode();
       if (disposed || !cardMode) return;
+      // Link mở trực tiếp từ Khám phá có thể thiếu loại thiệp. Sau khi chọn, Admin
+      // cũng vào trình soạn mẫu như khi chọn loại qua hộp thoại trên trang Khám phá.
+      if (isAdmin && !guestIntent) {
+        navigate(templateHref(cardMode, cardSet), { replace: true });
+        return;
+      }
       main.replaceChildren(node("section", { class: "editor-loading", role: "status" }, message("editor.loading")));
       await create();
     }

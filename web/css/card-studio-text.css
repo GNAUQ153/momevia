@@ -1,0 +1,19 @@
+/* Ô nhập giữ nguyên cỡ chữ để đọc và sửa từng dòng trong khung. */
+.cs-editor .cs-el__text:has(> .cs-el__edit) {
+  justify-content: safe center;
+}
+
+.cs-editor .cs-el__edit {
+  min-height: 0;
+  max-height: 100%;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.cs-el__text[data-fitted] {
+  overflow: clip;
+}
+
+.cs-studio:not(:has(.cs-editor .cs-el.is-selected .cs-el__text[data-fitted])) .cs-text-fit-hint {
+  display: none;
+}

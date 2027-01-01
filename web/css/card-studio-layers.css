@@ -1,0 +1,221 @@
+/* Bảng lớp và ảnh thu nhỏ của trang chỉ nằm trong Studio. */
+.cs-content-layers .cs-layer[data-layer-id] {
+  gap: 2px;
+  min-width: 0;
+  padding-block: 3px;
+}
+
+.cs-content-layers .cs-layer__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-block: 4px;
+}
+
+.cs-layer-caption {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cs-layer-preview {
+  display: grid;
+  flex: 0 0 34px;
+  height: 34px;
+  place-items: center;
+  overflow: hidden;
+  color: var(--cs-ink);
+  background: var(--cs-accent-soft);
+  border-radius: 8px;
+  font-size: 17px;
+}
+
+.cs-layer-preview img,
+.cs-layer-preview .cs-sticker {
+  width: 34px;
+  height: 34px;
+  object-fit: cover;
+}
+
+.cs-layer-rename {
+  flex: 1;
+  min-width: 0;
+  min-height: 40px;
+  border: 1px solid var(--cs-focus);
+  border-radius: 7px;
+  color: var(--cs-ink);
+  background: var(--cs-paper);
+  font-size: 16px;
+}
+
+.cs-layer-grip {
+  display: grid;
+  flex: 0 0 28px;
+  height: 44px;
+  place-items: center;
+  color: var(--cs-muted);
+}
+
+.cs-layer:not([data-fixed]) .cs-layer-grip {
+  touch-action: none;
+  cursor: grab;
+}
+
+/* Bảng bên hẹp khi xoay ngang: để tên lớp và ảnh mẫu trên hàng riêng.
+   Tay kéo vẫn ở cạnh trái, các nút thao tác nằm ngay dưới tên. */
+@container cs-panel (max-width: 294px) {
+  .cs-content-layers .cs-layer[data-layer-id] {
+    display: grid;
+    grid-template-columns: 36px repeat(3, minmax(0, 1fr));
+    row-gap: 0;
+  }
+
+  .cs-content-layers .cs-layer-grip {
+    grid-row: 1 / 3;
+    height: 100%;
+  }
+
+  .cs-content-layers :is(.cs-layer__name, .cs-layer-rename) {
+    grid-column: 2 / -1;
+  }
+
+  .cs-content-layers .cs-icon-button {
+    justify-self: center;
+  }
+}
+
+.cs-content-layers .is-moving,
+.cs-card-pages__page.is-moving,
+.cs-page-chip.is-moving {
+  cursor: grabbing;
+  opacity: .55;
+}
+
+.cs-content-layers [data-drop="before"] {
+  box-shadow: inset 0 3px var(--cs-focus);
+}
+
+.cs-content-layers [data-drop="after"] {
+  box-shadow: inset 0 -3px var(--cs-focus);
+}
+
+.cs-card-pages__page,
+.cs-page-chip.is-custom {
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+:is(.cs-card-pages__page, .cs-page-chip)[data-drop="before"] {
+  box-shadow: -3px 0 var(--cs-focus);
+}
+
+:is(.cs-card-pages__page, .cs-page-chip)[data-drop="after"] {
+  box-shadow: 3px 0 var(--cs-focus);
+}
+
+.cs-pages-overview:not([hidden]) {
+  display: contents;
+}
+
+.cs-pages-overview__toggle,
+.cs-pages-duplicate {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: var(--cs-paper);
+  border: 1px solid var(--cs-line);
+  border-radius: 10px;
+  color: var(--cs-ink);
+  cursor: pointer;
+}
+
+.cs-pages-duplicate:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.cs-pages-overview__grid:popover-open {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+  gap: 10px;
+  align-items: stretch;
+  width: min(534px, 100vw - 24px);
+  max-height: calc(100dvh - 48px);
+  padding: 14px;
+  border: 1px solid var(--cs-line);
+  border-radius: 16px;
+  background: var(--mode-panel, #fff);
+  color: var(--mode-text, #382b45);
+  box-shadow: 0 14px 44px #28143238;
+}
+
+.cs-pages-overview__page {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+  align-content: start;
+  padding: 8px;
+  border: 1px solid var(--cs-line);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.cs-pages-overview__page[aria-current="page"],
+.cs-pages-overview__page:hover,
+.cs-pages-overview__toggle:hover,
+.cs-pages-duplicate:enabled:hover {
+  border-color: var(--cs-focus);
+  background: var(--cs-accent-soft);
+}
+
+.cs-pages-overview__preview {
+  display: block;
+  position: relative;
+  width: 96px;
+  height: 135px;
+  overflow: hidden;
+  border-radius: 4px;
+  box-shadow: 0 2px 8px #2b163228;
+}
+
+.cs-pages-overview__preview .cs-card {
+  position: absolute;
+  inset: 0;
+  transform: scale(.16);
+}
+
+@media (max-width: 1280px) {
+  .cs-card-pages .cs-card-pages__label {
+    display: none;
+  }
+
+  .cs-card-pages :is(.cs-card-pages__add, .cs-card-pages__more) {
+    padding-inline: 10px;
+  }
+}
+
+@media (min-width: 861px) and (max-width: 1040px), (max-height: 500px) and (orientation: landscape) {
+  .cs-card-pages .cs-pages-duplicate {
+    display: none;
+  }
+
+  .cs-card-pages {
+    gap: 4px;
+    padding-inline-start: 6px;
+  }
+}
+
+@media (max-width: 860px) and (min-height: 501px) {
+  .cs-studio[data-tab="card-stickers"] .cs-card-pages :is(.cs-pages-duplicate, .cs-pages-overview__toggle) {
+    display: none;
+  }
+}

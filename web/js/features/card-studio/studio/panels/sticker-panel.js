@@ -1,13 +1,16 @@
 import { currentLocale, t } from '../../../../core/i18n.js';
-import { CARD_LIMITS, CARD_CHOICES, STICKERS, STICKER_THEMES, stickerById, STICKER_ITEM_LIMITS, studioStickerReference, UPLOADED_STICKER } from '../../../../shared/card-studio/index.js';
+import { CARD_LIMITS, CARD_CHOICES, STICKERS, STICKER_THEMES, enclosedStickerKeys, itemRotation, stickerById, STICKER_ITEM_LIMITS, studioStickerReference, UPLOADED_STICKER } from '../../../../shared/card-studio/index.js';
 import { envelopeSurfaceStickers } from '../../../../shared/card-studio/templates.js';
+import { packagingPreset } from '../../../../shared/card-studio/packaging.js';
+import { exteriorExposed, onFlap } from '../../render/envelope.js';
+import { canDetach, supportsPlacement } from '../editing/sticker-transfer.js';
 import { html } from '../../render/paint.js';
 import { renderSticker } from '../../render/sticker.js';
 import { button, canRefresh, section, selectField, slider, swatches, textInput, toggle, transparencySlider } from '../controls.js';
 import { selectControl } from '../../../../ui/select.js';
 import { createButton, createTextControl } from '../../../../ui/controls.js';
 import { icon } from '../icons.js';
-import { iconButton, palette, folded, searchable, planBadge, planNote, itemSetting } from './panel-controls.js';
+import { iconButton, palette, folded, searchable, planBadge, planNote } from './panel-controls.js';
 import { assetDownload, editUploadedSticker } from './surface-control.js';
 import { CREATOR_IMAGE_TYPES, editCreatorImage, STUDIO_IMAGE_INPUT_BYTES } from '../../../creator/image-editor.js';
 
@@ -147,8 +150,15 @@ function stickerList(api, set, target) {
   let rowKey;
   let loopControls = [];
   set.add({ node: list, update(design) {
-    const items = target === 'envelope' ? envelopeSurfaceStickers(design) : [];
-    const nextKey = JSON.stringify(items.map(item => [item.id, item.hidden, item.props.sticker, item.props.animate, item.props.flipX, item.props.photoAssetIds, item.props.videoAssetId]));
+    const open = target === 'envelope' && api.insideEnvelope?.();
+    const items = target === 'envelope' ? envelopeSurfaceStickers(design, undefined, open) : [];
+    const { delivery, packaging, shape } = design.envelope;
+    const both = open && exteriorExposed(packagingPreset(packaging)?.kind);
+    if (both) {
+      const outside = envelopeSurfaceStickers(design);
+      items.push(...outside.filter(item => packaging || delivery === 'red-packet' || !onFlap(shape, item)));
+    }
+    const nextKey = JSON.stringify(items.map(item => [item.id, both, item.surface, item.hidden, item.props.sticker, item.props.animate, item.props.flipX, item.props.photoAssetIds, item.props.videoAssetId]));
     if (rowKey === nextKey) {
       for (const control of loopControls) control.update(design);
       return;
@@ -157,7 +167,8 @@ function stickerList(api, set, target) {
     loopControls = [];
     list.replaceChildren(...items.map(model => {
       const row = html('li', 'cs-layer');
-      row.append(html('span', 'cs-layer__name', stickerName(api, model.props.sticker)),
+      const side = both ? t(model.surface === 'inside' ? 'cardStudio.sticker.inside' : 'cardStudio.sticker.outside') + ' · ' : '';
+      row.append(html('span', 'cs-layer__name', side + stickerName(api, model.props.sticker)),
         iconButton(model.hidden ? 'eye' : 'eye', t(model.hidden ? 'cardStudio.layer.show' : 'cardStudio.layer.hide'), () =>
           api.update(next => { const item = next.envelope.stickers.find(entry => entry.id === model.id); item.hidden = !item.hidden; }, t('cardStudio.history.sticker'))),
         iconButton('trash', t('cardStudio.layer.delete'), () => api.removeEnvelopeSticker(model.id)));
@@ -184,8 +195,19 @@ function stickerList(api, set, target) {
       opacity.update(design);
       loopControls.push(tint, opacity);
       settings.push(opacity.node, folded('cardStudio.sticker.tint', tint.node));
-      if (model.props.sticker === UPLOADED_STICKER && api.creatorLibrary)
-        settings.unshift(editUploadedSticker(api, model, 'envelope'));
+      if (model.props.sticker === UPLOADED_STICKER) {
+        const angle = slider({ label: t('cardStudio.element.rotation'), min: -180, max: 180,
+          read: design => design.envelope.stickers.find(item => item.id === model.id)?.rotation ?? 0,
+          write: value => api.update(design => {
+            const item = design.envelope.stickers.find(entry => entry.id === model.id);
+            if (item) item.rotation = value;
+          }, t('cardStudio.history.sticker'), { merge: model.id + '.rotation' }),
+          format: value => Math.round(value) + '°' });
+        angle.update(design);
+        loopControls.push(angle);
+        settings.unshift(angle.node);
+        if (api.creatorLibrary) settings.unshift(editUploadedSticker(api, model, 'envelope'));
+      }
       if (sticker?.themes?.includes('geometry')) {
         const colors = ['color', 'accent'].map(key => swatches({
           label: t('cardStudio.sticker.' + key), colors: palette(), custom: t('cardStudio.color.custom'),
@@ -221,6 +243,9 @@ function stickerList(api, set, target) {
           photos.update(design);
           settings.push(photos.node);
         }
+      }
+      if (canDetach(model, api.catalogStickers)) {
+        settings.push(button(t('cardStudio.sticker.toItem'), () => api.detachDecoration(model.id), { icon: icon('items', 16) }));
       }
       const wrapper = html('li', 'cs-sticker-layer', html('div', row.className, ...row.children), ...settings);
       wrapper.classList.toggle('cs-camera-layer', model.props.sticker === 'instant-print');
@@ -574,36 +599,107 @@ function stickerLibrary(api, set, target, onPick = (id, assetId) => api.addStick
     target === 'envelope' ? section(t('cardStudio.envelope.stickers'), stickerList(api, set, 'envelope')) : null];
 }
 
-function stickersPanel(api, set) {
-  const stickerIdOf = design => stickerById(design.items.sticker?.stickerId)?.id ?? null;
-  const current = html('div', 'cs-enclosed-sticker');
-  const remove = iconButton('trash', t('cardStudio.packet.remove'), () => api.setItem('sticker', null));
+export function enclosedStickerName(api, items, key, keys) {
+  return t('cardStudio.packet.stickerNumber', { name: stickerName(api, items[key].stickerId), number: keys.indexOf(key) + 1 });
+}
+
+function enclosedStickerList(api) {
+  const list = html('div', 'cs-enclosed-sticker-list');
+  list.setAttribute('role', 'group');
+  list.setAttribute('aria-label', t('cardStudio.packet.sticker'));
   let previous;
+  return { node: list, update({ items }) {
+    const keys = enclosedStickerKeys(items);
+    list.hidden = keys.length < 2;
+    // Giữ nguyên nút đang focus khi chuyển lựa chọn hoặc sửa ghi chú. Hình thu nhỏ luôn
+    // đủ rõ để chọn lại cả sticker đã chỉnh về trong suốt.
+    const signature = JSON.stringify(keys.map(key => {
+      const { stickerId, assetId, tint, flipX } = items[key];
+      return [key, stickerId, assetId, tint, flipX];
+    }));
+    if (signature !== previous) {
+      previous = signature;
+      const focused = list.contains(document.activeElement);
+      list.replaceChildren(...(list.hidden ? [] : keys.map(key => {
+        const item = items[key];
+        const name = enclosedStickerName(api, items, key, keys);
+        const art = renderSticker(item.stickerId, { ...item, opacity: 100, animate: false }, api.assetUrl);
+        const choice = createButton({ class: 'cs-enclosed-sticker-choice', 'data-enclosed-sticker-key': key,
+          title: name, 'aria-label': name }, art);
+        choice.addEventListener('click', () => api.selectEnclosedSticker(key));
+        return choice;
+      })));
+      if (focused) [...list.children].find(node => node.dataset.enclosedStickerKey === api.enclosedStickerKey())?.focus({ preventScroll: true });
+    }
+    const active = api.enclosedStickerKey();
+    for (const node of list.children) node.setAttribute('aria-pressed', String(node.dataset.enclosedStickerKey === active));
+  } };
+}
+
+function stickersPanel(api, set) {
+  const selected = design => design.items[api.enclosedStickerKey()];
+  const change = field => value => {
+    const key = api.enclosedStickerKey();
+    if (key) api.patchItem(key, { [field]: value }, { merge: key + '.' + field });
+  };
+  const setting = control => set.add({ node: control.node, update(design) {
+    control.update(design);
+    control.node.hidden = !selected(design);
+  } });
+  const choices = enclosedStickerList(api);
+  const current = html('div', 'cs-enclosed-sticker');
+  current.tabIndex = -1;
+  const add = (id, assetId) => {
+    const before = api.enclosedStickerKey();
+    api.addEnclosedSticker(id, assetId);
+    if (before === api.enclosedStickerKey() || !current.isConnected) return;
+    // Thư viện nằm dưới các công cụ. Đưa hình vừa thêm vào tầm nhìn, giữ bộ lọc và ô tìm kiếm.
+    const panel = current.closest('.cs-panel__body');
+    if (panel) panel.scrollTop = 0;
+    const active = choices.node.querySelector('[aria-pressed="true"]') ?? current;
+    active.focus({ preventScroll: true });
+    active.scrollIntoView({ block: 'nearest' });
+  };
+  const remove = iconButton('trash', t('cardStudio.packet.remove'), () => {
+    const key = api.enclosedStickerKey();
+    if (key) api.setItem(key, null);
+  });
+  let previous;
+  const placement = html('div', 'cs-button-row cs-sticker-placement',
+    button(t('cardStudio.sticker.toDecor'), () => api.attachDecoration(true)),
+    button(t('cardStudio.sticker.toOutside'), () => api.attachDecoration(false)));
   return [section(t('cardStudio.packet.sticker'),
+    set.add(choices),
     set.add({ node: current, update(design) {
-      const id = stickerIdOf(design);
-      const key = JSON.stringify([id, design.items.sticker?.assetId, design.items.sticker?.tint, design.items.sticker?.opacity]);
-      if (key === previous) return;
-      previous = key;
-      current.replaceChildren(...(id ? [renderSticker(id, design.items.sticker, api.assetUrl), html('span', '', stickerName(api, id)), remove].filter(Boolean)
+      const key = api.enclosedStickerKey();
+      const item = design.items[key];
+      const id = item?.stickerId;
+      if (id === UPLOADED_STICKER) current.style.setProperty('--item-angle', itemRotation(design.items, key) + 'deg');
+      else current.style.removeProperty('--item-angle');
+      const signature = JSON.stringify([key, id, item?.assetId, item?.tint, item?.opacity, item?.animate, item?.flipX]);
+      if (signature === previous) return;
+      previous = signature;
+      current.replaceChildren(...(id ? [renderSticker(id, item, api.assetUrl), html('span', '', stickerName(api, id)), remove].filter(Boolean)
         : [html('span', '', t('cardStudio.packet.noSticker'))]));
     } }),
-    itemSetting(set, 'sticker', transparencySlider(design => design.items.sticker?.opacity,
-      opacity => api.patchItem('sticker', { opacity }, { merge: 'sticker.opacity' }))),
-    itemSetting(set, 'sticker', stickerTintControl(design => design.items.sticker?.tint,
-      value => api.patchItem('sticker', { tint: value }, { merge: 'sticker.tint' }))),
-    itemSetting(set, 'sticker', slider({ label: t('cardStudio.packet.stickerSize'),
+    setting(transparencySlider(design => selected(design)?.opacity, change('opacity'))),
+    setting(stickerTintControl(design => selected(design)?.tint, change('tint'))),
+    setting(slider({ label: t('cardStudio.packet.stickerSize'),
       min: STICKER_ITEM_LIMITS.minSize, max: STICKER_ITEM_LIMITS.maxSize,
-      read: design => design.items.sticker?.size ?? 100, format: size => size + '%',
-      write: size => api.patchItem('sticker', { size }, { merge: 'sticker.size' }) })),
-    itemSetting(set, 'sticker', textInput({ label: t('cardStudio.packet.stickerNote'),
-      max: STICKER_ITEM_LIMITS.note, multiline: true, read: design => design.items.sticker?.note ?? '',
-      write: note => api.patchItem('sticker', { note }, { merge: 'sticker.note' }) })),
-    itemSetting(set, 'sticker', toggle({ label: t('cardStudio.sticker.animate'), read: design => design.items.sticker?.animate ?? Boolean(stickerById(design.items.sticker?.stickerId)?.motion),
-      write: animate => api.patchItem('sticker', { animate }) })),
-    itemSetting(set, 'sticker', toggle({ label: t('cardStudio.sticker.flipX'),
-      read: design => design.items.sticker?.flipX ?? false, write: flipX => api.patchItem('sticker', { flipX }) }))),
-    set.add(stickerPicker(api, 'insert', (stickerId, assetId) => api.setItem('sticker', { kind: 'sticker', stickerId, ...(assetId ? { assetId } : {}) }), () => stickerIdOf(api.design())))];
+      read: design => selected(design)?.size ?? 100, format: size => size + '%', write: change('size') })),
+    setting(textInput({ label: t('cardStudio.packet.stickerNote'),
+      max: STICKER_ITEM_LIMITS.note, multiline: true, read: design => selected(design)?.note ?? '', write: change('note') })),
+    set.add({ node: placement, update(design) {
+      const item = selected(design);
+      placement.hidden = !item || !supportsPlacement(item.stickerId, 'envelope', api.catalogStickers);
+    } }),
+    setting(toggle({ label: t('cardStudio.sticker.animate'), read: design => {
+      const item = selected(design);
+      return item?.animate ?? Boolean(stickerById(item?.stickerId)?.motion);
+    }, write: change('animate') })),
+    setting(toggle({ label: t('cardStudio.sticker.flipX'),
+      read: design => selected(design)?.flipX ?? false, write: change('flipX') }))),
+    set.add(stickerPicker(api, 'insert', add, () => selected(api.design())?.stickerId))];
 }
 
 export { decorPanel, stickerLibrary, stickersPanel, stickerTintControl, loopControl, printPhotoControl, framePhotoControl };

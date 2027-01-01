@@ -28,7 +28,7 @@ function deviceButton(device, symbol, pressed) {
  * sendLabel = null: bản nháp không gửi được (tài khoản quản trị), không có nút Gửi.
  * @returns {() => void} đóng hộp thoại
  */
-export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, onClose, sendLabel = message('editor.preview.send'), catalogPreview }) {
+export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, onClose, sendLabel = message('editor.preview.send'), catalogPreview, templateEditor = false }) {
   const view = globalThis.window;
   const compact = view?.matchMedia?.('(max-width: 720px)').matches ?? false;
   const host = node('div', { class: 'cs-preview__player' });
@@ -62,6 +62,7 @@ export function openCardPreview({ document, assetUrl, signal, dialogs, onSend, o
   node('div', { class: 'cs-preview__stage' },
     node('div', { class: 'cs-preview__frame' }, scroller)),
   node('p', { class: 'cs-preview__note' }, message(catalogPreview ? 'catalog.detail.previewNote'
+    : templateEditor ? 'cardStudio.preview.templateNote'
     : invitation ? 'cardStudio.preview.noteInvitation' : 'cardStudio.preview.note')));
   globalThis.document.body.append(dialog);
   dialogs?.add(dialog);

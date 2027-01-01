@@ -31,6 +31,13 @@ function choose({ dialogs, signal }, title, choices, detail) {
     const dialog = node('dialog', { class: 'editor-preview-dialog cs-step-dialog', 'aria-labelledby': 'cs-step-title' },
       node('h2', { id: 'cs-step-title' }, message(title)),
       detail ? node('p', {}, detail) : null);
+    if (title === 'editor.guide.title') {
+      dialog.append(node('details', { class: 'cs-settings-fold' },
+        node('summary', {}, message('cardStudio.tools.tips')),
+        node('p', {}, message('cardStudio.tools.pick')),
+        node('p', {}, message('cardStudio.tools.snap')),
+        node('p', {}, message('cardStudio.tools.zoom'))));
+    }
     for (const [value, label, hint] of choices) {
       const button = node('button', { type: 'button', 'data-step': value },
         node('strong', {}, message(label)), hint ? node('span', {}, message(hint)) : null);

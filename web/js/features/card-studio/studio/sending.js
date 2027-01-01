@@ -1,5 +1,6 @@
 import { cardPages, elementId, pageCard } from '../../../shared/card-studio/model.js';
 import { cardText } from '../card-text.js';
+import { placeNewLayers } from './editing/paper-bounds.js';
 
 // Chỉ điền bố cục khi bắt đầu từ giấy trắng. Ba lớp này vẫn là lớp chữ thường,
 // có thể kéo, sửa kiểu, bỏ liên kết hoặc xoá bằng công cụ hiện có.
@@ -14,7 +15,7 @@ export function addBlankCardText(design, preferredFont) {
     id: elementId(), type: 'text', x: 50, y, width: 500, height, rotation: 0,
     props: { binding, text: '', font: preferredFont(font), size, color: card.borderColor, align: 'center', lineHeight: 1.3 },
   }));
-  if (layers.every(layer => layer.props.font)) card.elements.push(...layers);
+  if (layers.every(layer => layer.props.font)) card.elements.push(...(card.paperLayout ? placeNewLayers(card, layers) : layers));
 }
 
 export function emptyMainCard(document) {

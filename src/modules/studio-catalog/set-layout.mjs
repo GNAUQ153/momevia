@@ -20,6 +20,7 @@ export function setLayoutFromDraft(source, selectableStickers) {
       return [{ ...style, props: { ...props, assetId: null } }];
     }
     if (type !== 'sticker') return [];
+    if (item.surface === 'inside') style.surface = 'inside';
     const { sticker: originalSticker, photoAssetIds: _photos, videoAssetId: _video, ...props } = sourceProps;
     const sticker = visibleSticker(originalSticker);
     return sticker ? [{ ...style, props: { ...props, sticker } }] : [];
@@ -33,9 +34,11 @@ export function setLayoutFromDraft(source, selectableStickers) {
     openEffect: { ...draft.openEffect }, background: { ...draft.background },
     ...(draft.backgroundEffect && { backgroundEffect: structuredClone(draft.backgroundEffect) }),
     card: card(draft.card),
-    items: { card: { kind: 'card', enabled: true, ...(draft.items.card.pageMode && { pageMode: draft.items.card.pageMode }) } },
+    items: { card: { kind: 'card', enabled: true, ...(draft.items.card.pageMode && { pageMode: draft.items.card.pageMode }),
+      ...(draft.items.card.packagePosition && { packagePosition: { ...draft.items.card.packagePosition } }) } },
     event: {},
   };
+  delete layout.envelope.packetTitle;
   if (draft.pages) layout.pages = cardPages(draft).map(page => ({
     ...(page.id === 'main' ? { id: 'main', title: '' } : { id: id(), title: '', card: card(page.card) }),
     ...(page.transition && { transition: page.transition }),

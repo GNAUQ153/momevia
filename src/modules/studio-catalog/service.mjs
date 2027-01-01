@@ -1,5 +1,6 @@
 import { cardStickerUses, STICKER_IDS, stickerById, studioStickerMedia, studioStickerRef, studioStickerReference } from '../../../web/js/shared/card-studio/index.js';
 import { cardResourceUses } from '../../../web/js/shared/card-studio/managed-resources.js';
+import { stripLayerNames } from '../../../web/js/shared/card-studio/model.js';
 import { retiredReferenceStickers } from '../../../web/js/shared/card-studio/reference-stickers.js';
 import { isRetiredPrint } from '../../../web/js/shared/card-studio/media/paper-prints.js';
 import { dataPath } from '../../shared/paths.mjs';
@@ -492,7 +493,9 @@ export function createStudioCatalog({
             if (!topic?.visible) missing.push(topicId);
           }
           if (missing.length) throw catalogError(422, 'STUDIO_CATALOG_TOPIC_UNAVAILABLE', { items: missing.join(', ') });
-          return { patch: { published: current.draft, publishedRevision: expectedRevision + 1, visible: true }, action: actions[command], reason };
+          const published = structuredClone(current.draft);
+          if (kind === 'set' && published.definition?.document) stripLayerNames(published.definition.document);
+          return { patch: { published, publishedRevision: expectedRevision + 1, visible: true }, action: actions[command], reason };
         }
         if (current.publishedRevision == null || current.visible === (command === 'restore'))
           throw catalogError(409, 'STUDIO_CATALOG_TRANSITION_CONFLICT');

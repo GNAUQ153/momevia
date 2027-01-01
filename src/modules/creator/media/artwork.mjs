@@ -7,7 +7,7 @@ import { localizedError } from '../../../shared/http.mjs';
 import { requireAdminPermission } from '../../admin-audit/index.mjs';
 import { fields, uuid } from '../../designs/errors.mjs';
 import { eligibleImageIds, copyArtwork } from './attachments.mjs';
-import { claimedByAnother, normalizeImage, processCreatorImage, storeBytes, verifiedBytes } from './assets.mjs';
+import { claimedByAnother, isDraftUpload, normalizeImage, processCreatorImage, storeBytes, verifiedBytes } from './assets.mjs';
 
 const dir = () => dataPath('designs', 'creator-artwork');
 const missing = () => localizedError(404, 'errors.notFound');
@@ -27,9 +27,18 @@ export function effectPreview(document) {
   return { assetId, frameDelays, frameSpeed };
 }
 
-export function artworkView(state, actor, design) {
+export async function draftArtworkIds(designs, actor, design) {
   if (actor.sub !== design.ownerId) throw missing();
-  const images = eligibleImageIds(design.document.cardStudio).map(assetId => {
+  const ids = eligibleImageIds(design.document.cardStudio);
+  if (!ids.length) return [];
+  const assets = await designs.repository.draftImages(actor.sub, design.id, ids);
+  const uploaded = new Set(assets.filter(asset => isDraftUpload(asset, design)).map(asset => asset.id));
+  return ids.filter(id => uploaded.has(id));
+}
+
+export function artworkView(state, actor, design, ids) {
+  if (actor.sub !== design.ownerId) throw missing();
+  const images = ids.map(assetId => {
     const row = state.artworks.find(a => a.ownerId === actor.sub && a.designId === design.id && a.assetId === assetId);
     const effect = effectPreview(design.document);
     return { assetId, id: row?.id, status: row?.status || 'private', reason: row?.reason,
@@ -44,7 +53,7 @@ export async function prepareArtwork(designs, actor, design, input) {
   if (design.ownerId !== actor.sub || !eligibleImageIds(design.document.cardStudio).includes(input.assetId)) throw missing();
   if (input.designRevision !== design.revision) throw conflict();
   const asset = await designs.repository.getAsset(actor.sub, uuid(input.assetId));
-  if (!asset || asset.status !== 'ready' || asset.ownerId !== actor.sub || asset.designId !== design.id ||
+  if (!asset || asset.status !== 'ready' || !isDraftUpload(asset, design) ||
       (asset.mediaKind && asset.mediaKind !== 'image')) throw forbidden();
   const preview = effectPreview(design.document);
   const effect = preview?.assetId === asset.id

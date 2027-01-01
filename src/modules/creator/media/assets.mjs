@@ -285,6 +285,12 @@ async function uploadedMedia(designs, asset, kind, req) {
   return bytes;
 }
 
+// Ảnh sao chép từ bộ mẫu có cùng thời điểm tạo với bản nháp.
+export function isDraftUpload(asset, origin) {
+  return Boolean(origin && origin.ownerId === asset.ownerId && origin.id === asset.designId &&
+    Date.parse(asset.createdAt) > Date.parse(origin.createdAt) && !origin.provenance?.artworkIds?.includes(asset.id));
+}
+
 export async function downloadDesignAsset({ designs, store, flags, actor, req, designId, id, expectedRevision }) {
   requirePersonalAssets(actor, flags);
   uuid(id, 'assetId');
@@ -302,8 +308,7 @@ export async function downloadDesignAsset({ designs, store, flags, actor, req, d
   // community imports are created with the source draft, never as a later owner upload.
   const origin = asset.designId === design.id ? design :
     await designs.repository.get(actor.sub, asset.designId, { includeArchived: true });
-  if (!origin || origin.ownerId !== actor.sub || origin.id !== asset.designId ||
-      !(Date.parse(asset.createdAt) > Date.parse(origin.createdAt)) || origin.provenance?.artworkIds?.includes(id)) restricted();
+  if (!isDraftUpload(asset, origin)) restricted();
   const bytes = await uploadedMedia(designs, asset, ref.kind, req);
   const effect = cardStudio.backgroundEffect?.assetId === id ? cardStudio.backgroundEffect : null;
   const output = ref.kind === 'image' ? await designImage(bytes, asset, effect) : { bytes, mime: asset.mime };

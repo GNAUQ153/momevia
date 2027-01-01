@@ -6,7 +6,7 @@ import { t } from "../../core/i18n.js";
 
 const networkRetryDelays = [5000, 15000, 30000];
 
-// Every pending request is retained verbatim until acknowledged, including a lost ACK.
+// Keep an uncertain request verbatim for replay. A validation rejection is definitive.
 export function createSaveSession({
   design,
   store,
@@ -204,7 +204,7 @@ export function createSaveSession({
     }
     recovery();
     /* phase62b: preserve offline/conflict state */
-    if (["conflict", "session-expired", "offline", "error"].includes(status)) {
+    if (["conflict", "session-expired", "offline"].includes(status) || (status === 'error' && pending)) {
       setStatus(status);
       return;
     }
@@ -283,6 +283,24 @@ export function createSaveSession({
       } catch (error) {
         if (disposed) throw error;
         clearTimeout(timer);
+        if (error.status === 422) {
+          // The server rejected this snapshot. A corrected draft needs a fresh mutation ID,
+          // including when the author made the correction while this request was in flight.
+          pending = null;
+          networkRetries = 0;
+          if (dirty()) recovery();
+          else clearTabRecovery();
+          if (!live && latestOtherRevision > revision) {
+            const conflict = otherTabConflict();
+            setStatus('conflict', conflict);
+            throw conflict;
+          }
+          if (snapshot !== JSON.stringify(store.get())) {
+            setStatus(dirty() ? 'dirty' : 'clean');
+            schedule();
+          } else setStatus('error', error);
+          throw error;
+        }
         if (live && error.code === 'REVISION_CONFLICT' && rebases++ < 3) {
           try {
             const remote = await live.load();

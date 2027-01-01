@@ -149,6 +149,11 @@ export class JsonDesignRepository {
     });
   }
   async getAsset(ownerId, id) { const asset = this.read().assets[id]; return asset?.ownerId === ownerId ? clone(asset) : null; }
+  async draftImages(ownerId, designId, ids) {
+    const { assets } = this.read();
+    return ids.map(id => assets[id]).filter(asset => asset?.ownerId === ownerId && asset.designId === designId &&
+      asset.status === 'ready' && (asset.mediaKind ?? 'image') === 'image').map(clone);
+  }
   async publish(ownerId, request, requestHash, build) {
     return this.change(async state => {
       const key = `${ownerId}:${request.idempotencyKey}`;

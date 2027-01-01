@@ -53,6 +53,9 @@
 }
 .cs-preview h2 {
   margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--preview-ink);
   font-family: var(--font-serif);
   font-size: clamp(1.25rem, 1.1rem + .6vw, 1.625rem);
@@ -235,8 +238,8 @@
   .cs-preview__head {
     position: relative;
     grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
-    padding: 12px 66px 12px 14px;
+    gap: 6px;
+    padding: 8px 62px 8px 10px;
   }
   .cs-preview__devices {
     display: none;
@@ -248,11 +251,13 @@
   .cs-preview__send {
     flex: 1 1 0;
     justify-content: center;
+    padding-inline: 10px;
+    gap: 6px;
   }
   .cs-preview .cs-preview__close {
     position: absolute;
-    top: 12px;
-    right: 14px;
+    top: 8px;
+    right: 10px;
   }
   .cs-preview[data-device] .cs-preview__frame {
     width: 100%;
@@ -268,7 +273,51 @@
     border-radius: 16px;
   }
   .cs-preview__stage {
-    padding: 10px;
+    padding: 6px;
+  }
+}
+@media (max-width: 720px), (max-height: 500px) {
+  .cs-preview__note {
+    padding: 6px 12px;
+    line-height: 1.35;
+  }
+}
+/* Điện thoại nằm ngang cần dành chiều cao cho thiệp và thao tác mở. */
+@media (max-height: 500px) and (min-width: 480px) {
+  .cs-preview {
+    width: 100vw;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .cs-preview__head {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 8px;
+    padding: 6px 10px;
+  }
+  .cs-preview__heading {
+    grid-column: auto;
+  }
+  .cs-preview__kicker {
+    display: none;
+  }
+  .cs-preview h2 {
+    font-size: 1rem;
+  }
+  .cs-preview__actions {
+    margin-right: 0;
+    grid-column: 3;
+  }
+  .cs-preview__restart,
+  .cs-preview__send {
+    flex: none;
+    padding-inline: 10px;
+  }
+  .cs-preview .cs-preview__close {
+    position: static;
+  }
+  .cs-preview__stage {
+    padding: 4px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

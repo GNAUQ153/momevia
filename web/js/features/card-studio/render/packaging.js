@@ -1,6 +1,8 @@
 import { t } from '../../../core/i18n.js';
 import { PACKAGING_OPENINGS } from '../../../shared/card-studio/packaging.js';
 import { html } from './paint.js';
+import { mountScrollDepth, paintScrollDepth } from './scroll-depth.js';
+import { packageProfile } from './package-profile.js';
 
 const PARTS = {
   box: ['base', 'lid', 'ribbon-v', 'ribbon-loose', 'bow', 'tail-left', 'tail-right', 'loop-left', 'loop-right', 'knot'],
@@ -30,6 +32,7 @@ const BOX_RIBBON_TOP = 38;
 const BOX_ASPECT = 1.5;
 const SCROLL_TRAVEL = PACKAGING_OPENINGS.scroll.travel * 200 / 3;
 const drawerDistance = progress => Math.min(1, progress) * PACKAGING_OPENINGS.drawer.travel * 100;
+const drawerTransform = progress => `translateX(${drawerDistance(progress)}cqw)`;
 
 function scrollDistance(progress) {
   return Math.min(1, progress) * SCROLL_TRAVEL;
@@ -69,7 +72,7 @@ const MOVEMENT = {
     const lid = between(p, BOX_LID_START, 1);
     const freeRibbon = release * (1 - between(slip, .82, 1));
     return {
-      lid: [`rotateX(${-127 * lid}deg)`],
+      lid: [`rotateX(${127 * lid}deg)`],
       'ribbon-v': ['', 1 - release],
       'ribbon-loose': ['', freeRibbon, freeRibbon ? looseRibbon(slip) : undefined],
       bow: [`translateY(${-2 * loosen}cqw)`, 1 - release],
@@ -82,14 +85,14 @@ const MOVEMENT = {
   },
   drawer(p) {
     // The sleeve stays still. The attached handle travels exactly with the tray.
-    const pull = `translateX(${drawerDistance(p)}cqw)`;
+    const pull = drawerTransform(p);
     return { tray: [pull], handle: [pull] };
   },
   parcel(p, _fade, tear) {
     const flap = between(p, TEAR_END + .02, 1);
     const detach = between(p, TEAR_END, .94);
     return {
-      flap: [`rotateX(${-147 * flap}deg)`],
+      flap: [`rotateX(${147 * flap}deg)`],
       seam: ['', 1 - flap],
       strip: ['', Number(tear < 1), `inset(0 0 0 ${tear * 100}%)`],
       peel: [`translate(${70 * tear + 10 * detach}cqw, ${-1.3 * tear - 9 * detach}cqw) rotate(${-5 - 10 * tear - 24 * detach}deg) scaleX(${.56 + .44 * tear})`, 1 - detach],
@@ -104,7 +107,7 @@ const MOVEMENT = {
     };
   },
   book(p) {
-    return { cover: [`rotateY(${-168 * p}deg)`] };
+    return { cover: [`rotateY(${-180 * Math.min(p, 1)}deg)`] };
   },
   gatefold(p, fade) {
     const hinge = after(p, .10);
@@ -123,12 +126,15 @@ export function colourPackage(art, colors) {
 
 function paintPose(art, parts, kind, progress, tear = 0) {
   const p = Math.max(0, Math.min(1.12, progress));
+  if (kind === 'box' || kind === 'book' || kind === 'drawer') art.toggleAttribute('data-closed', p === 0);
   const fade = String(Math.max(0, 1 - p * 1.28));
   const poses = MOVEMENT[kind](p, fade, tear);
   if (kind === 'book') {
     const open = Math.min(1, p);
+    if (art.hasAttribute('data-flat-renderer')) art.toggleAttribute('data-cover-turned', open > .5);
     art.style.translate = `${-17 * (1 - open) + 2 * open}% 0`;
-    art.style.setProperty('--pack-book-scale', String(1 + .24 * open));
+    art.style.scale = String(1 + .24 * open);
+    art.style.setProperty('--page-turn', (1 - open) * 180 + 'deg');
   }
   for (const [key, part] of Object.entries(parts)) {
     const [transform = '', opacity = 1, clip] = poses[key] ?? [];
@@ -139,7 +145,38 @@ function paintPose(art, parts, kind, progress, tear = 0) {
   if (kind === 'scroll') {
     // Translate the clip and counter-translate the sheet, leaving its grain and printing at rest.
     parts.base.firstElementChild.style.transform = `translateY(${SCROLL_TRAVEL - scrollDistance(p)}cqw)`;
+    paintScrollDepth(parts, p);
   }
+}
+
+// Each wall belongs to its moving face. It shares that face's hinge or slide
+// without a second animation clock. The right end of the sleeve stays open.
+function walls(face, sides = ['left', 'right', 'top', 'bottom']) {
+  face.classList.add('cs-pack-depth');
+  for (const side of sides) {
+    const wall = html('span', 'cs-pack-depth__wall');
+    wall.dataset.wall = side;
+    face.append(wall);
+  }
+}
+
+function mountDepth(art, parts, kind) {
+  if (kind === 'drawer') {
+    walls(parts.base, ['left', 'top', 'bottom']);
+    walls(parts.tray);
+  }
+  if (kind === 'box') {
+    walls(parts.base);
+    walls(parts.lid);
+  }
+  if (kind === 'book') {
+    walls(parts.base);
+    walls(parts.pages);
+    walls(parts.spine, ['left']);
+    walls(parts.cover);
+  }
+  if (kind === 'parcel' || kind === 'gatefold') walls(parts.base);
+  if (kind === 'scroll') mountScrollDepth(art, parts);
 }
 
 export function packageArtwork(preset, colors = preset.colors) {
@@ -147,7 +184,10 @@ export function packageArtwork(preset, colors = preset.colors) {
   colourPackage(art, colors);
   const parts = Object.fromEntries(PARTS[preset.kind].map(name => [name, html('span', `cs-package__part cs-package__${name}`)]));
   if (preset.kind === 'scroll') parts.base.append(html('span', 'cs-package__parchment'));
-  for (const part of Object.values(parts)) part.setAttribute('aria-hidden', 'true');
+  // Tờ giấy trong cuộn thư chứa các nút mở vật phẩm.
+  for (const part of Object.values(parts)) {
+    if (preset.kind !== 'scroll' || part !== parts.base) part.setAttribute('aria-hidden', 'true');
+  }
   const nested = preset.kind === 'box' ? PARTS.box.slice(PARTS.box.indexOf('bow') + 1) : [];
   for (const [name, part] of Object.entries(parts)) {
     if (name === 'ribbon-loose') art.append(html('span', 'cs-package__ribbon-cast', part));
@@ -158,6 +198,8 @@ export function packageArtwork(preset, colors = preset.colors) {
 }
 
 export class PackageView {
+  #profile;
+  #view;
   #kind;
   #parts;
   #contents;
@@ -177,6 +219,8 @@ export class PackageView {
   constructor(preset, colors, activate, close) {
     this.#kind = preset.kind;
     const { art, parts } = packageArtwork(preset, colors);
+    mountDepth(art, parts, this.#kind);
+    this.#profile = packageProfile(this.#kind, art);
     this.art = art;
     this.#parts = parts;
     const label = t(`cardStudio.packaging.open.${preset.kind}`);
@@ -200,6 +244,12 @@ export class PackageView {
   }
 
   get opening() { return PACKAGING_OPENINGS[this.#kind]; }
+
+  orient(stage, rotation) {
+    if (!this.#profile) return;
+    this.#view = { stage, rotation };
+    this.#profile.update(stage, rotation, this.#progress);
+  }
 
   mountStickers(layer) {
     layer.classList.add('cs-package__decals');
@@ -225,13 +275,14 @@ export class PackageView {
     const node = this.#contents;
     if (!node) return;
     node.classList.remove('cs-package__contents');
-    for (const property of ['inset', 'left', 'top', 'width', 'height', 'opacity', 'translate', 'clip-path']) node.style.removeProperty(property);
+    for (const property of ['inset', 'left', 'top', 'width', 'height', 'opacity', 'transform', 'clip-path']) node.style.removeProperty(property);
     this.#contents = null;
   }
 
   #draw(progress) {
-    this.#progress = progress;
     const p = Math.max(0, Math.min(1.12, progress));
+    this.#progress = p;
+    if (this.#view && this.#view.rotation.y % 180) this.#profile.update(this.#view.stage, this.#view.rotation, p);
     if (this.#kind === 'parcel') this.#tear = Math.max(this.#tear, between(p, TEAR_START, TEAR_END));
     paintPose(this.art, this.#parts, this.#kind, p, this.#tear);
     if (this.#kind === 'scroll') {
@@ -243,21 +294,18 @@ export class PackageView {
       this.#prompt.style.opacity = String(Math.max(0, 1 - after(p, .76)));
     }
     if (this.#contents) {
-      const start = { box: .57, book: .44, gatefold: .39 }[this.#kind];
+      const start = { box: .54, gatefold: .12 }[this.#kind];
       this.#contents.style.opacity = start === undefined ? '1' : String(Math.min(1, after(p, start) * 2));
       if (this.#kind === 'parcel') {
         const opening = between(p, TEAR_END + .06, .99);
         this.#contents.style.clipPath = opening === 1 ? 'none' : `inset(${100 * (1 - opening)}% 0 0)`;
       }
-      if (this.#kind === 'drawer') this.#contents.style.translate = `${drawerDistance(p)}cqw 0`;
+      if (this.#kind === 'drawer') this.#contents.style.transform = drawerTransform(p);
     }
   }
 
   #stop() {
-    if (!this.#release) return;
-    globalThis.cancelAnimationFrame(this.#release.frame);
-    this.#release.resolve(false);
-    this.#release = null;
+    this.#release?.stop();
   }
 
   #flushTracking() {
@@ -282,32 +330,58 @@ export class PackageView {
   settle(target, velocity = 0, instant = false) {
     this.#stop();
     const preference = globalThis.matchMedia('(prefers-reduced-motion: reduce)');
-    if (instant || preference.matches) {
+    const from = this.#kind === 'drawer' ? Math.min(1, this.#progress) : this.#progress;
+    const distance = target - from;
+    if (instant || preference.matches || Math.abs(distance) < .001) {
       this.#draw(target);
       return Promise.resolve(true);
     }
-    const start = globalThis.performance.now();
-    const displacement = this.#progress - target;
-    const damping = target ? 15 : 24;
-    const momentum = Math.max(-3, Math.min(3, velocity)) + damping * displacement;
+    // Rút ngắn phần đường còn lại khi thả tay. Cùng một đường cong cho kéo và bấm,
+    // tiếp nối vận tốc theo hướng đích và dừng hẳn tại mép.
+    const duration = (target ? 540 : 410) * Math.max(.28, Math.sqrt(Math.abs(distance)));
+    const slope = Math.max(0, Math.min(2.5, velocity * duration / (1000 * distance)));
     return new Promise(resolve => {
-      const release = { resolve, frame: 0 };
-      this.#release = release;
-      const tick = now => {
-        const time = (now - start) / 1000;
-        const attenuation = Math.exp(-damping * time);
-        const offset = (displacement + momentum * time) * attenuation;
-        const speed = (momentum - damping * (displacement + momentum * time)) * attenuation;
-        if ((Math.abs(offset) < .002 && Math.abs(speed) < .04) || time >= .65 || preference.matches) {
-          this.#draw(target);
-          this.#release = null;
-          resolve(true);
-          return;
-        }
-        this.#draw(target + offset);
-        release.frame = globalThis.requestAnimationFrame(tick);
+      let frame;
+      const animations = [];
+      const finish = completed => {
+        if (this.#release !== release) return;
+        this.#release = null;
+        preference.removeEventListener('change', complete);
+        if (frame) globalThis.cancelAnimationFrame(frame);
+        if (completed) this.#draw(target);
+        for (const animation of animations) animation.cancel();
+        resolve(completed);
       };
-      release.frame = globalThis.requestAnimationFrame(tick);
+      const complete = () => finish(true);
+      const release = { stop: () => {
+        // Chạm lại khi ngăn đang trượt về: bắt đầu từ đúng vị trí nhìn thấy.
+        const progress = animations[0]?.effect.getComputedTiming().progress;
+        if (progress != null) this.#draw(from + distance * progress);
+        finish(false);
+      } };
+      this.#release = release;
+      preference.addEventListener('change', complete);
+      if (this.#kind === 'drawer' && this.#contents && this.art.animate) {
+        // Khay, tay nắm và toàn bộ ngăn dùng cùng đồng hồ của trình duyệt.
+        // Tránh ghi lại style của ba lớp ở mỗi khung hình khi Studio đang bận.
+        this.art.removeAttribute('data-closed');
+        const frames = [from, target].map(p => ({ transform: drawerTransform(p) }));
+        const options = { duration, easing: `cubic-bezier(.333333,${slope / 3},.666667,1)`, fill: 'both' };
+        for (const node of [this.#parts.tray, this.#parts.handle, this.#contents]) {
+          animations.push(node.animate(frames, options));
+        }
+        Promise.all(animations.map(animation => animation.finished)).then(complete, () => finish(false));
+        return;
+      }
+      const start = globalThis.performance.now();
+      const tick = now => {
+        const t = Math.max(0, (now - start) / duration);
+        if (t >= 1) return complete();
+        const progress = t * t * (3 - 2 * t) + slope * t * (1 - t) ** 2;
+        this.#draw(from + distance * progress);
+        frame = globalThis.requestAnimationFrame(tick);
+      };
+      frame = globalThis.requestAnimationFrame(tick);
     });
   }
 
@@ -377,6 +451,7 @@ export class PackageView {
 
   dispose() {
     this.reset(false);
+    this.#profile?.remove();
     this.releaseContents();
     this.#events.abort();
   }

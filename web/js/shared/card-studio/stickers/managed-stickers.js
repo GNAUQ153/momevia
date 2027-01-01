@@ -1,6 +1,15 @@
 const managedPattern = /^studio-sticker:([a-z0-9][a-z0-9_-]{0,79}):([1-9][0-9]{0,9}):([1-9][0-9]{0,2})x([1-9][0-9]{0,2}):(none|bob)$/;
 export const UPLOADED_STICKER = 'uploaded-image';
 
+// Thiệp cũ dùng khóa sticker. Các hình kèm thêm có khóa riêng, ổn định khi đổi lớp hoặc xóa hình khác.
+export function isEnclosedSticker(key) {
+  return typeof key === 'string' && /^sticker(?::[A-Za-z0-9_-]{1,64})?$/.test(key);
+}
+
+export function enclosedStickerKeys(items) {
+  return Object.keys(items).filter(isEnclosedSticker).sort();
+}
+
 export function studioStickerRef(id, revision, { width, height, motion }) {
   return 'studio-sticker:' + id + ':' + revision + ':' + width + 'x' + height + ':' + motion;
 }
@@ -35,7 +44,9 @@ export function cardStickerUses(design) {
   for (const page of design.pages ?? []) {
     if (page.card) elements(page.card.elements, 'card');
   }
-  if (design.items.sticker) uses.push({ key: 'insert', placement: 'insert', ref: design.items.sticker.stickerId });
+  for (const key of enclosedStickerKeys(design.items)) {
+    uses.push({ key: key === 'sticker' ? 'insert' : key, placement: 'insert', ref: design.items[key].stickerId });
+  }
   for (const sticker of design.items.decor?.stickers ?? [])
     uses.push({ key: 'decor:' + sticker.id, placement: 'decor', ref: sticker.stickerId });
   return uses.filter(({ ref }) => ref !== UPLOADED_STICKER);

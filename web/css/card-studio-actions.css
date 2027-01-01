@@ -1,0 +1,110 @@
+.cs-studio .cs-canvas__view,
+.cs-studio .cs-canvas__view .cs-editor {
+  touch-action: pan-x pan-y;
+}
+
+.cs-studio[data-short-input] .cs-panel__body textarea:focus {
+  min-height: 54px;
+  max-height: 80px;
+  overflow-y: auto;
+}
+
+.cs-studio .cs-canvas__view[data-pinching] {
+  touch-action: none;
+  user-select: none;
+}
+
+.cs-top-options {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 5px;
+  border: 1px solid var(--cs-line);
+  border-radius: 14px;
+  background: var(--cs-paper);
+  color: var(--cs-ink);
+  box-shadow: 0 6px 24px rgb(44 29 60 / 16%);
+}
+
+.cs-top-options .cs-top-button {
+  border: 0;
+  border-radius: 10px;
+  padding-inline: 14px;
+  width: auto;
+}
+
+.cs-top-options .cs-top-button span {
+  display: inline;
+}
+
+.cs-canvas__envelope .cs-edit-insert:not([hidden]) {
+  position: absolute;
+  z-index: 16;
+  top: 10px;
+  left: 10px;
+  min-height: 44px;
+  background: var(--cs-paper);
+  color: var(--cs-ink);
+  box-shadow: 0 3px 12px rgb(43 25 49 / 18%);
+}
+
+.cs-canvas__envelope .cs-insert--card.is-card-selected {
+  outline: 2px solid var(--cs-focus);
+  outline-offset: 3px;
+}
+
+.cs-canvas__envelope .cs-edit-insert[hidden],
+.cs-envelope-tools > .cs-tool[hidden],
+.cs-canvas__hint:empty {
+  display: none;
+}
+
+.cs-studio[data-tab="envelope-stickers"] .cs-panel__name {
+  font-size: 18px;
+}
+
+/* Keep the primary action readable alongside guest save, preview and more. */
+@media (max-width: 364px) and (min-height: 501px) {
+  .cs-topbar:has(.cs-top-more):has([data-editor-action="save-draft"]) .cs-topbar__start {
+    padding-inline-end: 46px;
+  }
+
+  .cs-topbar:not(:has(.cs-set-fields)) .cs-topbar__actions:has(.cs-top-more):has([data-editor-action="save-draft"]) {
+    container-type: normal;
+  }
+
+  .cs-topbar__actions:has([data-editor-action="save-draft"]) .cs-top-more {
+    position: absolute;
+    inset-block-start: 2px;
+    inset-inline-end: 54px;
+  }
+
+  .cs-studio .cs-topbar:has(.cs-top-more) {
+    column-gap: 2px;
+  }
+
+  .cs-topbar:has(.cs-top-more) .cs-top-button.is-primary {
+    padding-inline: 5px;
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 670px) and (max-height: 500px) and (orientation: landscape) {
+  .cs-topbar:has(.cs-top-more) .brand {
+    display: none;
+  }
+
+  .cs-topbar:has(.cs-top-more) .cs-topbar__start {
+    gap: 2px;
+  }
+
+  .cs-topbar:has(.cs-top-more) .cs-topbar__end .cs-top-button.is-primary {
+    max-width: 104px;
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+
+  .cs-topbar:has(.cs-top-more) .cs-top-button.is-primary svg {
+    display: none;
+  }
+}

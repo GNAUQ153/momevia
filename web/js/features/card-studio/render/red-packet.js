@@ -5,7 +5,8 @@ const width = 600;
 const height = 1080;
 const bounds = { width, height };
 const rectangle = 'M10 0H590Q600 0 600 10V1070Q600 1080 590 1080H10Q0 1080 0 1070V10Q0 0 10 0Z';
-const lid = 'M0 0H600L562 145Q552 177 520 177H80Q48 177 38 145Z';
+const lidHeight = 177;
+const lid = `M0 0H600L562 145Q552 ${lidHeight} 520 ${lidHeight}H80Q48 ${lidHeight} 38 145Z`;
 
 export function redPacketThumbnail(color) {
   return svg('svg', { viewBox: '0 0 600 1080', class: 'cs-choice__art', 'aria-hidden': 'true' },
@@ -36,7 +37,8 @@ export function redPacketFaces(design, { recipient, assetUrl }) {
   }));
   const outerLid = paper('cs-env__flap-out', envelope, lid, assetUrl);
   const innerLid = paper('cs-env__flap-in', design.liner, lid, assetUrl);
-  return { front, inside, pocket, flap: html('div', 'cs-env__flap', outerLid, innerLid) };
+  return { front, inside, pocket, flap: html('div', 'cs-env__flap', outerLid, innerLid),
+    insideStickerInset: `-${lidHeight / height * 100}% 8% 100%` };
 }
 
 export function redPacketControl(label, kind, activate) {
@@ -51,13 +53,29 @@ export function redPacketControl(label, kind, activate) {
   return button;
 }
 
-/* The closed card fits inside the mouth. The raised pose clears the top fold entirely. */
+// Góc xoay làm thay đổi cả bề rộng lẫn chiều cao của vật phẩm khi trượt ra khỏi bao.
+export function packetInsertBounds(node, angle) {
+  const radians = angle * Math.PI / 180;
+  const cos = Math.abs(Math.cos(radians)), sin = Math.abs(Math.sin(radians));
+  return { width: node.offsetWidth * cos + node.offsetHeight * sin,
+    height: node.offsetHeight * cos + node.offsetWidth * sin };
+}
+
 export function fitRedPacketInsert(node, well) {
-  const [width, height] = getComputedStyle(node).aspectRatio.split('/').map(Number);
-  if (width > 0 && height > 0) node.style.maxWidth = (well.clientHeight * .93 * width / height) + 'px';
-  const travel = Math.max(0, well.offsetTop + node.offsetTop + node.offsetHeight + 6);
-  node.style.setProperty('--packet-rise', travel + 'px');
-  return travel;
+  const style = getComputedStyle(node);
+  const [width, height] = style.aspectRatio.split('/').map(Number);
+  const angle = parseFloat(style.getPropertyValue('--item-angle')) || 0;
+  if (width > 0 && height > 0) {
+    const radians = angle * Math.PI / 180;
+    const span = Math.abs(Math.cos(radians)) + Math.abs(Math.sin(radians)) * height / width;
+    node.style.maxWidth = `min(${93 * width / height}cqh, ${100 / span}cqw)`;
+  }
+  const rotated = packetInsertBounds(node, angle);
+  // Cạnh dưới mặc định cách đáy ngăn 3%. Đo độc lập độ dời do người gửi kéo.
+  const extra = (rotated.height - node.offsetHeight) / 2;
+  const corner = extra / Math.max(1, node.offsetHeight) * 100;
+  node.style.setProperty('--packet-rise', `calc(97cqh + ${corner}% + 6px)`);
+  return well.clientHeight * .97 + extra + 6;
 }
 
 export function slideRedPacketInsert(node, index, closing, compact = false) {

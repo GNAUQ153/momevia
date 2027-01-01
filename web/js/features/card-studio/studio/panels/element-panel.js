@@ -15,6 +15,7 @@ import { fontPicker, partFontPanel } from './font-panel.js';
 import { stickerTintControl, loopControl, printPhotoControl, framePhotoControl } from './sticker-panel.js';
 
 function layerName(model) {
+  if (model.layerName?.trim()) return model.layerName;
   if (model.type === 'text') {
     if (model.props.binding && model.props.binding !== 'none') return t(`cardStudio.binding.${model.props.binding}`);
     return model.props.text.trim().slice(0, 32) || t('cardStudio.element.text');
@@ -27,13 +28,27 @@ function layerName(model) {
 /** Bảng thuộc tính của element đang chọn trên thiệp chính. */
 export function elementPanel(model, api) {
   const set = new ControlSet();
+  if (model.locked) {
+    const unlock = button(t('cardStudio.selection.unlock'), () => api.updateElement(model.id, item => {
+      item.locked = false;
+    }, 'lock', false), { icon: icon('unlock', 16), className: 'is-primary' });
+    const duplicate = button(t('cardStudio.element.duplicate'), () => api.duplicate(model.id), { icon: icon('copy', 16) });
+    return { nodes: [section(null, html('div', 'cs-button-row', unlock, duplicate))], set, title: layerName(model) };
+  }
   const read = (design, key) => design.card.elements.find(item => item.id === model.id)?.props[key];
   const prop = (key, merge = true) => value => api.updateElement(model.id, item => { item.props[key] = value; }, key, merge);
   const nodes = [];
   if (model.type === 'text') {
     const binding = model.props.binding && model.props.binding !== 'none' ? model.props.binding : null;
     const content = binding ? bindingInput(binding, api, true) : textInput({ label: t('cardStudio.text.content'), multiline: true,
-      max: 600, read: design => read(design, 'text'), write: prop('text') });
+      max: CARD_LIMITS.text, read: design => read(design, 'text'), write: prop('text') });
+    content.input.addEventListener('paste', event => {
+      const { value, selectionStart, selectionEnd, maxLength } = content.input;
+      const pasted = event.clipboardData?.getData('text/plain')?.replace(/\r\n?/g, '\n');
+      if (!pasted || maxLength < 0 || value.length - (selectionEnd - selectionStart) + pasted.length <= maxLength) return;
+      event.preventDefault();
+      api.onTextLimit?.(maxLength);
+    });
     const invalidLink = html('p', 'cs-field__hint is-error', t('cardStudio.text.linkInvalid'));
     invalidLink.hidden = true;
     invalidLink.setAttribute('role', 'status');
@@ -51,6 +66,8 @@ export function elementPanel(model, api) {
         }, 'link', false);
       } });
     nodes.push(section(t('cardStudio.text.title'), set.add(content),
+      html('div', 'cs-text-fit-hint', html('p', 'cs-field__hint', t('cardStudio.text.autoFit')),
+        button(t('cardStudio.text.expand'), () => api.expandText(model.id))),
       binding ? set.add(textInput({ label: t('cardStudio.text.suffix'), max: 80,
         read: design => read(design, 'suffix') ?? '', write: prop('suffix') })) : null,
       set.add(dropdown({ label: t('cardStudio.text.binding'), options: option('binding', CARD_CHOICES.binding), read: design => read(design, 'binding') ?? 'none',
@@ -78,9 +95,7 @@ export function elementPanel(model, api) {
     file.addEventListener('change', () => { const [chosen] = file.files; file.value = ''; if (chosen) void api.replacePhoto(model.id, chosen); });
     const download = set.add(assetDownload(api, design => read(design, 'assetId'), { saveImage: true }));
     nodes.push(section(t('cardStudio.photo.title'),
-      html('p', 'cs-panel__note', t('cardStudio.photo.hint')),
-      // Khung ảnh trên thiệp nhận ảnh kéo thả, nhấp đúp và Backspace giống khung ảnh sticker.
-      html('p', 'cs-field__hint', t('cardStudio.frame.hint')),
+      !hasPhoto ? html('p', 'cs-panel__note', t('cardStudio.photo.hint')) : null,
       html('div', 'cs-button-row', button(t(hasPhoto ? 'cardStudio.photo.replace' : 'cardStudio.photo.upload'), () => file.click(), { icon: icon('upload', 16), className: 'is-primary' }),
         hasPhoto ? button(t('cardStudio.photo.remove'), () => api.updateElement(model.id, item => {
           item.props.assetId = null;
@@ -97,7 +112,10 @@ export function elementPanel(model, api) {
         }, 'opacity', true),
         format: value => `${value}%` })),
       set.add(textInput({ label: t('cardStudio.photo.caption'), max: 240, read: design => read(design, 'caption') ?? '', write: prop('caption') }))));
-    nodes.push(folded('cardStudio.content.crop',
+    nodes.push(folded('cardStudio.photo.help',
+      html('p', 'cs-field__hint', t('cardStudio.frame.hint')),
+      hasPhoto ? html('p', 'cs-field__hint', t('cardStudio.photo.hint')) : null));
+    if (hasPhoto) nodes.push(folded('cardStudio.content.crop',
       set.add(slider({ label: t('cardStudio.photo.focusX'), min: 0, max: 1, step: .01, read: design => read(design, 'focusX') ?? .5, write: prop('focusX'), format: value => `${Math.round(value * 100)}%` })),
       set.add(slider({ label: t('cardStudio.photo.focusY'), min: 0, max: 1, step: .01, read: design => read(design, 'focusY') ?? .5, write: prop('focusY'), format: value => `${Math.round(value * 100)}%` })),
       set.add(slider({ label: t('cardStudio.photo.zoom'), min: 1, max: 3, step: .05, read: design => read(design, 'zoom') ?? 1, write: prop('zoom'), format: value => `${value.toFixed(2)}×` })),
@@ -211,12 +229,16 @@ export function selectionPanel(models, api) {
     return node;
   };
   const edges = [['obj-left', 'left'], ['obj-center', 'center'], ['obj-right', 'right'], ['obj-top', 'top'], ['obj-middle', 'middle'], ['obj-bottom', 'bottom']];
+  const group = grouped
+    ? button(t('cardStudio.selection.ungroup'), () => api.ungroupElements(ids), { icon: icon('ungroup', 16) })
+    : button(t('cardStudio.selection.groupAction'), () => api.groupElements(ids), { icon: icon('group', 16), className: 'is-primary' });
+  group.disabled = locked;
+  const remove = button(t('cardStudio.element.delete'), () => api.removeElements(ids), { icon: icon('trash', 16), className: 'is-danger' });
+  remove.disabled = locked;
   const nodes = [
     section(t('cardStudio.selection.group'),
       html('p', 'cs-panel__note', t(grouped ? 'cardStudio.selection.groupedNote' : 'cardStudio.selection.groupNote')),
-      html('div', 'cs-button-row', grouped
-        ? button(t('cardStudio.selection.ungroup'), () => api.ungroupElements(ids), { icon: icon('ungroup', 16) })
-        : button(t('cardStudio.selection.groupAction'), () => api.groupElements(ids), { icon: icon('group', 16), className: 'is-primary' }))),
+      html('div', 'cs-button-row', group)),
     section(t('cardStudio.selection.align'),
       locked ? html('p', 'cs-panel__note', t('cardStudio.selection.lockedNote')) : null,
       html('div', 'cs-align-tools',
@@ -226,7 +248,7 @@ export function selectionPanel(models, api) {
     section(null,
       html('div', 'cs-button-row',
         button(t('cardStudio.element.duplicate'), () => api.duplicateElements(ids), { icon: icon('copy', 16) }),
-        button(t('cardStudio.element.delete'), () => api.removeElements(ids), { icon: icon('trash', 16), className: 'is-danger' }),
+        remove,
         button(t('cardStudio.selection.clear'), () => api.clearSelection())),
       html('p', 'cs-panel__note cs-selection-tips', t('cardStudio.selection.tips'))),
   ];

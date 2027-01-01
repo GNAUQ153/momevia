@@ -1,3 +1,64 @@
+## Unreleased - Studio trên màn hình thu gọn (2027-01-01)
+
+- Khi xoay ngang, thu gọn bảng để chuyển công cụ sang cạnh thiệp. Tab đang chọn vẫn hiện khi thay đổi chiều rộng. Thư viện sticker chừa vùng thao tác và giữ nút thêm trang trong tầm nhìn.
+- Có thể nhấn giữ phần tử để mở menu. Kéo lớp hoặc trang sát mép sẽ tự cuộn tới các mục ngoài khung.
+- Thu gọn hộp xem trước và biểu mẫu công khai. Trên màn hình hẹp, người quản trị chọn loại thiệp và ảnh bìa ở nút tùy chỉnh bên cạnh tiêu đề.
+
+## Unreleased - Chỉnh lớp, trang và thao tác trên thiệp (2027-01-01)
+
+- Chọn lớp bị che bằng Alt và nhấp chuột, mở menu bằng chuột phải hoặc Shift + F10. Đường căn mép, tâm và khoảng cách đều hiện khi kéo. Có thể giữ Alt để bỏ căn tự động.
+- Thu phóng quanh điểm đang xem bằng hai ngón tay hoặc Ctrl/⌘ và con lăn. Có thể nới khung chữ, đổi tên lớp, xem trước và sắp xếp các lớp và trang. Tên lớp chỉ dùng trong bản nháp.
+- Chuyển hình dán phù hợp giữa mặt gói và sticker mở riêng. Studio hỏi trước khi bỏ ghi chú.
+- Từ biểu mẫu công khai, có thể thêm trường còn thiếu trên thiệp rồi trở lại biểu mẫu. Đóng Xem trước giữ vị trí và vùng chọn của trình soạn.
+- Cập nhật trình soạn và máy chủ cùng nhau để lưu tên lớp và loại chúng khỏi bản gửi, bản tặng lại và mẫu công khai.
+
+## Unreleased - Chỉnh sửa và lưu thiệp trong Studio (2027-01-01)
+
+- Khi chạm vào chữ, Studio giữ trạng thái bảng công cụ và chặn thao tác xóa nhầm. Thanh chỉnh sửa và thư viện hình dán vừa hơn trên màn hình nhỏ.
+- Studio cảnh báo khi dán quá giới hạn, tự căn chữ trong khung, tôn trọng khóa lớp và hoàn tác theo từng lượt nhập. Ảnh thu nhỏ của trang đầu giữ đúng nội dung khi đổi trang.
+- Chọn thiệp trong gói rồi bấm Sửa thiệp để chỉnh, hoặc kéo để đổi vị trí. Mỗi kiểu gói chỉ hiện tùy chọn thiết kế phù hợp.
+- Bản đã sửa có thể lưu lại sau khi máy chủ từ chối dữ liệu. Công khai mẫu nằm trong Thao tác khác, báo sớm phần còn thiếu và nhắc trước khi bỏ thông tin chưa lưu.
+
+## Unreleased - Cấu trúc 3D của các kiểu gói thiệp (2027-01-01)
+
+- Hộp, sổ, cuộn thư, gói có tem xé và thiệp hai cánh có cạnh khi xoay ngang. Bìa sổ mang theo hình dán khi lật, cuộn giấy có tiết diện tròn và chuyển động theo chiều kéo.
+- Chỉnh nếp gập bao lì xì, giữ vị trí thiệp đã xoay khi kéo và che nội dung ở mặt sau phong thư.
+
+## Unreleased - Kéo sticker giữa hai mặt và đóng mở gói thiệp (2027-01-01)
+
+- Khi mở ngăn kéo, cuộn thư, phong bì hoặc bao lì xì, người soạn có thể kéo sticker qua lại giữa hai mặt đang lộ. Thả hình để đổi mặt, giữ nguyên góc xoay và hoàn tác trong một bước.
+- Khay, tay nắm và vật phẩm trượt cùng nhau. Khi đóng phong bì trong trình soạn, thiệp thu vào trước khi nắp gập lại.
+
+## Unreleased - Sắp xếp mặt trong gói và giữ trạng thái bảng công cụ (2027-01-01)
+
+- Trên máy tính, nút ở chân thanh công cụ đóng và mở bảng chỉnh sửa. Chuyển tab giữ trạng thái người dùng đã chọn.
+- Thiệp mời có nhóm Vật phẩm. Người soạn kéo hoặc dùng phím mũi tên để di chuyển các món bên trong gói, kể cả qua gáy sổ. Sticker trang trí được dán vào mặt đang xem.
+- Tặng lại hay chuyển bản nháp thành mẫu sẽ bỏ tiêu đề riêng trên bao lì xì. Mẫu soạn trực tiếp và bản gốc giữ tiêu đề.
+- Trình soạn, trình xem và máy chủ cần cập nhật cùng nhau để lưu vị trí tương đối và nhận diện sticker mặt trong.
+
+## Unreleased - Nhiều sticker kèm theo và cách mở vật phẩm (2027-01-01)
+
+- Thiệp chúc có nhóm Vật phẩm. Thêm sticker mới giữ lại các sticker trước đó, mỗi hình có ghi chú, góc xoay, kích thước và thứ tự lớp riêng. Người nhận có thể mở từng hình hoặc dùng mũi tên để xem lần lượt.
+- Bao lì xì có sticker cho người nhận chọn từng món. Các kiểu gói hiển thị đúng kích thước và góc xoay sticker, đồng thời chừa chỗ cho tay kéo ngăn kéo. Sửa hiện tượng nắp phong thư, nắp hộp và bìa sổ che nội dung trên WebKit.
+- Cập nhật đồng bộ trình soạn, trình xem và bộ kiểm tra dữ liệu phía máy chủ. Thiệp cũ tiếp tục dùng vị trí sticker đầu tiên. Các sticker bổ sung được lưu riêng theo mã của từng vật phẩm trong phong thư.
+
+## Unreleased - Hiển thị và xoay sticker tự tải trong Card Studio (2027-01-01)
+
+- Khi mở sticker kèm theo do người gửi tải lên, ảnh nổi trực tiếp trên nền thiệp. Ghi chú nằm ngang dưới ảnh nếu có.
+- Ảnh thu nhỏ, vật phẩm trong gói, bản xem trước và trang người nhận cùng dùng góc xoay đã chọn. Người soạn có thêm thanh Góc xoay cho sticker tải lên trên bì và có thể sử dụng tay nắm khi bị dấu niêm che.
+
+## Unreleased - Chỉnh phong thư và công khai mẫu trong Card Studio (2027-01-01)
+
+- Chuyển bảng giữ phong thư đang mở. Bấm một lần để chọn sticker trên bì, bấm hai lần để mở thư, hoặc bấm một lần vào vùng trống.
+- Các mục giấy và chất liệu chia đều theo hàng. Admin mở mẫu có sẵn qua liên kết chọn loại thiệp cũng vào trình soạn mẫu.
+- Creator có thể gửi duyệt bản nháp từ thiệp trống hoặc mẫu hệ thống. Danh sách bản nháp và nút Công khai mẫu dùng cùng quy tắc nguồn. Ảnh đi kèm mẫu hệ thống được loại khỏi danh sách ảnh cá nhân gửi duyệt.
+
+## Unreleased - Kéo phần tử và hiển thị lời hồi đáp theo dáng giấy (2027-01-01)
+
+- Khi kéo ảnh, chữ, sticker hoặc cả nhóm trên giấy có hình, các lớp còn lại giữ vị trí và kích thước. Người soạn có thể tận dụng hai cánh và phần chóp của giấy trái tim.
+- Nền làm dịu họa tiết của lời hồi đáp bám theo đường cắt giấy và chừa viền in.
+- Cập nhật cùng lúc trình soạn, trình xem và bộ kiểm tra dữ liệu trên máy chủ. Trường tùy chọn `paperLayout` đánh dấu các trang đã lưu theo tọa độ giấy.
+
 ## Unreleased - Tài nguyên Card Studio trong admin: chọn nhiều mục, kiểm tra nơi đang dùng trước khi ẩn (2027-01-01)
 
 - Bảng `/admin/studio-resources` có cột ô chọn và ô "chọn cả trang". Mục đã chọn vẫn giữ khi chuyển trang; đổi bộ lọc hoặc tab loại thì bỏ chọn hết để không thao tác nhầm trên mục không còn thấy.

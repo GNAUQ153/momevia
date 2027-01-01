@@ -2,6 +2,7 @@ import { html, mix } from './paint.js';
 import { renderSticker } from './sticker.js';
 import { t } from '../../../core/i18n.js';
 import { countdownTarget } from '../../../shared/card-studio/countdown.js';
+import { enclosedStickerKeys } from '../../../shared/card-studio/model.js';
 import { CARD_FONTS } from './card.js';
 import { countdownFrame } from './paper/utilities.js';
 
@@ -60,19 +61,46 @@ export function giftBox(gift) {
   return box;
 }
 
-export function envelopeInserts(design, assetUrl, itemButton) {
-  const { countdown, decor, gift, photo, record, sticker, video } = design.items;
-  const cover = video?.posterId ? memoryPhoto({ assetId: video.posterId }, assetUrl, '') : null;
-  const stickerButton = sticker && itemButton('sticker', 'cs-insert--sticker', html('span', 'cs-insert__art', enclosureSticker(sticker, assetUrl)));
-  if (stickerButton) {
+function stickerInserts(design, assetUrl, itemButton, keys) {
+  if (!keys.length) return [];
+  const columns = Math.min(keys.length, Math.ceil(Math.sqrt(keys.length * 1.4)));
+  const rows = Math.ceil(keys.length / columns);
+  const packet = design.envelope.delivery === 'red-packet';
+  const cell = Math.min(55, 100 / columns, 72 / rows);
+  // % bề rộng lớp vật phẩm, từ đáy qua miệng túi (69 hoặc 184), rồi
+  // chừa phần thiệp chính nhô ra. Hàng cuối nằm sát thiệp nhất.
+  const baseline = packet ? 184 + 85 : 69 + 32;
+  return keys.map((key, index) => {
+    const sticker = design.items[key];
+    const art = html('span', 'cs-insert__art', enclosureSticker(sticker, assetUrl));
+    const button = itemButton(key, 'cs-insert--sticker', art);
     const scale = (sticker.size ?? 100) / 100;
-    const rise = design.items.card.enabled ? 192 : 172;
-    stickerButton.style.width = (38 * scale) + '%';
-    // Giữ tâm sticker tại cùng một vị trí khi thay đổi kích thước.
-    stickerButton.style.setProperty('--item-rise', ((rise + 50) / scale - 50) + '%');
-  }
+    if (keys.length === 1 && !packet) {
+      const rise = design.items.card.enabled ? 192 : 172;
+      button.style.width = (38 * scale) + '%';
+      button.style.setProperty('--item-rise', ((rise + 50) / scale - 50) + '%');
+      return button;
+    }
+    // Tâm ô tính theo chiều rộng túi, độc lập cỡ từng sticker. Chừa khoảng giữa
+    // cho thiệp chính và căn giữa hàng cuối khi hàng đó ít sticker hơn.
+    const row = Math.floor(index / columns);
+    const count = Math.min(columns, keys.length - row * columns);
+    const width = cell * .68 * scale;
+    const left = 50 + (index % columns - (count - 1) / 2) * cell;
+    const center = baseline + (rows - row - .5) * cell;
+    button.style.width = width + '%';
+    button.style.setProperty('--item-left', left + '%');
+    button.style.setProperty('--item-rise', (center / width * 100 - 50) + '%');
+    art.style.height = '100%';
+    return button;
+  });
+}
+
+export function envelopeInserts(design, assetUrl, itemButton, stickerKeys = enclosedStickerKeys(design.items)) {
+  const { countdown, decor, gift, photo, record, video } = design.items;
+  const cover = video?.posterId ? memoryPhoto({ assetId: video.posterId }, assetUrl, '') : null;
   return [
-    stickerButton,
+    ...stickerInserts(design, assetUrl, itemButton, stickerKeys),
     record && itemButton('record', 'cs-insert--record', vinylLabel(design)),
     // Ảnh hiện đơn giản, không khung.
     photo && itemButton('photo', 'cs-insert--photo', memoryPhoto(photo, assetUrl, '')),

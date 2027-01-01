@@ -129,11 +129,11 @@ function widgetFonts(root, props, kind) {
   return root;
 }
 
-// Measure in the unscaled card, so bound text wraps identically in the editor,
+// Measure in the unscaled card, so text wraps identically in the editor,
 // the envelope thumbnail and the opened card. Keep the authored size intact.
 export function fitText(box) {
   const line = box.firstElementChild;
-  if (!line || !box.isConnected || !box.clientWidth || !box.clientHeight) return;
+  if (!line || line.classList.contains('cs-el__edit') || !box.isConnected || !box.clientWidth || !box.clientHeight) return;
   const max = parseFloat(box.style.fontSize);
   const apply = size => {
     line.style.fontSize = size + 'px';
@@ -230,10 +230,8 @@ export function applyCardResponseTheme(node, card, config, signal) {
   }
   // Phần khung các ô nhập được dùng khi nút Gửi nằm riêng ở khoảng hẹp phía dưới.
   const wideShare = safe ? (100 - safe[0] - safe[2]) / (100 - safe[0] - (safe[3] ?? safe[2])) : 1;
-  // Nền lót chỉ phủ phần rộng (các ô nhập), không lấn xuống mũi tim nơi đặt nút Gửi.
-  if (safe?.[3]) node.style.setProperty('--cs-response-wide-share', String(wideShare));
-  else node.style.removeProperty('--cs-response-wide-share');
-  node.toggleAttribute('data-response-shade', Boolean(surface.gradient || surface.pattern !== 'none' || surface.material === 'pearl'));
+  const shade = Boolean(surface.gradient || surface.pattern !== 'none' || surface.material === 'pearl');
+  node.toggleAttribute('data-response-shade', shade && !safe);
   for (const [name, value] of Object.entries({
     paper: config?.paper ?? card.paper,
     accent,
@@ -264,7 +262,7 @@ export function applyCardResponseTheme(node, card, config, signal) {
       panel.append(decoration);
     }
     const renderPaper = height => {
-      const art = paper(surface, height);
+      const art = paper(surface, height, undefined, shade);
       art.classList.replace('cs-card__paper', 'reply-card__paper');
       paperHost.querySelector(':scope > .reply-card__paper')?.remove();
       paperHost.prepend(art);
@@ -341,7 +339,7 @@ function scallop({ width, height }, inset, radius) {
   return d + 'Z';
 }
 
-function paper(card, height = CARD_SIZE.height, assetUrl) {
+function paper(card, height = CARD_SIZE.height, assetUrl, shadeResponse = false) {
   const { width } = CARD_SIZE;
   const size = { width, height };
   const root = svg('svg', { class: 'cs-card__paper', viewBox: ['0', '0', width, height].join(' '), 'aria-hidden': 'true' });
@@ -383,6 +381,13 @@ function paper(card, height = CARD_SIZE.height, assetUrl) {
   surface.append(...paperLayers(defs, shape, { color: card.paper, gradient: card.gradient, bounds: size, pattern: card.pattern, patternColor: card.patternColor,
     material: card.material, texture: card.texture, patternSize: 34, paper: card, assetUrl,
     patternOpacity: (card.patternOpacity ?? (Object.hasOwn(ANIMAL_SKINS, card.pattern) ? card.skinOpacity ?? DEFAULT_SKIN_OPACITY : 100)) / 100 }));
+  // Làm dịu họa tiết theo đúng lòng giấy hồi âm, chừa nguyên đường viền và mép xé.
+  if (shadeResponse && path) {
+    const tint = shape.cloneNode();
+    tint.setAttribute('fill', card.paper);
+    tint.setAttribute('opacity', '.9');
+    surface.append(tint);
+  }
   if (torn) {
     const edge = shape.cloneNode();
     edge.setAttribute('fill', 'none');
@@ -677,8 +682,8 @@ export class CardView {
           if (linked) node.replaceChildren(linked);
         }
       }
-      if (!expanded && !props.curve && value && (this.element.dataset.detailTheme || ['recipientName', 'senderName', 'message'].includes(props.binding))) {
-        watchText(node, this.#options.publicView ? this.#trackText : undefined);
+      if (!expanded && !props.curve && value) {
+        watchText(node, this.#options.publicView || this.#options.editing ? this.#trackText : undefined);
       }
       return node;
     }

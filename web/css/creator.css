@@ -1180,6 +1180,51 @@
   color: var(--color-muted);
 }
 
+/* Giữ nút đóng trong tầm tay khi cuộn biểu mẫu công khai từ Studio. */
+.creator-publication {
+  scroll-padding-top: 5rem;
+}
+.creator-publication .creator-library__content {
+  padding-top: 0;
+  gap: var(--space-2);
+}
+.creator-publication .creator-library__header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  align-items: center;
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-page);
+}
+@media (max-width: 600px), (max-height: 500px) {
+  .creator-publication {
+    width: 100vw;
+    max-width: none;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .creator-publication .creator-library__content {
+    padding-inline: 12px;
+  }
+  .creator-publication .creator-work-form {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: transparent;
+  }
+  .creator-publication .creator-fields {
+    gap: var(--space-3);
+  }
+  .creator-publication .creator-work-form > h2 {
+    font-size: 1rem;
+  }
+  .creator-publication .creator-work-form > form {
+    margin-top: var(--space-2);
+  }
+}
+
 .creator-library__fields {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }

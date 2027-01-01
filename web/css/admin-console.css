@@ -2158,7 +2158,8 @@ body:has(.admin-card-plan__savebar:not([hidden])) .site-tools {
   margin: 0;
 }
 
-.admin-gifts__pager ol {
+.admin-gifts__pager ol,
+.admin-resource-pager ol {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2168,7 +2169,8 @@ body:has(.admin-card-plan__savebar:not([hidden])) .site-tools {
   list-style: none;
 }
 
-.admin-gifts__page {
+.admin-gifts__page,
+.admin-pager__page {
   min-width: 36px;
   min-height: 36px;
   padding: 0 0.5rem;
@@ -2181,33 +2183,39 @@ body:has(.admin-card-plan__savebar:not([hidden])) .site-tools {
   font-variant-numeric: tabular-nums;
 }
 
-.admin-gifts__page:hover {
+.admin-gifts__page:hover,
+.admin-pager__page:hover {
   border-color: var(--admin-accent);
   color: var(--admin-accent-deep);
 }
 
-.admin-gifts__page[aria-current='page'] {
+.admin-gifts__page[aria-current='page'],
+.admin-pager__page[aria-current='page'] {
   border-color: var(--admin-accent);
   background: var(--admin-accent);
   color: #ffffff;
 }
 
-.admin-gifts__gap {
+.admin-gifts__gap,
+.admin-pager__gap {
   padding-inline: 0.25rem;
   color: var(--admin-muted);
 }
 
-.admin-gifts__step {
+.admin-gifts__step,
+.admin-pager__step {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
 }
 
-.admin-gifts__step.is-previous svg {
+.admin-gifts__step.is-previous svg,
+.admin-pager__step:is(.is-previous, .is-first) svg {
   rotate: 90deg;
 }
 
-.admin-gifts__step.is-next svg {
+.admin-gifts__step.is-next svg,
+.admin-pager__step:is(.is-next, .is-last) svg {
   rotate: -90deg;
 }
 

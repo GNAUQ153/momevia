@@ -15,7 +15,7 @@ export function registerStudioCatalogRoutes(router, { catalog, resolveUser, desi
   router.on('GET', '/studio-catalog', async ({ res, url }) =>
     sendJson(res, 200, await catalog.publicList({ kind: url.searchParams.get('kind') })));
   router.on('GET', prefix, async ({ req, res, url }) =>
-    sendJson(res, 200, await catalog.adminList(await resolveUser(req), Object.fromEntries(url.searchParams))));
+    sendJson(res, 200, await catalog.adminList(await resolveUser(req), { ...Object.fromEntries(url.searchParams), locale: requestLocale(req) })));
   router.on('GET', prefix + '/:kind/:id', async ({ req, res, params }) =>
     sendJson(res, 200, await catalog.detail(await resolveUser(req), params.kind, params.id)));
   router.on('GET', prefix + '/:kind/:id/history', async ({ req, res, params, url }) =>

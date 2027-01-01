@@ -115,16 +115,19 @@ export function requireCatalogCommand(input) {
   return requireCatalogRevision(input.expectedRevision);
 }
 
-// sort: '' giữ thứ tự danh mục; updated-desc/updated-asc xếp theo lần cập nhật gần nhất.
-const listSorts = new Set(['', 'updated-desc', 'updated-asc']);
+// sort: '' giữ thứ tự danh mục; updated-desc/updated-asc xếp theo lần cập nhật gần nhất; name-asc/name-desc theo tên.
+const listSorts = new Set(['', 'updated-desc', 'updated-asc', 'name-asc', 'name-desc']);
+// Số dòng mỗi trang admin chọn được; bỏ trống giữ mặc định 10 của các trang quản trị khác.
+export const CATALOG_PAGE_SIZES = Object.freeze([10, 25, 50, 100]);
 
-export function catalogListOptions({ kind, status, resourceType, pricing = '', page = 1, q = '', sort = '' } = {}) {
+export function catalogListOptions({ kind, status, resourceType, pricing = '', page = 1, q = '', sort = '', size = '', locale = 'vi' } = {}) {
   if ((kind && !CATALOG_KINDS.includes(kind)) || (status && !CATALOG_STATUSES.includes(status)) ||
       (resourceType && !CATALOG_RESOURCE_TYPES.includes(resourceType)) || (pricing !== '' && !pricingStates.has(pricing)) ||
-      !listSorts.has(sort) ||
+      !listSorts.has(sort) || (size !== '' && !CATALOG_PAGE_SIZES.includes(Number(size))) ||
       !/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(Number(page)) || !text(q, 120))
     throw catalogError(400, 'STUDIO_CATALOG_INVALID_FILTER');
-  return { kind, status, resourceType, pricing, sort, page: Number(page), terms: folded(q).split(/\s+/).filter(Boolean) };
+  return { kind, status, resourceType, pricing, sort, page: Number(page), terms: folded(q).split(/\s+/).filter(Boolean),
+    pageSize: size === '' ? undefined : Number(size), locale: locale === 'en' ? 'en' : 'vi' };
 }
 
 export function folded(value) {

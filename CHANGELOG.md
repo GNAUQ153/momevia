@@ -1,3 +1,16 @@
+## Unreleased - Trang Tài nguyên Card Studio trong admin: bảng phẳng, tab theo loại, phân trang đầy đủ (2027-01-01)
+
+- `/admin/studio-resources` chuyển từ danh sách thẻ bo góc sang bảng phẳng (chỉ đường kẻ mảnh giữa các hàng), mỗi hàng còn khoảng 45px; tên và mã tài nguyên cùng một dòng, tiêu đề trang nhỏ lại, bộ lọc gọn trên một hàng.
+- Tab theo loại kèm số đếm (Tất cả, Nền, Hoa văn, Khung ảnh, Phông chữ, Nhạc, Âm thanh, Hiệu ứng) thay cho ô chọn loại; đang xem một loại thì bỏ cột Loại.
+- Tìm kiếm và lọc trạng thái tự áp dụng (bỏ nút "Tìm"), có nút "Xóa lọc".
+- Phân trang: hiện "1–25 trên 239 tài nguyên", chọn 10/25/50/100 dòng (mặc định 25), có trang đầu/cuối, số trang và ô "Đến trang".
+- Sắp xếp theo tên (theo ngôn ngữ admin đang dùng) hoặc ngày cập nhật bằng cách bấm tiêu đề cột; bấm lần ba về thứ tự mặc định.
+- Trạng thái dạng huy hiệu màu: "Đã xuất bản" xanh, "Bản nháp" xám, "Đã ẩn" cam; phiên bản hiện gọn "v3"; nhãn "Có chỉnh sửa chưa công bố" khi bản nháp khác bản đang xuất bản.
+- Bộ lọc, sắp xếp, cỡ trang và trang hiện tại nằm trên URL, tải lại hoặc gửi link vẫn giữ cách xem.
+- API `GET /api/designs/admin/studio-catalog` nhận thêm `size` (10/25/50/100) và `sort=name-asc|name-desc`, trả `typeCounts` khi `kind=resource`. Không gửi `size` thì giữ 10 dòng như cũ, nên các trang quản trị khác không đổi.
+- Dark mode: số trang đang xem trên thanh phân trang admin (cả `/admin/gifts`) dùng màu tương phản rõ hơn.
+- Triển khai: đổi cả backend và frontend, không có migration. Deploy Railway trước, rồi upload Hostinger.
+
 ## Unreleased - Form lời đáp trên thiệp tim không còn đè lên viền (2027-01-01)
 
 - Thiệp tim có hoa văn (chấm bi, kẻ...) lót một lớp nền nhạt dưới form lời đáp cho dễ đọc. Lớp nền này trước đây là hình chữ nhật kéo xuống tận nút "Gửi lời đáp", nên ở mũi tim (chỗ hẹp dần) nó đè lên viền tim, rõ nhất với viền da báo.

@@ -962,6 +962,13 @@ html[data-color-mode="dark"] .admin-workspace .admin-segmented button[aria-press
   background: var(--mode-action);
 }
 
+/* Số trang đang xem: cùng màu với tab đang chọn để chữ đủ tương phản trên nền tối. */
+html[data-color-mode="dark"] .admin-workspace :is(.admin-gifts__page, .admin-pager__page)[aria-current="page"] {
+  border-color: var(--mode-action);
+  color: var(--mode-text);
+  background: var(--mode-action);
+}
+
 html[data-color-mode="dark"] :is(.admin-plan-banner, .admin-plan-status, .admin-card-plan__savebar) {
   background: var(--mode-raised);
   border-color: var(--mode-edge);

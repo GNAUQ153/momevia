@@ -1,7 +1,7 @@
 import { selectMarkup } from '../../ui/select.js';
 import { buttonMarkup, fieldMarkup as field, inputMarkup, textareaMarkup } from '../../ui/controls.js';
 import { escapeHtml as e } from '../../core/api.js';
-import { attr, currentLocale, message, priceText, t, text } from '../../core/i18n.js';
+import { attr, currentLocale, message, priceText, setText, t, text } from '../../core/i18n.js';
 import { createCardDesign, CARD_CHOICES } from '../../shared/card-studio/index.js';
 import { CARD_FONTS, CardView } from '../../features/card-studio/render/card.js';
 import { applyBackground, CardExperience } from '../../features/card-studio/render/experience.js';
@@ -11,6 +11,7 @@ import { cardInitials, cardText, playerLabels } from '../../features/card-studio
 import { icon } from '../../ui/icons.js';
 import { mountAdminResourceUpload, resourceMediaRights } from './admin-resource-upload.js';
 import { catalogPricingVisible as pricing } from '../admin-pricing.js';
+import { pageWindow } from './admin-pager.js';
 
 const catalogPath = '/designs/admin/studio-catalog';
 const resourcePath = '/designs/admin/studio-resources';
@@ -19,7 +20,23 @@ const copy = (key, values) => text('admin.studioResources.' + key, values);
 const catalogCopy = key => text('admin.studioCatalog.' + key);
 const local = record => e(record?.[currentLocale()] ?? '');
 const date = value => text('common.values.date', { date: { format: 'date', value, options: { dateStyle: 'medium', timeStyle: 'short' } } });
+// Ô ngày trong bảng dùng dạng số ngắn (01/01/2027) để cột hẹp, không xuống dòng.
+const shortDate = value => text('common.values.date', { date: { format: 'date', value,
+  options: { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Ho_Chi_Minh' } } });
 const maxPrice = 999999999;
+const statuses = ['published', 'draft', 'hidden'];
+const pricingStates = ['unset', 'free', 'priced'];
+const pageSizes = [10, 25, 50, 100];
+const defaultPageSize = 25;
+const sorts = ['', 'name-asc', 'name-desc', 'updated-desc', 'updated-asc'];
+// Màu huy hiệu dùng chung bảng màu trạng thái của khu quản trị: xanh = đang dùng, cam = đã ẩn, xám = bản nháp.
+const statusBadges = { published: ['active', 'check'], hidden: ['review', 'ban'] };
+// Gõ tìm kiếm thì chờ người dùng dừng tay rồi mới gọi server.
+const searchDelay = 350;
+// Bấm tiêu đề cột: tên A→Z → Z→A → thứ tự mặc định; ngày cập nhật mới nhất → cũ nhất → mặc định.
+const nextSort = (current, column) => column === 'name'
+  ? ({ 'name-asc': 'name-desc', 'name-desc': '' }[current] ?? 'name-asc')
+  : ({ 'updated-desc': 'updated-asc', 'updated-asc': '' }[current] ?? 'updated-desc');
 const samplePhoto = '/assets/envelope-studio/original-seven/liquid-chrome/chrome-heart-photo.png';
 const audioSrc = /^(?:\/assets\/music\/(?:[a-z0-9_-]+\/)*[a-z0-9._-]+\.(?:mp3|wav|ogg)|\/api\/designs\/sfx\/[a-z0-9_-]+\/[a-z0-9_-]+)$/i;
 
@@ -45,6 +62,7 @@ function commandForm(actions, reasons, inline = false) {
   </form>`;
 }
 
+// Phân trang lịch sử phiên bản trong trang chi tiết (ít mục, chỉ cần Trước/Sau).
 function paged(pagination, attribute) {
   if (pagination.totalPages <= 1) return '';
   const { page, totalPages } = pagination;
@@ -52,6 +70,30 @@ function paged(pagination, attribute) {
     ${button(text('catalog.pagination.prev'), `type="button" ${attribute}="${page - 1}"${page === 1 ? ' disabled' : ''}`)}
     <span>${page} / ${totalPages}</span>
     ${button(text('catalog.pagination.next'), `type="button" ${attribute}="${page + 1}"${page >= totalPages ? ' disabled' : ''}`)}
+  </nav>`;
+}
+
+// Thanh phân trang của bảng: trang đầu/cuối, trước/sau, các số trang quanh trang hiện tại và ô nhảy tới trang.
+function listPager({ page, totalPages }) {
+  if (totalPages <= 1) return '';
+  const chevron = icon('chevron-down', 16);
+  const step = (target, key, cls, disabled, glyph) => `<button type="button" class="btn btn--outline admin-pager__step ${cls}"
+    data-resource-page="${target}"${disabled ? ' disabled' : ''}>${glyph}<span>${text(key)}</span></button>`;
+  const numbers = pageWindow(page, totalPages).map(value => value === null
+    ? '<li class="admin-pager__gap" aria-hidden="true">…</li>'
+    : `<li><button type="button" class="admin-pager__page" data-resource-page="${value}"${value === page ? ' aria-current="page"' : ''}
+        ${attr('aria-label', 'admin.gifts.pageNumber', { page: value })}>${value}</button></li>`).join('');
+  return `<nav class="admin-pager admin-resource-pager" ${attr('aria-label', 'admin.planOrders.pages')}>
+    ${step(1, 'admin.studioResources.list.first', 'is-first', page <= 1, chevron + chevron)}
+    ${step(page - 1, 'admin.featured.previous', 'is-previous', page <= 1, chevron)}
+    <ol>${numbers}</ol>
+    ${step(page + 1, 'admin.featured.next', 'is-next', page >= totalPages, chevron)}
+    ${step(totalPages, 'admin.studioResources.list.last', 'is-last', page >= totalPages, chevron + chevron)}
+    <form class="admin-pager__jump" data-resource-jump>
+      <label><span>${copy('list.jump')}</span>
+        ${inputMarkup({ type: 'number', name: 'page', min: 1, max: totalPages, step: 1, inputmode: 'numeric', required: true })}</label>
+      ${button(copy('list.jumpGo'), 'type="submit"')}
+    </form>
   </nav>`;
 }
 
@@ -71,25 +113,47 @@ function rowPrice(item, writable) {
   </form>`;
 }
 
-function resourceList({ items, pagination }, selectedId, writable, canCommand) {
-  return `${items.length ? `${pricing ? `<p class="resource-price-note" id="resource-price-note">${copy('inlinePriceHelp')}</p>` : ''}
-    <table class="admin-resource-compare resource-settings-table">
+// Trạng thái dạng huy hiệu màu kèm biểu tượng, phiên bản gọn "v3" và nhãn khi bản nháp khác bản đang xuất bản.
+function statusMarkup(item) {
+  const [tone, glyph] = statusBadges[item.status] ?? [];
+  const changed = item.status !== 'draft' && item.publishedRevision != null && JSON.stringify(item.draft) !== JSON.stringify(item.published);
+  return `<span class="admin-status${tone ? ' admin-status--' + tone : ''}" data-status="${e(item.status)}">${glyph ? icon(glyph, 13) : ''}${catalogCopy('status.' + item.status)}</span>
+    <span class="resource-version" ${attr('title', 'admin.studioResources.list.version', { revision: item.revision })}>v${item.revision}</span>
+    ${changed ? `<small class="resource-changed">${catalogCopy('unpublishedEdits')}</small>` : ''}`;
+}
+
+function sortHeader(column, label, sort, cls) {
+  const active = sort.startsWith(column + '-');
+  const state = active ? (sort.endsWith('-asc') ? 'ascending' : 'descending') : 'none';
+  return `<th scope="col" class="${cls}" aria-sort="${state}"><button type="button" data-resource-sort="${column}">${label} ${icon('chevron-down', 14)}</button></th>`;
+}
+
+function resourceList({ items, pagination }, { selectedId, writable, canCommand, query }) {
+  if (!items.length) return `<p class="admin-empty">${icon('inbox', 22)} ${text('adminLibrary.empty')}</p>`;
+  // Đang xem một loại thì bỏ cột Loại cho bảng gọn hơn.
+  const showType = !query.resourceType;
+  const columns = 5 + Number(showType) + Number(pricing);
+  return `${pricing ? `<p class="resource-price-note" id="resource-price-note">${copy('inlinePriceHelp')}</p>` : ''}
+    <div class="admin-table-scroll"><table class="admin-table admin-resource-table">
     <caption>${copy('comparison.caption')}</caption>
-    <colgroup><col class="col-preview"><col class="col-name"><col class="col-type">${pricing ? '<col class="col-price">' : ''}<col class="col-status"><col class="col-actions"></colgroup>
-    <thead><tr><th scope="col">${copy('comparison.sample')}</th><th scope="col">${copy('nameColumn')}</th>
-      <th scope="col">${catalogCopy('resourceType')}</th>${pricing ? `<th scope="col">${copy('commerce.priceField')}</th>` : ''}
-      <th scope="col">${text('admin.accounts.status')}</th><th scope="col">${text('admin.accounts.action')}</th></tr></thead>
+    <thead><tr><th scope="col" class="resource-preview-cell">${copy('comparison.sample')}</th>
+      ${sortHeader('name', copy('nameColumn'), query.sort, 'resource-name-cell')}
+      ${showType ? `<th scope="col" class="resource-type-cell is-optional">${catalogCopy('resourceType')}</th>` : ''}
+      ${pricing ? `<th scope="col" class="resource-price-cell">${copy('commerce.priceField')}</th>` : ''}
+      <th scope="col" class="resource-state-cell">${text('admin.accounts.status')}</th>
+      ${sortHeader('updated', copy('list.updated'), query.sort, 'resource-updated-cell is-optional')}
+      <th scope="col" class="resource-action-cell">${text('admin.accounts.action')}</th></tr></thead>
     <tbody>${items.map(item => {
       const actions = canCommand ? catalogActions(item) : [];
       const publishChanged = actions[0] !== 'publish' && actions.includes('publish') &&
         JSON.stringify(item.draft) !== JSON.stringify(item.published);
-      return `<tr class="admin-resource-compare__row">
+      return `<tr class="admin-resource-row">
         <td class="resource-preview-cell"><div class="admin-resource-compare__sample" data-resource-sample="${e(item.id)}"></div></td>
         <th scope="row" class="resource-name-cell"><strong>${local(item.draft.name)}</strong><small>${e(item.id)}</small></th>
-        <td class="resource-type-cell"><span class="resource-mobile-label">${catalogCopy('resourceType')}</span>${catalogCopy('resource.' + item.draft.resourceType)}</td>
-        ${pricing ? `<td class="resource-price-cell"><span class="resource-mobile-label">${copy('commerce.priceField')}</span>${rowPrice(item,writable)}</td>` : ''}
-        <td class="resource-state-cell"><span data-status="${e(item.status)}">${catalogCopy('status.' + item.status)}</span>
-          <small>${catalogCopy('revision')} ${item.revision}</small></td>
+        ${showType ? `<td class="resource-type-cell is-optional">${catalogCopy('resource.' + item.draft.resourceType)}</td>` : ''}
+        ${pricing ? `<td class="resource-price-cell">${rowPrice(item, writable)}</td>` : ''}
+        <td class="resource-state-cell">${statusMarkup(item)}</td>
+        <td class="resource-updated-cell is-optional">${item.revision > 1 && item.updatedAt ? shortDate(item.updatedAt) : '–'}</td>
         <td class="resource-action-cell"><div>
           <button class="admin-resource-compare__command resource-settings-link" type="button" data-resource-id="${e(item.id)}"
             ${attr('aria-label', 'admin.studioResources.settingsFor', { name: item.draft.name[currentLocale()] })}
@@ -99,9 +163,9 @@ function resourceList({ items, pagination }, selectedId, writable, canCommand) {
           ${actions.length ? `<button class="admin-resource-compare__command" type="button" data-resource-inline="${e(item.id)}" data-choice="${actions[0]}"
             aria-expanded="false" aria-controls="resource-command-${e(item.id)}">${catalogCopy('action.' + actions[0])}</button>` : ''}
         </div></td>
-      </tr>${actions.length ? `<tr id="resource-command-${e(item.id)}" data-resource-command-row="${e(item.id)}" hidden><td colspan="6"></td></tr>` : ''}`;
-    }).join('')}</tbody></table>` : `<p>${text('adminLibrary.empty')}</p>`}
-    ${paged(pagination, 'data-resource-page')}`;
+      </tr>${actions.length ? `<tr id="resource-command-${e(item.id)}" class="admin-resource-command" data-resource-command-row="${e(item.id)}" hidden><td colspan="${columns}"></td></tr>` : ''}`;
+    }).join('')}</tbody></table></div>
+    ${listPager(pagination)}`;
 }
 
 function detailMarkup(item, writable, reasons) {
@@ -321,28 +385,48 @@ function usageMarkup(data) {
 export function mountAdminStudioResources(main, { api }) {
   const life = new AbortController();
   const { signal } = life;
-  let listing, activeDetail, selected, reasons = [], saving = false, uploadTrigger, listPage = 1;
+  let listing, activeDetail, selected, reasons = [], saving = false, uploadTrigger, listPage = 1, searchTimer;
   let view = 'browse', previousView = 'browse', inlineSelection, inlineSaving = false, stopAudio;
   let listed = new Map();
+  // Bộ lọc, sắp xếp, cỡ trang và trang hiện tại nằm trên URL: tải lại hoặc gửi link vẫn giữ nguyên cách xem.
+  const params = new URLSearchParams(location.search);
+  const pick = (list, value, fallback = '') => list.includes(value) ? value : fallback;
+  const query = {
+    resourceType: pick(resourceTypes, params.get('type')),
+    status: pick(statuses, params.get('status')),
+    pricing: pricing ? pick(pricingStates, params.get('pricing')) : '',
+    q: (params.get('q') ?? '').trim().slice(0, 120),
+    sort: pick(sorts, params.get('sort')),
+    size: pick(pageSizes, Number(params.get('size')), defaultPageSize),
+  };
+  listPage = Math.max(1, Number.parseInt(params.get('page'), 10) || 1);
+  const selectedAttr = (value, current) => value === current ? ' selected' : '';
+  const options = (values, current, label) => values.map(value => `<option value="${e(value)}"${selectedAttr(value, current)}>${label(value)}</option>`).join('');
   main.innerHTML = `<section class="admin-studio-resources">
     <header class="admin-resource-toolbar"><h1 tabindex="-1">${copy('title')}</h1>
       ${button(copy('upload.menuEntry'), 'type="button" data-resource-upload aria-controls="admin-resource-upload" disabled', 'dark')}
     </header>
     <div data-resource-upload-panel hidden></div>
     <div data-resource-browse>
-      <form class="admin-studio-resources__filters" data-resource-filter>
-        ${field(catalogCopy('resourceType'), selectMarkup({ name: 'resourceType' }, `<option value="">${copy('comparison.allTypes')}</option>
-          ${selections(resourceTypes, value => catalogCopy('resource.' + value))}`))}
+      <div class="admin-segmented admin-resource-tabs" role="group" ${attr('aria-label', 'admin.studioCatalog.resourceType')}>
+        ${['', ...resourceTypes].map(type => `<button type="button" data-resource-type="${type}" aria-pressed="${type === query.resourceType}">
+          ${type ? catalogCopy('resource.' + type) : copy('list.all')} <span class="admin-resource-tabs__count" data-type-count="${type || 'all'}"></span></button>`).join('')}
+      </div>
+      <form class="admin-studio-resources__filters" data-resource-filter role="search" ${attr('aria-label', 'adminLibrary.search')}>
+        ${field(text('adminLibrary.search'), formInput('q', query.q, { type: 'search', maxlength: 120, placeholder: message('adminLibrary.searchHint') }))}
         ${field(text('adminLibrary.filterStatus'), selectMarkup({ name: 'status' }, `<option value="">${text('admin.accounts.all')}</option>
-          ${selections(['published', 'draft', 'hidden'], value => catalogCopy('status.' + value))}`))}
+          ${options(statuses, query.status, value => catalogCopy('status.' + value))}`))}
         ${pricing ? field(copy('commerce.price'), selectMarkup({ name: 'pricing' }, `<option value="">${text('admin.accounts.all')}</option>
-          ${selections(['unset', 'free', 'priced'], value => copy('commerce.pricing.' + value))}`)) : ''}
-        ${field(text('adminLibrary.search'), formInput('q', '', { type: 'search', maxlength: 120, placeholder: message('adminLibrary.searchHint') }))}
+          ${options(pricingStates, query.pricing, value => copy('commerce.pricing.' + value))}`)) : ''}
         <div class="admin-resource-filters__actions">
-          ${button(catalogCopy('search'), 'type="submit"', 'dark')}
-          ${button(copy('commerce.reset'), 'type="reset"')}
+          <button type="button" class="btn btn--outline" data-resource-clear hidden>${icon('close', 15)} ${text('admin.gifts.clearFilters')}</button>
         </div>
       </form>
+      <div class="admin-resource-results">
+        <p data-resource-total role="status"></p>
+        <label class="admin-resource-size"><span>${text('admin.gifts.pageSize')}</span>
+          <select name="size" data-resource-size>${pageSizes.map(value => `<option value="${value}"${selectedAttr(value, query.size)}>${value}</option>`).join('')}</select></label>
+      </div>
       <div role="status" data-resource-storage></div>
       <p role="status" data-resource-audio-error></p>
       <p role="status" data-resource-command-status></p>
@@ -356,6 +440,10 @@ export function mountAdminStudioResources(main, { api }) {
   const storage = main.querySelector('[data-resource-storage]');
   const audioError = main.querySelector('[data-resource-audio-error]');
   const commandStatus = main.querySelector('[data-resource-command-status]');
+  const resultTotal = main.querySelector('[data-resource-total]');
+  const clearButton = main.querySelector('[data-resource-clear]');
+  const sizeSelect = main.querySelector('[data-resource-size]');
+  const tabs = main.querySelector('.admin-resource-tabs');
   const browse = main.querySelector('[data-resource-browse]');
   const uploadHost = main.querySelector('[data-resource-upload-panel]');
   const uploadButton = main.querySelector('.admin-resource-toolbar [data-resource-upload]');
@@ -392,25 +480,54 @@ export function mountAdminStudioResources(main, { api }) {
     }
   }
 
+  function syncUrl() {
+    const next = new URLSearchParams();
+    if (query.resourceType) next.set('type', query.resourceType);
+    if (query.status) next.set('status', query.status);
+    if (query.pricing) next.set('pricing', query.pricing);
+    if (query.q) next.set('q', query.q);
+    if (query.sort) next.set('sort', query.sort);
+    if (query.size !== defaultPageSize) next.set('size', String(query.size));
+    if (listPage > 1) next.set('page', String(listPage));
+    const url = location.pathname + (next.size ? '?' + next : '') + location.hash;
+    if (url !== location.pathname + location.search + location.hash) history.replaceState(history.state, '', url);
+    clearButton.hidden = !(query.q || query.status || query.pricing);
+  }
+
+  function renderCounts(counts) {
+    for (const node of tabs.querySelectorAll('[data-type-count]')) {
+      const value = counts?.[node.dataset.typeCount];
+      node.textContent = Number.isFinite(value) ? String(value) : '';
+    }
+    for (const tab of tabs.querySelectorAll('[data-resource-type]')) tab.setAttribute('aria-pressed', String(tab.dataset.resourceType === query.resourceType));
+  }
+
   async function load(page = 1, pendingPrices = new Map()) {
     listing?.abort();
     inlineSelection = null;
     const request = listing = new AbortController();
     audioError.replaceChildren();
-    const query = new URLSearchParams(new FormData(filters));
-    query.set('kind', 'resource');
-    query.set('page', page);
+    const search = new URLSearchParams({ kind: 'resource', page: String(page), size: String(query.size) });
+    for (const name of ['resourceType', 'status', 'pricing', 'q', 'sort']) if (query[name]) search.set(name, query[name]);
+    // Đang bấm phân trang thì sau khi tải xong đưa focus về nút trang hiện tại, không rơi về đầu trang.
+    const fromPager = Boolean(document.activeElement?.closest?.('.admin-resource-pager'));
     list.inert = true;
     list.setAttribute('aria-busy', 'true');
     try {
-      const result = await api.get(catalogPath + '?' + query, { signal: request.signal });
+      const result = await api.get(catalogPath + '?' + search, { signal: request.signal });
       if (request.signal.aborted) return;
       listPage = result.pagination.page;
+      syncUrl();
+      renderCounts(result.typeCounts);
+      const { total, pageSize } = result.pagination;
+      const from = (listPage - 1) * pageSize + 1;
+      setText(resultTotal, total ? message('admin.studioResources.list.range', { from, to: from + result.items.length - 1, total }) : '');
       storage.innerHTML = result.storage.available ? '' : catalogCopy('unavailable');
       upload.setAvailable(result.storage.available);
       uploadButton.disabled = !result.storage.available;
       listed = new Map(result.items.map(item => [item.id, item]));
-      list.innerHTML = resourceList(result, selected?.id, result.storage.available, result.storage.available && reasons.length > 0);
+      list.innerHTML = resourceList(result, { selectedId: selected?.id, writable: result.storage.available,
+        canCommand: result.storage.available && reasons.length > 0, query });
       for (const form of list.querySelectorAll('[data-row-price]')) {
         const pending = pendingPrices.get(form.dataset.rowPrice);
         if (pending && pending.revision === form.dataset.revision) {
@@ -425,6 +542,8 @@ export function mountAdminStudioResources(main, { api }) {
       if (!request.signal.aborted) {
         list.inert = false;
         list.removeAttribute('aria-busy');
+        // Chỉ focus được sau khi danh sách hết inert.
+        if (fromPager) list.querySelector('.admin-resource-pager [aria-current="page"]')?.focus({ preventScroll: true });
       }
     }
   }
@@ -568,6 +687,11 @@ export function mountAdminStudioResources(main, { api }) {
 
   function click(event) {
     const control = event.target.closest('button');
+    if (control?.dataset.resourceSort) {
+      const column = control.dataset.resourceSort;
+      query.sort = nextSort(query.sort, column);
+      return load(1).then(() => list.querySelector(`[data-resource-sort="${column}"]`)?.focus({ preventScroll: true }));
+    }
     if (control?.dataset.resourcePage) return load(Number(control.dataset.resourcePage));
     if (control?.dataset.resourceId) return show(control.dataset.resourceId);
     if (control?.dataset.resourceInline || control?.dataset.resourcePublish) return openInline(control);
@@ -637,7 +761,13 @@ export function mountAdminStudioResources(main, { api }) {
     } finally { if (!active.signal.aborted) list.inert = false; }
   }, { signal });
   detail.addEventListener('click', click, { signal });
+  // Đọc ô tìm kiếm và các bộ lọc rồi tải lại từ trang 1; đổi bộ lọc là áp dụng ngay, không cần nút Tìm.
   function applyFilters() {
+    clearTimeout(searchTimer);
+    const values = filters.elements;
+    query.q = values.q.value.trim().slice(0, 120);
+    query.status = pick(statuses, values.status.value);
+    query.pricing = pricing ? pick(pricingStates, values.pricing?.value) : '';
     closeDetail();
     commandStatus.replaceChildren();
     void load();
@@ -646,8 +776,44 @@ export function mountAdminStudioResources(main, { api }) {
     event.preventDefault();
     applyFilters();
   }, { signal });
-  filters.addEventListener('reset', () => {
-    queueMicrotask(() => { if (!signal.aborted) applyFilters(); });
+  filters.addEventListener('change', event => {
+    if (event.target.matches('select')) applyFilters();
+  }, { signal });
+  filters.addEventListener('input', event => {
+    if (event.target.name !== 'q') return;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      if (!signal.aborted && filters.elements.q.value.trim() !== query.q) applyFilters();
+    }, searchDelay);
+  }, { signal });
+  signal.addEventListener('abort', () => clearTimeout(searchTimer), { once: true });
+  clearButton.addEventListener('click', () => {
+    filters.elements.q.value = '';
+    filters.elements.status.value = '';
+    if (filters.elements.pricing) filters.elements.pricing.value = '';
+    applyFilters();
+    filters.elements.q.focus();
+  }, { signal });
+  tabs.addEventListener('click', event => {
+    const tab = event.target.closest('[data-resource-type]');
+    if (!tab || tab.dataset.resourceType === query.resourceType) return;
+    query.resourceType = pick(resourceTypes, tab.dataset.resourceType);
+    renderCounts(null);
+    closeDetail();
+    commandStatus.replaceChildren();
+    void load();
+  }, { signal });
+  sizeSelect.addEventListener('change', () => {
+    query.size = pick(pageSizes, Number(sizeSelect.value), defaultPageSize);
+    void load();
+  }, { signal });
+  list.addEventListener('submit', event => {
+    const form = event.target;
+    if (!form.matches('[data-resource-jump]')) return;
+    event.preventDefault();
+    const target = Number(form.elements.page.value);
+    const max = Number(form.elements.page.max);
+    if (Number.isInteger(target) && target >= 1) void load(Math.min(target, max || target));
   }, { signal });
   detail.addEventListener('submit', async event => {
     const form = event.target;
@@ -692,6 +858,6 @@ export function mountAdminStudioResources(main, { api }) {
     reasons = Array.isArray(response.auditReasonCodes) ? response.auditReasonCodes : [];
   })
     .catch(error => { if (!signal.aborted) storage.innerHTML = requestError(error); })
-    .then(() => { if (!signal.aborted) return load(); });
+    .then(() => { if (!signal.aborted) return load(listPage); });
   return { ready, dispose() { life.abort(); listing?.abort(); activeDetail?.abort(); } };
 }

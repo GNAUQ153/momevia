@@ -3,7 +3,7 @@ import { cardResourceUses } from '../../../web/js/shared/card-studio/managed-res
 import { retiredReferenceStickers } from '../../../web/js/shared/card-studio/reference-stickers.js';
 import { isRetiredPrint } from '../../../web/js/shared/card-studio/media/paper-prints.js';
 import { dataPath } from '../../shared/paths.mjs';
-import { pageStudioItems } from '../../shared/studio-page.mjs';
+import { pageStudioItems, studioMatches } from '../../shared/studio-page.mjs';
 import { createAdminAudit, createAdminAuditEvent, requireAdminAuditReason, requireAdminPermission } from '../admin-audit/index.mjs';
 import { seedVersion, studioCatalogDefaults } from './defaults.mjs';
 import { createStudioCatalogMedia } from './media.mjs';
@@ -15,7 +15,7 @@ import { createSetAssets } from './set-assets.mjs';
 import { hash } from '../designs/document-hash.mjs';
 import { uuid } from '../designs/errors.mjs';
 import { JsonStudioCatalog, MySqlStudioCatalog, studioCatalogMigration } from './repositories.mjs';
-import { CATALOG_KINDS, catalogError, catalogKey, catalogKindHasPrice, catalogListOptions, draftContent, requireCatalogCommand, requireCatalogRevision } from './validation.mjs';
+import { CATALOG_KINDS, CATALOG_RESOURCE_TYPES, catalogError, catalogKey, catalogKindHasPrice, catalogListOptions, draftContent, requireCatalogCommand, requireCatalogRevision } from './validation.mjs';
 
 const actions = Object.freeze({ publish: 'published', hide: 'hidden', restore: 'restored' });
 const groupNames = { set: 'sets', sticker: 'stickers', topic: 'topics', resource: 'resources' };
@@ -77,6 +77,14 @@ function updatedOrder(sort, a, b) {
   const [left, right] = [time(a), time(b)];
   if (!left || !right) return Number(!left) - Number(!right);
   return sort === 'updated-asc' ? left - right : right - left;
+}
+
+// Xếp theo tên hiển thị của ngôn ngữ admin đang dùng (so khớp kiểu từ điển, số theo giá trị).
+function nameOrder(sort, locale) {
+  if (!sort?.startsWith('name-')) return () => 0;
+  const collator = new Intl.Collator(locale, { sensitivity: 'base', numeric: true });
+  const name = item => item.draft.name?.[locale] || item.draft.name?.vi || item.id;
+  return (a, b) => (sort === 'name-desc' ? -1 : 1) * collator.compare(name(a), name(b));
 }
 
 export function createStudioCatalog({
@@ -300,11 +308,20 @@ export function createStudioCatalog({
     async adminList(actor, filters) {
       requireAdminPermission(actor, 'content');
       const query = catalogListOptions(filters);
-      const items = (await all(query.kind)).filter(item => (!query.status || query.status === statusOf(item)) &&
-        (!query.resourceType || item.kind === 'resource' && item.draft.resourceType === query.resourceType) &&
-        (!query.pricing || query.pricing === pricingStatus(item)))
-        .sort((a, b) => updatedOrder(query.sort, a, b) || compare({ ...a.draft, id: a.id }, { ...b.draft, id: b.id })).map(adminView);
-      return { ...pageStudioItems(items, query, item => [item.id, item.draft.name.vi, item.draft.name.en].join(' ')), storage: storage() };
+      const searchable = item => [item.id, item.draft.name.vi, item.draft.name.en].join(' ');
+      const matches = studioMatches((await all(query.kind)).filter(item => (!query.status || query.status === statusOf(item)) &&
+        (!query.pricing || query.pricing === pricingStatus(item))), query.terms, searchable);
+      // Tab loại tài nguyên: số đếm theo từng loại với cùng bộ lọc trạng thái, giá và từ khóa (chưa lọc loại).
+      let typeCounts;
+      if (query.kind === 'resource') {
+        typeCounts = Object.fromEntries([['all', matches.length], ...CATALOG_RESOURCE_TYPES.map(type => [type, 0])]);
+        for (const item of matches) if (Object.hasOwn(typeCounts, item.draft.resourceType)) typeCounts[item.draft.resourceType]++;
+      }
+      const byName = nameOrder(query.sort, query.locale);
+      const items = matches.filter(item => !query.resourceType || item.kind === 'resource' && item.draft.resourceType === query.resourceType)
+        .sort((a, b) => byName(a, b) || updatedOrder(query.sort, a, b) || compare({ ...a.draft, id: a.id }, { ...b.draft, id: b.id })).map(adminView);
+      return { ...pageStudioItems(items, { page: query.page, terms: [], pageSize: query.pageSize }, searchable),
+        ...(typeCounts ? { typeCounts } : {}), storage: storage() };
     },
     async detail(actor, kind, id) {
       requireAdminPermission(actor, 'content');

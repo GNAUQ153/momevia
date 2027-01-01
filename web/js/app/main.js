@@ -457,8 +457,6 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       selectAdminDestination(keepAdmin.root, location.pathname.replace(/\/+$/, ''));
       replaceAdminPanel(loadingPage());
       keepAdmin.badges?.abort();
-      keepAdmin.badges = new AbortController();
-      void refreshAdminBadges(keepAdmin.root, api, AbortSignal.any([keepAdmin.life.signal, keepAdmin.badges.signal]));
     } else if (!seoPage(location.pathname) && !main.dataset.seoPage) main.innerHTML = loadingPage();
   }
   try {
@@ -784,7 +782,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         },
       }];
       const enabled = sections.find(section => section.href === path);
-      let adminContent;
+      let adminContent, badgeReads;
       const renderAdmin = content => {
         if (generation !== renderGeneration) return;
         if (keepAdmin && state.user?.id === keepAdmin.userId && state.user.role === 'admin') adminContent = replaceAdminPanel(content);
@@ -796,6 +794,9 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
           adminChrome = { life, root, userId: state.user.id };
           mountAdminChrome(root, { api, navigate, enabled: sections, signal: life.signal });
         }
+        adminChrome.badges = new AbortController();
+        badgeReads = refreshAdminBadges(adminChrome.root, api,
+          AbortSignal.any([adminChrome.life.signal, adminChrome.badges.signal]));
       };
       if (state.user?.role !== "admin") {
         showPage(errorPage(message("admin.access")));
@@ -831,7 +832,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         renderAdmin('');
         const { mountAdminDashboard } = await import('../pages/admin/admin-dashboard.js');
         if (generation !== renderGeneration) return;
-        routeController = mountAdminDashboard(adminContent, { api });
+        routeController = mountAdminDashboard(adminContent, { api, summary: badgeReads.overview });
         await routeController.ready;
       }
     } else if (route === "about") {

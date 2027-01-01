@@ -238,7 +238,7 @@ function bindCharts(host, signal) {
   }, { signal });
 }
 
-export function mountAdminDashboard(host, { api }) {
+export function mountAdminDashboard(host, { api, summary }) {
   const life = new AbortController();
   let days = 30;
   let overview;
@@ -255,6 +255,20 @@ export function mountAdminDashboard(host, { api }) {
   };
   render(host, { days, usage, usageKind });
   bindCharts(host, life.signal);
+  // The period filter owns only the series request. Keep focused links in place.
+  void (summary ?? api.get('/auth/admin/overview', { signal: life.signal })).catch(() => null).then(value => {
+    if (life.signal.aborted) return;
+    overview = value ?? { accounts: null, queues: null };
+    host.querySelector('.admin-overview__metric').outerHTML = overviewMetric('admin.workspace.accountsTotal', overview.accounts);
+    for (const key of ['support', 'privacy', 'reports']) {
+      const count = overview.queues?.[key];
+      const number = host.querySelector(`[data-queue="${key}"] strong`);
+      number.classList.toggle('is-due', count > 0);
+      number.innerHTML = Number.isSafeInteger(count)
+        ? text('admin.workspace.metricCount', { count: { format: 'number', value: count } })
+        : text('admin.workspace.metricUnavailable');
+    }
+  });
   void api.get('/designs/admin/dashboard/catalog-usage', { signal: life.signal }).catch(() => null).then(value => {
     if (life.signal.aborted) return;
     usage = value ?? null;
@@ -264,13 +278,9 @@ export function mountAdminDashboard(host, { api }) {
     pending?.abort();
     pending = new AbortController();
     const signal = AbortSignal.any([life.signal, pending.signal]);
-    const [summary, dashboard] = await Promise.allSettled([
-      overview ? Promise.resolve(overview) : api.get('/auth/admin/overview', { signal }),
-      api.get(`/designs/admin/dashboard?days=${days}`, { signal }),
-    ]);
+    const data = await api.get(`/designs/admin/dashboard?days=${days}`, { signal }).catch(() => null);
     if (signal.aborted) return;
-    overview = summary.value ?? { accounts: null, support: null, queues: null, catalog: null };
-    render(host, { overview, data: dashboard.value ?? null, days, error: dashboard.status === 'rejected', usage, usageKind });
+    render(host, { overview, data, days, error: !data, usage, usageKind });
   }
   host.addEventListener('click', event => {
     const kind = event.target.closest('[data-usage-kind]');

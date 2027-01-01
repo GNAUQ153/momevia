@@ -10,19 +10,20 @@ import { node, trapDialog } from '../../ui/editor-dom.js';
 const worksPath = '/designs/creator/works';
 const draftPath = '/designs/creator/drafts?limit=100';
 const fieldLabels = { photo: 'workPhoto', message: 'workMessage', senderName: 'workSender', recipientName: 'workRecipient' };
+const addFieldLabels = { photo: 'addPhotoSlot', message: 'addMessageSlot', senderName: 'addSenderSlot', recipientName: 'addRecipientSlot' };
 const requiredFields = ['photo', 'message'];
 const workStatuses = { draft: 'workDraftState', pending: 'pending', active: 'active', changes: 'changes', suspended: 'suspended' };
 const artworkStatuses = { private: 'artworkPrivate', pending: 'pending', approved: 'artworkApproved', changes: 'changes', rejected: 'artworkRejected', hidden: 'artworkHidden' };
 const canSubmitArtwork = status => ['private', 'changes', 'rejected'].includes(status);
 const maxArtwork = 20;
 
-function values(work) {
+function values(work, draft) {
   return {
     id: work?.id ?? null,
     expectedRevision: work?.revision ?? 0,
-    designId: work?.designId ?? '',
-    designRevision: work?.designRevision ?? 0,
-    title: work?.title ?? '',
+    designId: work?.designId ?? draft?.id ?? '',
+    designRevision: work?.designRevision ?? draft?.revision ?? 0,
+    title: work?.title ?? (draft?.title ?? '').trim().slice(0, 80).replace(/[\uD800-\uDBFF]$/u, ''),
     topic: work?.topic ?? '',
     style: work?.style ?? '',
     collection: work?.collection ?? '',
@@ -30,6 +31,15 @@ function values(work) {
     artworkIds: [...(work?.artworkIds ?? [])],
     rights: Boolean(work),
   };
+}
+
+// Giống bước gửi duyệt: ảnh phải là khung ảnh, chữ phải có liên kết đúng trường.
+export function missingWorkFields(cardStudio, fields) {
+  if (!cardStudio) return [];
+  const elements = [cardStudio.card, ...(cardStudio.pages ?? []).map(page => page.card).filter(Boolean)]
+    .flatMap(page => page.elements);
+  return fields.filter(field => !elements.some(item => field === 'photo'
+    ? item.type === 'image' : item.type === 'text' && item.props.binding === field));
 }
 
 function action(copy, name, symbol, appearance = 'outline', disabled = false) {
@@ -133,7 +143,7 @@ function workForm(edit, { options, loading, failed, nextOffset, conflict, saving
         <div class="creator-field">
           <label for="creator-work-design">${c('workDraft')}</label>
           <select id="creator-work-design" name="designId" required aria-describedby="creator-work-draft-help"${edit.id || lockedDraft ? ' disabled' : ''}>${draftOptions(options, edit)}</select>
-          <span class="creator-help" id="creator-work-draft-help">${c(edit.id ? 'workDraftFixed' : 'workDraftHelp')}</span>
+          <span class="creator-help" id="creator-work-draft-help">${c(lockedDraft ? 'workSteps' : edit.id ? 'workDraftFixed' : 'workDraftHelp')}</span>
           ${loading ? `<p class="creator-help" role="status">${c('workDraftLoading')}</p>` : ''}
           ${failed ? `<p class="creator-help" role="alert">${c('workDraftError')}</p>` : !loading && !options.length && !edit.id ? `<p class="creator-help">${c('workDraftEmpty')}</p>` : ''}
           ${lockedDraft ? '' : `<div class="creator-actions">
@@ -153,6 +163,8 @@ function workForm(edit, { options, loading, failed, nextOffset, conflict, saving
         <fieldset class="creator-work-fields" aria-describedby="creator-work-fields-help">
           <legend>${c('workFields')}</legend>
           <p class="creator-help" id="creator-work-fields-help">${c('workFieldsRequired')}</p>
+          <p class="creator-help" data-work-missing role="status" hidden></p>
+          <div class="creator-actions" data-work-corrections hidden></div>
           <div class="creator-work-checks">${Object.entries(fieldLabels).map(([key, label]) => `<label>
             <input type="checkbox" name="field" value="${key}"${requiredFields.includes(key) ? ' checked disabled' : edit.fields.includes(key) ? ' checked' : ''}> ${c(label)}
           </label>`).join('')}</div>
@@ -199,7 +211,7 @@ function showPrice(trigger, signal) {
   dialog.showModal();
 }
 
-export function openDraftPublication(trigger, { api, signal, draft }) {
+export function openDraftPublication(trigger, { api, signal, draft, onClose, onCorrect }) {
   if (signal.aborted || !trigger?.isConnected) return;
   const lifetime = new AbortController();
   const dialog = node('dialog', { class: 'creator-page creator-library creator-publication', 'aria-labelledby': 'creator-publish-draft-title' });
@@ -209,12 +221,38 @@ export function openDraftPublication(trigger, { api, signal, draft }) {
     node('header', { class: 'creator-library__header' }, node('h2', { id: 'creator-publish-draft-title' }, c('publishTemplate')), closeButton),
     content));
   document.body.append(dialog);
-  const close = trapDialog(dialog, null, { signal, lifetime });
-  closeButton.addEventListener('click', close, { signal: lifetime.signal });
-  void mountWorks(content, { api, signal: lifetime.signal, draft });
+  let dirty = () => false;
+  const close = trapDialog(dialog, onClose, { signal, lifetime });
+  const requestClose = () => {
+    if (!dialog.open) return true;
+    if (dirty() && !globalThis.confirm(c('workDiscard'))) return false;
+    close();
+    return true;
+  };
+  closeButton.addEventListener('click', requestClose, { signal: lifetime.signal });
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    requestClose();
+  }, { capture: true, signal: lifetime.signal });
+  window.addEventListener('beforeunload', event => {
+    if (!dirty()) return;
+    event.preventDefault();
+    event.returnValue = true;
+  }, { signal: lifetime.signal });
+  const correct = onCorrect && ((field, edit) => {
+    const changed = dirty();
+    close();
+    onCorrect(field, {
+      edit: structuredClone(edit), changed,
+      canLeave: () => !changed || globalThis.confirm(c('workDiscard')),
+    });
+  });
+  void mountWorks(content, { api, signal: lifetime.signal, draft, onCorrect: correct, onGuard: check => { dirty = check; } });
+  return requestClose;
 }
 
-export async function mountWorks(host, { api, signal, draft: lockedDraft }) {
+export async function mountWorks(host, { api, signal, draft: lockedDraft, onGuard, onCorrect }) {
   if (signal?.aborted) return;
   const root = document.createElement('div');
   bindEffectPreview(root, signal);
@@ -236,14 +274,53 @@ export async function mountWorks(host, { api, signal, draft: lockedDraft }) {
   let success = false;
   const conflicts = new Map();
   let selected = null;
+  // Quay lại từ Studio sau khi bổ sung trường. Giữ nguyên metadata và phiên bản
+  // tác phẩm để máy chủ vẫn phát hiện thay đổi đồng thời.
+  if (lockedDraft?.resume?.designId === lockedDraft.id) {
+    const edit = structuredClone(lockedDraft.resume);
+    if (edit.designRevision !== lockedDraft.revision) {
+      edit.designRevision = lockedDraft.revision;
+      edit.rights = false;
+    }
+    selected = edit.id;
+    draftsByWork.set(selected, edit);
+  }
 
   function activeEdit() {
     if (!draftsByWork.has(selected)) {
-      const edit = values(works?.find(work => work.id === selected));
-      if (lockedDraft && !edit.id) Object.assign(edit, { designId: lockedDraft.id, designRevision: lockedDraft.revision });
+      const edit = values(works?.find(work => work.id === selected), lockedDraft);
       draftsByWork.set(selected, edit);
     }
     return draftsByWork.get(selected);
+  }
+
+  function changedSinceSave(edit) {
+    const original = values(works?.find(work => work.id === edit.id), lockedDraft);
+    return JSON.stringify(edit) !== JSON.stringify(original);
+  }
+  onGuard?.(() => saving || changedSinceSave(activeEdit()));
+
+  function showMissingFields(edit) {
+    const note = root.querySelector('[data-work-missing]');
+    if (!note) return;
+    const missing = lockedDraft && edit.designRevision === lockedDraft.revision
+      ? missingWorkFields(lockedDraft.cardStudio, edit.fields) : [];
+    const submit = root.querySelector('[data-publish="submit"]');
+    if (submit) submit.disabled = missing.length > 0 || changedSinceSave(edit);
+    note.hidden = !missing.length && !submit?.disabled;
+    note.textContent = c(missing.length ? 'workMissingFields' : 'workSaveBeforeReview');
+    const shortcuts = root.querySelector('[data-work-corrections]');
+    if (!onCorrect || !shortcuts) return;
+    shortcuts.hidden = !missing.length;
+    shortcuts.replaceChildren(...missing.map(field => {
+      const button = node('button', { type: 'button', class: 'btn btn--outline', 'data-add-template-field': field,
+        disabled: Boolean(artworkByDesign.get(edit.designId)?.submitting) },
+        c(addFieldLabels[field]));
+      button.addEventListener('click', () => {
+        if (!saving && current() && !artworkByDesign.get(edit.designId)?.submitting) onCorrect(field, edit);
+      });
+      return button;
+    }));
   }
 
   function artworkPath(designId) {
@@ -293,6 +370,7 @@ export async function mountWorks(host, { api, signal, draft: lockedDraft }) {
         ${community && edit.id ? publicationPanel(works.find(w => w.id === edit.id), { accepting: acceptingPublication }) : ''}</div>
       </div>` : ''}
     </div>`;
+    showMissingFields(edit);
     if (focusFeedback) root.querySelector('.creator-feedback, #creator-work-latest')?.focus();
     else if (focusForm) root.querySelector(edit.id ? '#creator-work-title' : '#creator-work-design')?.focus();
     else if (focused?.id) root.querySelector(`#${focused.id}`)?.focus({ preventScroll: true });
@@ -359,10 +437,11 @@ export async function mountWorks(host, { api, signal, draft: lockedDraft }) {
     try {
       const result = await api.get(worksPath, { signal });
       if (!current()) return false;
-      works = result.works;
-      if (lockedDraft && selected === null && !draftsByWork.get(null)?.title) {
-        selected = works.find(work => work.designId === lockedDraft.id)?.id ?? null;
+      if (lockedDraft && !works && !lockedDraft.resume) {
+        const existing = result.works.find(work => work.designId === lockedDraft.id);
+        selected = existing?.id ?? null;
       }
+      works = result.works;
       community = result.flags?.publish;
       simulation = result.flags?.simulation;
       available = result.flags?.assets !== false;
@@ -501,7 +580,10 @@ export async function mountWorks(host, { api, signal, draft: lockedDraft }) {
     const edit = activeEdit();
     if (['title', 'topic', 'style', 'collection'].includes(input.name)) edit[input.name] = input.value;
     if (input.name === 'rights') edit.rights = input.checked;
-    if (input.name === 'field') edit.fields = [...requiredFields, ...Array.from(input.form.querySelectorAll('[name="field"]:checked:not(:disabled)'), field => field.value)];
+    if (input.name === 'field') {
+      edit.fields = [...requiredFields, ...Array.from(input.form.querySelectorAll('[name="field"]:checked:not(:disabled)'), field => field.value)];
+    }
+    if (['title', 'topic', 'style', 'collection', 'field', 'rights'].includes(input.name)) showMissingFields(edit);
     if (input.name === 'artworkId' || input.name === 'artworkConsent') {
       const view = artworkByDesign.get(edit.designId);
       if (!view || view.error || view.loading || view.submitting || view.revision !== edit.designRevision) return;

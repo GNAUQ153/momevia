@@ -40,19 +40,18 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `private-con
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Ngay dưới đầu trang thêm hàng "Mẫu gợi ý": 3 mẫu thật từ thư viện khớp loại thiệp và dịp của trang (Thiệp cưới → thiệp mời cưới, Lời chúc sinh nhật → thiệp chúc sinh nhật, Hướng dẫn → 3 mẫu đầu thư viện), thẻ giống Khám phá với "Dùng bộ này" và "Xem thử"; link "Xem tất cả mẫu" tới đúng bộ lọc.
-- Hàng này ẩn trong HTML dựng sẵn và chỉ hiện khi tải được mẫu; thư viện lỗi hoặc không có mẫu khớp thì trang vẫn hiển thị như cũ.
-- Mỗi lời chúc mẫu có nút "Sao chép": bấm là chép lời chúc, nút đổi thành "Đã chép" trong 2 giây; trình duyệt không cho chép thì nút không hiện.
-- Bỏ link "English"/"Tiếng Việt" trong đầu trang `/thiep-sinh-nhat` và `/en/birthday-cards`; hai bản vẫn nối nhau qua hreflang trong `head` cho Google, người dùng đổi bằng nút VI/EN trên đầu trang (mở đúng bản kia của trang).
+- Thiệp tim có hoa văn (chấm bi, kẻ...) lót một lớp nền nhạt dưới form lời đáp cho dễ đọc. Lớp nền này trước đây là hình chữ nhật kéo xuống tận nút "Gửi lời đáp", nên ở mũi tim (chỗ hẹp dần) nó đè lên viền tim, rõ nhất với viền da báo.
+- Lớp nền giờ chỉ phủ phần rộng có các ô nhập; nút Gửi ở mũi tim vẫn có nền riêng. Thiệp chữ nhật và các hình khác không đổi.
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
 
 **Các commit gần nhất trên `main`:**
 
+- `990e046` - fix(reply): keep the shaded reply panel off the heart border (2027-01-01)
 - `08ac6b9` - feat(seo): suggested designs and copy buttons on occasion pages (2027-01-01)
 - `80666d6` - fix(footer): align the logo with the column headings (2027-01-01)
 - `46a5952` - feat(seo): Tet theme and richer layout for occasion and guide pages (2027-01-01)
 - `84cecad` - feat(explore): drop the duplicate create link from the page header (2027-01-01)
 - `eba4e96` - feat(seo): move occasion and guide links to a footer column (2027-01-01)
-- `87c5f70` - feat(admin): remove Studio for admin accounts (2027-01-01)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

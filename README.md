@@ -40,17 +40,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `private-con
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Xóa `tet-collection-cloud.webp`, `tet-collection-longevity.webp`, năm ảnh dáng dê `tet-hero-goat-blink/cheer/pull/ready/relaxed.webp`, `tet-hero-ingots.webp` và `tet-hero-kumquat.webp` (khoảng 266 KB): không trang, script hay test nào còn gọi tới; ảnh hero dê `tet-hero-goat-360/520/800/1100.webp` và ảnh header Tết vẫn giữ.
-- Triển khai: chỉ đổi frontend. Upload Hostinger giải nén chồng nên không tự xóa file cũ; muốn gỡ hẳn thì xóa tay 9 file này trong `public_html/assets/` (để lại cũng không ảnh hưởng).
+- Ngay dưới đầu trang thêm hàng "Mẫu gợi ý": 3 mẫu thật từ thư viện khớp loại thiệp và dịp của trang (Thiệp cưới → thiệp mời cưới, Lời chúc sinh nhật → thiệp chúc sinh nhật, Hướng dẫn → 3 mẫu đầu thư viện), thẻ giống Khám phá với "Dùng bộ này" và "Xem thử"; link "Xem tất cả mẫu" tới đúng bộ lọc.
+- Hàng này ẩn trong HTML dựng sẵn và chỉ hiện khi tải được mẫu; thư viện lỗi hoặc không có mẫu khớp thì trang vẫn hiển thị như cũ.
+- Mỗi lời chúc mẫu có nút "Sao chép": bấm là chép lời chúc, nút đổi thành "Đã chép" trong 2 giây; trình duyệt không cho chép thì nút không hiện.
+- Bỏ link "English"/"Tiếng Việt" trong đầu trang `/thiep-sinh-nhat` và `/en/birthday-cards`; hai bản vẫn nối nhau qua hreflang trong `head` cho Google, người dùng đổi bằng nút VI/EN trên đầu trang (mở đúng bản kia của trang).
 
 **Các commit gần nhất trên `main`:**
 
-- `7a406dd` - test(auth): wait for dark page background before asserting (2027-01-01)
-- `f5fa173` - chore(assets): remove 9 unused Tet images (2027-01-01)
-- `d8c8bf5` - feat(tet): unify Tet header across home, explore, about and studio; end Tet theme after 2027-02-21 (2027-01-01)
-- `838e0ec` - feat(replies): fit shaped reply forms, one reply per recipient (2027-01-01)
-- `83f0e61` - Merge pull request #113 from GNAUQ153/redesign-ui-tet-2027 (2027-01-01)
-- `24821cb` - fix(seo): restore the chosen locale off pinned pages and keep home create buttons responsive (2026-12-31)
+- `08ac6b9` - feat(seo): suggested designs and copy buttons on occasion pages (2027-01-01)
+- `80666d6` - fix(footer): align the logo with the column headings (2027-01-01)
+- `46a5952` - feat(seo): Tet theme and richer layout for occasion and guide pages (2027-01-01)
+- `84cecad` - feat(explore): drop the duplicate create link from the page header (2027-01-01)
+- `eba4e96` - feat(seo): move occasion and guide links to a footer column (2027-01-01)
+- `87c5f70` - feat(admin): remove Studio for admin accounts (2027-01-01)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

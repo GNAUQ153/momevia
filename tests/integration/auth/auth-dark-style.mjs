@@ -185,15 +185,19 @@ try {
     await page.locator('.cs-topbar .color-mode-toggle').click();
     assert.equal(await mode.getAttribute('aria-pressed'), 'false');
     assert((await snapshot()).equals(darkCard), 'Switching the interface palette must preserve the rendered card');
-    // Sticker nằm trong nhóm Thành phần; thiệp chính và phong thư mỗi phần có mục sticker riêng.
+    // Phong thư mở thẳng thư viện sticker. Thiệp chính có thêm các mục con trong Thành phần.
     for (const stage of ['card', 'envelope']) {
-      await page.locator(`.cs-stage-tab[data-stage="${stage}"]`).click();
+      const stageTab = page.locator(`.cs-stage-tab[data-stage="${stage}"]`);
+      await stageTab.click();
+      assert.equal(await stageTab.getAttribute('aria-current'), 'page');
       const components = page.locator('.cs-rail__item[data-tab="components"]');
       if (await components.getAttribute('aria-expanded') !== 'true') await components.click();
       const back = page.locator('.cs-panel__back');
       if (await back.isVisible()) await back.click();
-      const target = page.locator(`[data-sub-tab="${stage}-stickers"]`);
-      if (await target.getAttribute('aria-pressed') !== 'true') await target.click();
+      if (stage === 'card') {
+        const target = page.locator('[data-sub-tab="card-stickers"]');
+        if (await target.getAttribute('aria-pressed') !== 'true') await target.click();
+      }
       // Panel nhớ chủ đề đang xem khi đổi giữa thiệp chính và phong thư: chỉ bấm khi đang ở lưới danh mục.
       const animated = page.locator('[data-sticker-category="animated"]');
       if (await animated.isVisible()) await animated.click();

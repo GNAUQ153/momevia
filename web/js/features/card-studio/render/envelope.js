@@ -5,6 +5,8 @@ import { envelopeSurfaceStickers } from '../../../shared/card-studio/templates.j
 import { t } from '../../../core/i18n.js';
 import { redPacketControl, redPacketFaces } from './red-packet.js';
 import { PackageView } from './packaging.js';
+import { packageProfile } from './package-profile.js';
+import { setSpreadSide } from './package-layout.js';
 import { renderSticker } from './sticker.js';
 import { canvas, surface, BODY, gradient, insidePaper, W, H, FLAPS, flapSvg, POCKET_MOUTH, onFlap, renderSeal, pocketSvg } from '../../../shared/card-studio/render/envelope-art.js';
 
@@ -47,13 +49,33 @@ function insideFace(design, assetUrl) {
   return face('cs-env__inside', root, flat.root);
 }
 
+// Trên mặt trong, tâm dùng tọa độ tương đối của tờ giấy. Chiều cao theo tỉ lệ
+// gốc của sticker để đổi từ hộp ngang sang ngăn kéo dọc vẫn giữ đúng hình.
+export function placeEnvelopeSticker(node, model) {
+  const inside = model.surface === 'inside';
+  const x = inside ? model.x + model.width / 2 : model.x;
+  const y = inside ? model.y + model.height / 2 : model.y;
+  if (inside) setSpreadSide(node, x / W);
+  Object.assign(node.style, {
+    left: `${x / W * 100}%`, top: `${y / H * 100}%`,
+    width: `${model.width / W * 100}%`,
+    height: inside ? 'auto' : `${model.height / H * 100}%`,
+    aspectRatio: inside ? `${model.width} / ${model.height}` : '',
+    transform: model.rotation ? `rotate(${model.rotation}deg)` : '',
+  });
+}
+
+// Các nắp hộp, bìa sổ, nếp gói và cánh thiệp quay lưng khi mở.
+export function exteriorExposed(kind) {
+  return !kind || kind === 'drawer' || kind === 'scroll';
+}
+
 function stickerLayer(models, assetUrl) {
   const layer = html('div', 'cs-env__stickers');
   for (const model of models) {
     const node = html('div', 'cs-env__sticker');
     node.dataset.elementId = model.id;
-    Object.assign(node.style, { left: `${model.x / W * 100}%`, top: `${model.y / H * 100}%`, width: `${model.width / W * 100}%`,
-      height: `${model.height / H * 100}%`, transform: model.rotation ? `rotate(${model.rotation}deg)` : '' });
+    placeEnvelopeSticker(node, model);
     const art = renderSticker(model.props.sticker, model.props, assetUrl);
     if (art) node.append(art);
     layer.append(node);
@@ -145,8 +167,10 @@ export class EnvelopeView {
   #presentation = null;
   #lipHeights = new Map();
   #package;
+  #paperProfile;
   #packageVelocity = 0;
   #packetControls = null;
+  #packetDecals = null;
 
   /**
    * @param {{ onActivate?: (event: Event) => void, onClose?: () => void, onPackageClose?: (velocity: number) => boolean, closeLabel?: string, closeOnEdge?: boolean, rotatable?: boolean, signal?: AbortSignal, label?: string, staticOpen?: boolean }} options
@@ -190,10 +214,14 @@ export class EnvelopeView {
       }
       return copy;
     };
-    if (this.#package) return { inside: layer(), pocket: layer('.cs-package'), flap: layer(), seal: layer() };
+    if (this.#package) {
+      const pocket = layer('.cs-package');
+      pocket.querySelector('.cs-env__stickers--inside')?.remove();
+      return { inside: layer(), pocket, flap: layer(), seal: layer() };
+    }
     return {
       inside: layer('.cs-env__inside'),
-      pocket: layer('.cs-env__pocket', ':scope > .cs-env__stickers'),
+      pocket: layer('.cs-env__pocket', ':scope > .cs-env__stickers:not(.cs-env__stickers--inside), :scope > .cs-env__back > .cs-env__stickers'),
       flap: layer('.cs-env__flap-out'),
       seal: layer('.cs-env__seal'),
     };
@@ -201,13 +229,20 @@ export class EnvelopeView {
 
   // Cố định phép chiếu khi bắt đầu kéo để cử động con trỏ khớp với góc xoay phong thư.
   itemDragProjection() {
-    const svg = this.body.querySelector('.cs-env__inside > svg');
-    const projection = svg.getScreenCTM();
+    // Đo tại ngăn chứa để tính cả tỷ lệ mở bìa sổ, góc nghiêng và mức thu phóng.
+    const marker = this.#package && svg('svg', { width: 1, height: 1, 'aria-hidden': 'true' });
+    if (marker) {
+      marker.style.position = 'absolute';
+      this.items.append(marker);
+    }
+    const plane = marker || this.body.querySelector('.cs-env__inside > svg');
+    const projection = plane.getScreenCTM();
+    marker?.remove();
     if (!projection || Math.abs(projection.a * projection.d - projection.b * projection.c) < 1e-6) return null;
     return {
       inverse: projection.inverse(),
-      sx: this.body.clientWidth / svg.viewBox.baseVal.width,
-      sy: this.body.clientHeight / svg.viewBox.baseVal.height,
+      sx: marker ? 1 : this.body.clientWidth / plane.viewBox.baseVal.width,
+      sy: marker ? 1 : this.body.clientHeight / plane.viewBox.baseVal.height,
     };
   }
 
@@ -274,6 +309,8 @@ export class EnvelopeView {
       this.items.removeAttribute('aria-hidden');
     }
     this.#package?.dispose();
+    this.#paperProfile?.remove();
+    this.#paperProfile = preset ? null : packageProfile(packet ? 'red-packet' : 'envelope', null, design.envelope.color);
     this.#package = preset ? new PackageView(preset, packagingColors(preset, design), (velocity, event) => {
       this.#packageVelocity = velocity;
       this.#options.onActivate?.(event);
@@ -305,11 +342,7 @@ export class EnvelopeView {
     const pocket = packetFaces?.pocket ?? face('cs-env__pocket', pocketSvg(design.envelope, this.#options.closeOnEdge, assetUrl));
     const front = packetFaces?.front ?? backFace(design, recipient, assetUrl);
     const inside = packetFaces?.inside ?? insideFace(design, assetUrl);
-    if (packet) {
-      const frontStickers = stickers.cloneNode(true);
-      for (const sticker of frontStickers.children) sticker.removeAttribute('data-element-id');
-      front.append(frontStickers);
-    }
+    this.#packetDecals = packet ? { front, stickers } : null;
     const [topEdge, ...edgesAroundBody] = edges(design.envelope.color);
     this.#topEdge = topEdge;
     this.body.replaceChildren(front, inside, this.items, pocket,
@@ -326,6 +359,16 @@ export class EnvelopeView {
       this.#packetControls = { flip, open };
     }
     this.#package?.mountContents(this.items);
+    this.items.querySelector(':scope > .cs-env__stickers--inside')?.remove();
+    const innerModels = envelopeSurfaceStickers(design, Boolean(preset), true).filter(model => !model.hidden);
+    // Cần cả vùng thả trống khi mặt ngoài và mặt trong cùng lộ ra.
+    if (innerModels.length || exteriorExposed(preset?.kind)) {
+      const layer = stickerLayer(innerModels, assetUrl);
+      layer.classList.add('cs-env__stickers--inside');
+      if (packet) layer.style.inset = packetFaces.insideStickerInset;
+      const host = this.#package ? this.items : this.body;
+      host.append(layer);
+    }
     this.body.dataset.shape = design.envelope.shape;
     this.body.classList.toggle('is-open', this.#opened && !this.body.classList.contains('is-opening'));
     this.#apply();
@@ -587,26 +630,42 @@ export class EnvelopeView {
 
   #apply() {
     this.body.style.transform = `rotateX(${this.#rotation.x}deg) rotateY(${this.#rotation.y}deg)`;
+    this.#shadow.style.scale = `${Math.max(.18, Math.abs(Math.cos(this.#rotation.y * Math.PI / 180)))} 1`;
     const back = this.#rotation.y > 90 && this.#rotation.y < 270;
     this.element.dataset.side = back ? 'back' : 'front';
+    this.#paperProfile?.update(this.element, this.#rotation, 0);
+    // Một lớp hình dán duy nhất đi theo mặt bao đang chỉnh, kể cả khi đổi góc nhìn.
+    if (this.#packetDecals) {
+      const { front, stickers } = this.#packetDecals;
+      const host = back ? front : this.body;
+      if (stickers.parentElement !== host) {
+        for (const sticker of stickers.children) {
+          if (back) sticker.dataset.stickerCopyId = sticker.dataset.elementId;
+          else delete sticker.dataset.stickerCopyId;
+        }
+        host.append(stickers);
+      }
+    }
     if (this.#packetControls) {
       this.#packetControls.flip.hidden = this.#opened || !back;
       this.#packetControls.open.hidden = this.#opened || back;
     }
     if (this.#package) {
+      this.#package.orient(this.element, this.#rotation);
       this.#package.trigger.tabIndex = back ? -1 : 0;
       if (back) this.#package.trigger.setAttribute('aria-hidden', 'true');
       else this.#package.trigger.removeAttribute('aria-hidden');
-      // The front face is hidden on the back, so keyboard rotation continues on the stage.
-      const focused = this.element.ownerDocument.activeElement;
-      if (back && (focused === this.#package.trigger || this.items.contains(focused))) {
-        this.element.tabIndex = -1;
-        this.element.focus({ preventScroll: true });
-      }
-      this.items.inert = back;
-      if (back) this.items.setAttribute('aria-hidden', 'true');
-      else this.items.removeAttribute('aria-hidden');
     }
+    // Lật mặt sau: chuyển tiêu điểm khỏi các vật phẩm và tiếp tục xoay bằng phím.
+    const focused = this.element.ownerDocument.activeElement;
+    if (back && (focused === this.#package?.trigger || this.items.contains(focused))) {
+      this.element.tabIndex = -1;
+      this.element.focus({ preventScroll: true });
+    }
+    this.items.inert = back;
+    this.items.toggleAttribute('data-blank-backs', back && !this.#package);
+    if (back) this.items.setAttribute('aria-hidden', 'true');
+    else this.items.removeAttribute('aria-hidden');
   }
 
   // Kéo ngang xoay quanh trục đứng (360°), kéo dọc nghiêng nhẹ; nhấn không kéo là "mở".

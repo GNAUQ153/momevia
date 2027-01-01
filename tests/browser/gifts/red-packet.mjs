@@ -18,15 +18,23 @@ async function openPacket(root, { touch = false } = {}) {
   else await flap.press('Enter');
   const viewer = root.locator('.cs-viewer:not([hidden])');
   await viewer.locator('.cs-card').first().waitFor();
+  await stage.evaluate(async el => {
+    await new Promise(resolve => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve)));
+    await Promise.all(el.querySelector('.cs-env').getAnimations().map(motion => motion.finished));
+  });
   const geometry = await stage.evaluate(el => {
     const envelope = el.querySelector('.cs-env').getBoundingClientRect();
     const card = el.querySelector('.cs-env__items [data-item="card"]').getBoundingClientRect();
     const flap = el.querySelector('.cs-env__flap-in > svg');
-    return { gap: envelope.top - card.bottom, ratio: card.width / card.height, opacity: globalThis.getComputedStyle(flap).opacity };
+    const lining = flap.querySelector(':scope > path').getBoundingClientRect();
+    return { gap: envelope.top - card.bottom, ratio: card.width / card.height, opacity: globalThis.getComputedStyle(flap).opacity,
+      liningGap: envelope.top - lining.bottom, liningHeight: lining.height / envelope.height };
   });
   assert(geometry.gap >= 0, 'The entire card clears the mouth before reading');
   assert(Math.abs(geometry.ratio - 600 / 840) < .04, 'The card keeps its original aspect ratio');
   assert.equal(geometry.opacity, '1');
+  assert.ok(Math.abs(geometry.liningGap) < 3, 'The inside of the flap meets the packet at the top fold');
+  assert.ok(Math.abs(geometry.liningHeight - 177 / 1080) < .01, 'The open lining keeps its original height');
   const back = viewer.locator('.cs-viewer__back');
   if (touch) await back.tap();
   else await back.click();

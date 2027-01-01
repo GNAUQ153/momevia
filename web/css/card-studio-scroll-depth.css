@@ -1,0 +1,88 @@
+/* Giữ kích thước và vùng kéo của cuộn thư. Thân trụ nằm trước mặt giấy. */
+.cs-env .cs-package--scroll[data-scroll-depth] .cs-package__roll {
+  transform-style: preserve-3d;
+  background-size: 0 0;
+  filter: none;
+}
+
+.cs-env .cs-package--scroll[data-scroll-depth] .cs-package__roll::after {
+  content: none;
+}
+
+.cs-env .cs-scroll-drum {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.cs-env .cs-scroll-facet {
+  --scroll-light: cos(var(--scroll-face) + var(--scroll-turn) - var(--scroll-lamp, 28deg));
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 100%;
+  height: calc(var(--scroll-band) + .7px);
+  transform: translateY(-50%) rotateX(var(--scroll-face)) translateZ(var(--scroll-radius));
+  backface-visibility: hidden;
+  background:
+    linear-gradient(90deg, #80451f52, transparent 3% 97%, #7849234a),
+    linear-gradient(rgb(77 42 20 / calc(.24 - .22 * var(--scroll-light))) 0 100%),
+    url('/assets/card-studio/packaging/roll-parchment.webp') 67% calc(50% + var(--scroll-row)) / 128% var(--scroll-wrap) repeat-y,
+    color-mix(in srgb, var(--pack-paper) 32%, #f7e6c4);
+  background-blend-mode: normal, normal, luminosity, normal;
+}
+
+.cs-env .cs-scroll-cap {
+  position: absolute;
+  top: 0;
+  width: calc(2 * var(--scroll-radius));
+  height: 100%;
+  border-radius: 50%;
+  backface-visibility: hidden;
+  background:
+    radial-gradient(circle, #573624 8%, #8b5630 20%, transparent 25%),
+    repeating-radial-gradient(circle, #fef2cf 0 5%, #af743f 7%, #e2bf88 9% 14%);
+  box-shadow: inset 0 0 .45cqw #824e2b99;
+}
+
+.cs-env .cs-scroll-cap--start {
+  left: 0;
+  transform: translateX(-50%) rotateY(-90deg);
+}
+
+.cs-env .cs-scroll-cap--end {
+  right: 0;
+  transform: translateX(50%) rotateY(90deg);
+}
+
+.cs-env .cs-package--scroll[data-scroll-depth] .cs-package__tie {
+  translate: 0 0 4.4cqw;
+}
+
+.cs-env .cs-package--scroll[data-scroll-depth] .cs-package__decals,
+.cs-env .cs-package--scroll[data-scroll-depth] .cs-package__close-edge {
+  translate: 0 0 var(--scroll-front);
+}
+
+/* Mặt sau chỉ hiện thớ giấy. Mép cuộn mở tới đâu, lớp chữ và hình lộ ra tới đó. */
+.cs-env-stage[data-side="back"] .cs-env .cs-scroll-drum {
+  --scroll-lamp: 152deg;
+}
+
+.cs-env-stage[data-side="back"] .cs-env .cs-package--scroll[data-scroll-depth] .cs-package__tie {
+  translate: 0 0 -4.4cqw;
+}
+
+.cs-env-stage[data-side="back"] .cs-env .cs-package--scroll .cs-package__parchment {
+  background: var(--pack-paper-grain), linear-gradient(93deg, var(--pack-edge), var(--pack-paper) 12% 87%, var(--pack-edge));
+  background-blend-mode: soft-light, normal;
+}
+
+.cs-env-stage[data-side="front"] .cs-env .cs-package--scroll[data-scroll-depth]:not([data-scroll-closed]) .cs-env__stickers--inside {
+  display: block;
+}
+
+.cs-env-stage .cs-env .cs-package--scroll[data-scroll-depth]:not(:has(.cs-package__contents.is-risen)) .cs-package__base {
+  overflow: hidden;
+}

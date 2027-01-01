@@ -35,10 +35,6 @@
   transform: translateZ(3px);
 }
 
-.cs-env[data-packaging="book"] > .cs-package {
-  scale: var(--pack-book-scale, 1);
-}
-
 .cs-env[data-packaging] > .cs-package__trigger {
   backface-visibility: hidden;
 }
@@ -59,9 +55,16 @@
 
 .cs-package .cs-package__decals {
   inset: 4%;
+  /* Trên WebKit, lớp lót ở mặt sau nắp hộp và bìa sổ có thể che sticker mặt trước. */
+  z-index: 3;
   overflow: clip;
   backface-visibility: hidden;
   transform: translateZ(1px);
+}
+
+/* Chỉ ẩn lớp lót ở tư thế đóng, mặt trước. Khi lật, cả hai mặt vẫn đi theo nắp. */
+.cs-env-stage[data-side="front"] .cs-package[data-closed] > :is(.cs-package__lid, .cs-package__cover)::after {
+  visibility: hidden;
 }
 
 .cs-env[data-packaging] .cs-package__decals {
@@ -72,8 +75,74 @@
   overflow: visible;
 }
 
-.cs-canvas__envelope[data-sticker-edit] .cs-package__trigger {
+/* Khi mở, nắp hộp, bìa sổ, nếp gói và hai cánh đã quay mặt ngoài ra sau. */
+.cs-env.is-open :is(.cs-package--box, .cs-package--book, .cs-package--parcel, .cs-package--gatefold) .cs-package__decals {
+  visibility: hidden;
+}
+
+/* Hình dán mặt trong đi cùng ngăn đựng của gói. Chỉ bản đang chỉnh
+   cho phép tay nắm vượt mép giấy, người nhận vẫn chạm được vật phẩm. */
+.cs-env .cs-env__stickers--inside {
+  display: none;
+  inset: 0;
+  z-index: 33;
+  overflow: clip;
+  transform: none;
+}
+
+.cs-env-stage[data-side="front"] .cs-env.is-open:not(.is-folding) .cs-env__stickers--inside {
+  display: block;
+}
+
+/* Hình bên trong ngăn trượt đi cùng khay ngay từ lúc kéo. Vỏ hộp che phần
+   chưa kéo ra, giữ các tay nắm trong lòng khay cho đến khi mở xong. */
+.cs-env-stage[data-side="front"] .cs-package--drawer:not([data-closed]) .cs-env__stickers--inside {
+  display: block;
+}
+
+.cs-canvas__envelope[data-sticker-edit] .cs-package--drawer .cs-package__contents:not(.is-risen) .cs-env__stickers--inside {
+  overflow: clip;
+}
+
+.cs-env__stickers--inside > .cs-env__sticker {
+  translate: -50% -50%;
+}
+
+/* Hai trang sách nối qua gáy. Ngăn mặc định rộng 35%, từ trang trái tới ngăn là 39%. */
+.cs-package--book .cs-env__stickers--inside {
+  left: calc(-39 / 35 * 100%);
+}
+
+/* Phần lót quanh nếp gấp phong thư và mặt trong nắp bao lì xì. */
+.cs-env > .cs-env__stickers--inside {
+  inset: -20% 15% 70%;
+  transform: translateZ(7px);
+}
+
+.cs-env[data-red-packet] > .cs-env__stickers--inside {
+  inset: -16% 8% 100%;
+}
+
+.cs-canvas__envelope[data-sticker-edit] .cs-env__stickers--inside {
+  overflow: visible;
+}
+
+/* Tay nắm của hình đang chọn có thể vượt ra ngoài ngăn kéo hoặc mép cuộn thư. */
+.cs-canvas__envelope[data-sticker-edit] .cs-package--drawer .cs-package__contents.is-risen:has(.cs-env__sticker.is-selected) {
+  z-index: 5;
+}
+
+.cs-canvas__envelope[data-sticker-edit] .cs-package--scroll .cs-package__base:has(.cs-env__sticker.is-selected) {
+  overflow: visible;
+}
+
+.cs-canvas__envelope[data-sticker-edit] .cs-env__sticker:not([role="button"]) {
   pointer-events: none;
+}
+
+/* Giữ vùng chạm mở rộng ở phía ngoài để vẫn kéo được tâm hình nhỏ. */
+.cs-env__stickers .cs-env-handle--resize::after {
+  inset: 0 -8px -8px 0;
 }
 
 .cs-experience[data-packaging] > .cs-experience__hint {
@@ -743,4 +812,39 @@
   border: 1px solid color-mix(in srgb, var(--pack-accent), var(--pack-shade) 46%);
   border-radius: 50%;
   box-shadow: inset 0 .08em .11em #331d2747, 0 1px 1px #f2ccb735;
+}
+
+/* Studio trên điện thoại: dành chỗ cho mặt gói khi mở bảng hình dán.
+   Danh sách vẫn cuộn trong bảng; thanh đổi góc và thu phóng nằm ngoài mặt gói. */
+@media (max-width: 860px) and (orientation: portrait) {
+  .cs-studio[data-view="envelope"]:not([data-panel-collapsed]) .cs-studio__tools:has(.cs-section--sticker-picker) {
+    grid-template-rows: clamp(148px, 100dvh - 460px, min(51dvh, 400px)) auto;
+  }
+
+  .cs-studio[data-view="envelope"] .cs-canvas__view .cs-canvas__envelope .cs-experience[data-packaging]:not([data-cover]) {
+    --package-space: clamp(44px, 22cqh, 68px);
+    --env-width: min(calc(540px * var(--cs-zoom, 1)), calc(86cqw * var(--cs-shrink, 1)),
+      calc((100cqh - var(--package-space)) / .85 * var(--cs-shrink, 1)));
+  }
+
+  .cs-studio .cs-canvas__envelope .cs-experience[data-packaging] > .cs-experience__scene {
+    padding-block-start: 6px;
+  }
+
+  .cs-studio .cs-canvas__envelope .cs-package__prompt {
+    inset-block-start: calc(var(--package-prompt-edge, 90%) + 14px);
+    max-inline-size: min(72vw, 100% + 84px);
+    padding: 5px 8px;
+    line-height: 1.25;
+  }
+
+  /* Trên cuộn thư, sticker thấp hơn phần đệm tay nắm. Mở rộng vùng chạm
+     về phía ngoài thay vì phủ lên tâm hình và chặn lần chạm thứ hai. */
+  .cs-studio .cs-canvas__envelope .cs-env-handle--resize::after {
+    inset: 0 -16px -16px 0;
+  }
+
+  .cs-studio[data-view="envelope"] .cs-canvas__view .cs-canvas__envelope .cs-experience[data-red-packet]:not([data-cover]):has(> .cs-experience__hint:not([hidden])) {
+    --env-width: min(310px, 68cqw, calc(48cqh * var(--cs-shrink, 1)));
+  }
 }

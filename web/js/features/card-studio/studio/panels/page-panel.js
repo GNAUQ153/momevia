@@ -6,6 +6,9 @@ import { keepsakeBlocks } from '../../../../shared/card-studio/details/keepsake-
 import { detailPalettes } from '../../../../shared/card-studio/details/detail-style.js';
 import { CARD_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_PICKS, CARD_TEMPLATES, cardTemplate } from '../../../../shared/card-studio/index.js';
 import { html } from '../../render/paint.js';
+import { CARD_FONTS, cardPhotoUrl } from '../../render/card.js';
+import { renderSticker } from '../../render/sticker.js';
+import { bindListOrder } from '../editing/list-order.js';
 import { button, choiceMenu, choices, dropdown, section, selectField, slider, swatches, textInput, toggle, transparencySlider } from '../controls.js';
 import { setSelectOptions } from '../../../../ui/select.js';
 import { icon } from '../icons.js';
@@ -109,17 +112,93 @@ function cardItemPanel(api, set) {
       write: value => api.patchItem('card', { [key]: value }, { merge: 'cover.' + key }) }))) )];
 }
 
+function layerPreview(api, model) {
+  const { props, type } = model;
+  if (type === 'sticker') {
+    const { videoAssetId, ...still } = props;
+    return renderSticker(props.sticker, { ...still, animate: false }, api.assetUrl);
+  }
+  if (type === 'image' && (props.assetId || props.occasionPhoto)) {
+    const image = html('img');
+    image.alt = '';
+    image.draggable = false;
+    image.src = cardPhotoUrl(props, api.assetUrl);
+    return image;
+  }
+  if (type === 'text') {
+    const sample = html('span', '', 'Aa');
+    sample.style.fontFamily = CARD_FONTS[props.font]?.family ?? '';
+    sample.style.fontWeight = props.weight ?? 500;
+    if (props.italic) sample.style.fontStyle = 'italic';
+    return sample;
+  }
+  return icon({ image: 'photos', shape: 'line', utility: 'items', randomGift: 'gift' }[type], 17);
+}
+
+function renameLayer(api, model, name) {
+  const input = html('input', 'cs-layer-rename');
+  input.maxLength = 80;
+  input.value = model.layerName ?? '';
+  input.placeholder = layerName(model);
+  input.setAttribute('aria-label', t('cardStudio.layer.rename'));
+  const finish = save => {
+    if (!input.isConnected) return;
+    input.removeEventListener('blur', saveOnBlur);
+    const value = input.value.trim();
+    input.replaceWith(name);
+    if (!save || value === (model.layerName ?? '')) return;
+    api.updateElement(model.id, item => {
+      if (value) item.layerName = value;
+      else delete item.layerName;
+    }, 'layerName', false);
+  };
+  input.addEventListener('keydown', event => {
+    if (event.isComposing || !['Enter', 'Escape'].includes(event.key)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const row = input.closest('.cs-content-layers');
+    finish(event.key === 'Enter');
+    [...row.children].find(node => node.dataset.layerId === model.id)?.querySelector('.cs-layer__name')?.focus();
+  });
+  const saveOnBlur = () => finish(true);
+  input.addEventListener('blur', saveOnBlur);
+  name.replaceWith(input);
+  input.focus();
+  input.select();
+}
+
 function layerList(api, set) {
   const layers = html('ul', 'cs-layer-list cs-content-layers');
+  bindListOrder(layers, {
+    selector: '[data-layer-id]', vertical: true,
+    move(row, target) {
+      api.moveLayerTo(row.dataset.layerId, target.dataset.layerId);
+      [...layers.children].find(node => node.dataset.layerId === row.dataset.layerId)?.querySelector('.cs-layer__name')?.focus();
+    },
+  });
   set.add({ node: layers, update(design) {
     layers.replaceChildren(...[...design.card.elements].reverse().map(model => {
-      const name = html('button', 'cs-layer__name', layerName(model));
+      const grip = html('span', 'cs-layer-grip', icon(model.locked ? 'lock' : 'grip', 16));
+      grip.setAttribute('aria-hidden', 'true');
+      const preview = html('span', 'cs-layer-preview', layerPreview(api, model));
+      preview.inert = true;
+      const name = html('button', 'cs-layer__name', preview, html('span', 'cs-layer-caption', layerName(model)));
       name.type = 'button';
+      name.title = layerName(model);
+      if (!model.locked) {
+        grip.title = t('cardStudio.layer.move');
+        name.setAttribute('aria-description', grip.title);
+        name.setAttribute('aria-keyshortcuts', 'ArrowUp ArrowDown');
+      }
       name.addEventListener('click', () => api.select(model.id));
-      const symbol = { text: 'content', image: 'photos', sticker: 'stickers', shape: 'line', utility: 'items', randomGift: 'gift' }[model.type];
-      const row = html('li', 'cs-layer', icon(symbol, 16), name,
+      const row = html('li', 'cs-layer', grip, name,
+        iconButton('pencil', t('cardStudio.layer.rename'), () => renameLayer(api, model, name)),
         iconButton(model.hidden ? 'eye-off' : 'eye', t(model.hidden ? 'cardStudio.layer.show' : 'cardStudio.layer.hide'), () => api.updateElement(model.id, item => { item.hidden = !item.hidden; }, 'visibility')),
-        iconButton('trash', t('cardStudio.layer.delete'), () => api.removeElement(model.id)));
+        model.locked
+          ? iconButton('lock', t('cardStudio.selection.unlock'), () => api.updateElement(model.id, item => { item.locked = false; }, 'lock', false))
+          : iconButton('trash', t('cardStudio.layer.delete'), () => api.removeElement(model.id)));
+      row.dataset.layerId = model.id;
+      row.toggleAttribute('data-fixed', Boolean(model.locked));
       row.classList.toggle('is-hidden', Boolean(model.hidden));
       row.classList.toggle('is-selected', model.id === api.selection());
       return row;
@@ -148,7 +227,7 @@ function cardPanel(api, set) {
   return [
     loose ? button(t('cardStudio.paper.back'), () => api.showTab('loose-paper')) : details,
     insert,
-    invitation ? transitionTools(api, set) : null,
+    invitation && !loose ? transitionTools(api, set) : null,
   ];
 }
 

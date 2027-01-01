@@ -1,5 +1,7 @@
 import { CARD_SIZE } from '../../../shared/card-studio/index.js';
 import { paperGeometry } from '../render/paper/paper-shape.js';
+import { paperMoveLimit } from './editing/paper-bounds.js';
+import { layersAt, paintGuides, paperBounds, snapMove } from './editing/canvas-guides.js';
 import { transformEngine } from '../../../engines/index.js';
 import { CardView } from '../render/card.js';
 import { CARD_TRANSITION_EASING, cardPose, cardTransitionOrigin } from '../render/card-transition.js';
@@ -10,8 +12,14 @@ import { selectionActions } from './editing/selection-actions.js';
 import { InkEditor } from './editing/ink-editor.js';
 
 const round = value => Math.round(value * 10) / 10;
+// Tọa độ cũ có thể là số lẻ sau khi đổi dáng. Dịch cùng một lượng chính xác cho cả nhóm.
+function movedPosition(model, dx, dy, shaped) {
+  const x = model.x + dx, y = model.y + dy;
+  return shaped ? { x, y } : { x: round(x), y: round(y) };
+}
 const DRAG_SLOP = 4;
 const DOUBLE_TAP_MS = 450;
+const LONG_PRESS_MS = 540;
 const LAYER_CLIPBOARD_TYPE = 'application/x-momevia-layers';
 
 function movableUtilityBounds(models) {
@@ -41,6 +49,10 @@ export class CardEditor {
   #outline;
   #actions;
   #marquee;
+  #guides;
+  #cancelMarquee;
+  #cancelPress;
+  #freeMove = false;
   #controls = null;
   #design = null;
   #ids = [];
@@ -60,9 +72,11 @@ export class CardEditor {
    * @param {{ signal: AbortSignal, assetUrl: Function, text: Function, placeholder: Function, labels: object,
    *   onSelect: (id: string|null, ids: string[]) => void, onChange: (id: string, box: object, label: string) => void,
    *   onMove: (changes: {id: string, x: number, y: number}[], label: string) => void,
+   *   onAlign: (ids: string[], edge: string) => void, onDistribute: (ids: string[], axis: string) => void,
    *   onDelete: (ids: string[], reason?: string) => void, onDuplicate: (ids: string[]) => void,
    *   onPaste: (sources: object[]) => void, onGroup: (ids: string[]) => void, onUngroup: (ids: string[]) => void,
    *   onEditText: (id: string) => void, onFit?: (scale: number) => void,
+   *   onTextLimit?: (count: number) => void, onTextEnd?: () => void,
    *   onDropFiles?: (id: string, files: File[], type: string) => void,
    *   onClearFrame?: (id: string, assetId: string, type: string) => void,
    *   onPickFrame?: (id: string) => void, onFormat?: (id: string, patch: object, key: string) => void,
@@ -78,12 +92,28 @@ export class CardEditor {
     this.#outline.hidden = true;
     this.#marquee = html('div', 'cs-marquee');
     this.#marquee.hidden = true;
+    this.#guides = html('div', 'cs-canvas-guides');
+    this.#guides.setAttribute('aria-hidden', 'true');
     this.#surround = html('div', 'cs-editor__surround', this.#view.element);
     this.element = html('div', 'cs-editor', this.#surround);
     this.#ink.bindPan(this.element, options.signal);
     this.element.tabIndex = 0;
     this.element.setAttribute('aria-label', options.labels.canvas);
-    this.#actions = selectionActions(this.element, this.#outline, options, () => this.#models(), () => this.#design.card.elements,
+    this.#actions = selectionActions(this.element, this.#outline, {
+      ...options,
+      onCopy: () => {
+        // Dùng chung sự kiện copy để Ctrl+V nhận cả lớp. Khi trình duyệt chặn
+        // clipboard hệ thống, nút Dán vẫn dùng được trong chính phiên Studio.
+        const previous = this.#clipboard;
+        this.element.focus({ preventScroll: true });
+        this.element.ownerDocument.execCommand?.('copy');
+        if (previous === this.#clipboard) this.#copyLayers(this.#models());
+      },
+      canPaste: () => Boolean(this.#clipboard),
+      onPasteLayers: () => this.#clipboard && options.onPaste(structuredClone(this.#clipboard.models)),
+      onAlign: (ids, edge) => this.#align(ids, edge),
+      cycleAt: point => this.#cycleAt(point),
+    }, () => this.#models(), () => this.#design.card.elements,
       id => this.#isFrame(id));
     this.#bind();
     const resize = new ResizeObserver(() => this.fit());
@@ -123,7 +153,7 @@ export class CardEditor {
     this.#ink.cancel();
     this.#view.render(design);
     this.#ink.render(design.card.ink ?? []);
-    this.#view.element.querySelector('.cs-card__elements').append(this.#outline, this.#marquee);
+    this.#view.element.querySelector('.cs-card__elements').append(this.#outline, this.#marquee, this.#guides);
     const ids = new Set(design.card.elements.map(element => element.id));
     if (this.#ids.some(id => !ids.has(id))) this.#ids = this.#ids.filter(id => ids.has(id));
     this.#syncOutline();
@@ -157,6 +187,8 @@ export class CardEditor {
     const [model] = this.#models([id]);
     const source = model?.type === 'text' && !model.locked && !model.hidden && !model.props.curve ? this.#options.inlineText?.(model) : null;
     if (!source) return false;
+    // WebKit có thể nhận nhấp đúp trước khi Moveable kết thúc cú nhấn thứ hai.
+    if (this.#gesture) this.#controls?.stop();
     this.#choose([id]);
     const box = this.#view.node(id)?.querySelector('.cs-el__text');
     if (!box) return false;
@@ -168,6 +200,7 @@ export class CardEditor {
     field.setAttribute('aria-multiline', String(source.multiline));
     field.setAttribute('aria-label', this.#options.labels.editText ?? '');
     box.classList.remove('is-placeholder');
+    box.removeAttribute('data-fitted');
     box.replaceChildren(field);
     const abort = new AbortController();
     const signal = AbortSignal.any([abort.signal, this.#options.signal]);
@@ -183,12 +216,14 @@ export class CardEditor {
     };
     let last = source.value;
     field.addEventListener('input', () => {
-      let value = read();
+      const value = read();
       if (value.length > source.max) {
-        value = value.slice(0, source.max);
-        field.textContent = value;
+        // Khôi phục cả lần nhập để không làm mất phần chữ sau con trỏ.
+        field.textContent = last;
         globalThis.getSelection()?.selectAllChildren(field);
         globalThis.getSelection()?.collapseToEnd();
+        this.#options.onTextLimit?.(source.max);
+        return;
       }
       if (value === last) return;
       last = value;
@@ -199,7 +234,13 @@ export class CardEditor {
       const text = event.clipboardData?.getData('text/plain');
       if (text == null) return;
       event.preventDefault();
-      document.execCommand('insertText', false, source.multiline ? text : text.replace(/\s*\n\s*/g, ' '));
+      const insert = source.multiline ? text.replace(/\r\n?/g, '\n') : text.replace(/\s*\n\s*/g, ' ');
+      const selected = field.ownerDocument.getSelection()?.toString() ?? '';
+      if (read().length - selected.length + insert.length > source.max) {
+        this.#options.onTextLimit?.(source.max);
+        return;
+      }
+      field.ownerDocument.execCommand('insertText', false, insert);
     }, { signal });
     field.addEventListener('keydown', event => {
       if (event.isComposing) return;
@@ -220,6 +261,7 @@ export class CardEditor {
     if (!editing) return;
     this.#editing = null;
     editing.abort.abort();
+    this.#options.onTextEnd?.();
     this.element.classList.remove('is-text-editing');
     if (this.#design) this.render(this.#design);
     if (keepFocus) this.element.focus({ preventScroll: true });
@@ -229,6 +271,13 @@ export class CardEditor {
   setMultiMode(on) {
     this.#multiMode = Boolean(on);
     this.element.toggleAttribute('data-multi-mode', this.#multiMode);
+  }
+
+  cancelGesture() {
+    this.#cancelPress();
+    this.#cancelMarquee?.();
+    this.#controls?.stop();
+    this.#guides.replaceChildren();
   }
 
   handleShortcut(event) {
@@ -244,12 +293,13 @@ export class CardEditor {
     const locked = models.some(model => model.locked);
     if (move && !locked) {
       event.preventDefault();
+      const limit = paperMoveLimit(this.#design.card, models);
+      const [dx, dy] = limit ? limit(...move) : limitMove(movableUtilityBounds(models), ...move);
       if (models.length === 1) {
         const [model] = models;
-        this.#options.onChange(model.id, { x: round(model.x + move[0]), y: round(model.y + move[1]) }, 'nudge');
+        this.#options.onChange(model.id, movedPosition(model, dx, dy, limit), 'nudge');
       } else {
-        const [dx, dy] = limitMove(movableUtilityBounds(models), ...move);
-        this.#options.onMove(models.map(model => ({ id: model.id, x: round(model.x + dx), y: round(model.y + dy) })), 'nudge');
+        this.#options.onMove(models.map(model => ({ id: model.id, ...movedPosition(model, dx, dy, limit) })), 'nudge');
       }
     } else if ((event.key === 'Delete' || event.key === 'Backspace') && !locked) {
       event.preventDefault();
@@ -279,18 +329,25 @@ export class CardEditor {
     const models = this.#models();
     if (!models.length || (event.type === 'cut' && models.some(model => model.locked))) return false;
     event.preventDefault();
-    const token = globalThis.crypto.randomUUID();
-    this.#clipboard = { token, models: structuredClone(models) };
-    clipboard.setData(LAYER_CLIPBOARD_TYPE, token);
+    this.#copyLayers(models);
+    clipboard.setData(LAYER_CLIPBOARD_TYPE, this.#clipboard.token);
     const words = models.map(model => model.props?.text).filter(text => typeof text === 'string' && text).join('\n');
     if (words) clipboard.setData('text/plain', words);
     if (event.type === 'cut') this.#options.onDelete(models.map(model => model.id), 'cut');
     return true;
   }
 
+  #copyLayers(models) {
+    this.#clipboard = { token: globalThis.crypto.randomUUID(), models: structuredClone(models) };
+  }
+
   #handleCommand(event, models) {
     const key = event.key.toLowerCase();
     const ids = models.map(model => model.id);
+    if (key === 'g' && models.some(model => model.locked)) {
+      event.preventDefault();
+      return;
+    }
     if (event.shiftKey) {
       if (key === 'g' && models.some(model => model.group)) {
         event.preventDefault();
@@ -350,7 +407,8 @@ export class CardEditor {
   fit() {
     const box = this.element.getBoundingClientRect();
     if (!box.width || !box.height) return;
-    const padding = Math.min(48, box.width * .06);
+    // A wide, shallow canvas must leave room for the sheet at minimum zoom.
+    const padding = Math.min(48, box.width * .06, box.height * .12);
     const across = (box.width - padding * 2) / CARD_SIZE.width;
     const paper = paperGeometry(this.#design?.card ?? {});
     const down = (box.height - padding * 2) / paper.height;
@@ -360,6 +418,7 @@ export class CardEditor {
     this.#fill = Math.max(1, Math.max(across, down) / base);
     this.#scale = base * this.#zoom;
     this.#outline.style.setProperty('--cs-selection-stroke', (1 / this.#scale) + 'px');
+    this.#guides.style.setProperty('--cs-guide-stroke', (1 / this.#scale) + 'px');
     const width = CARD_SIZE.width * this.#scale;
     const height = paper.height * this.#scale;
     this.#view.element.style.top = (paper.height - CARD_SIZE.height) / 2 * this.#scale + 'px';
@@ -415,6 +474,40 @@ export class CardEditor {
     return group ? elements.filter(element => element.group === group).map(element => element.id) : [id];
   }
 
+  #at(point) {
+    const target = point.pointerType === 'touch' ? 34 : 18;
+    return layersAt(this.#design.card.elements, this.#cardPoint(point), target / this.#scale);
+  }
+
+  // Khi đã chọn lớp bị che, thao tác tiếp theo phải kéo được đúng lớp vừa chọn.
+  #pick(point) {
+    const hits = this.#at(point);
+    return hits.find(id => this.#ids.includes(id)) ?? hits[0];
+  }
+
+  #cycleAt(point) {
+    const ids = this.#at(point);
+    const current = ids.findIndex(id => this.#ids.includes(id));
+    if (ids.length < 2) return null;
+    const next = ids[(Math.max(0, current) + 1) % ids.length];
+    return () => this.#choose([next]);
+  }
+
+  #align(ids, edge) {
+    if (ids.length > 1) return this.#options.onAlign(ids, edge);
+    const [item] = this.#models(ids);
+    if (!item || item.locked) return;
+    const paper = paperBounds(this.#design.card);
+    const box = elementBounds(item);
+    const left = paper.x - box.x, top = paper.y - box.y;
+    const across = paper.width - box.width, down = paper.height - box.height;
+    const x = { left, center: left + across / 2, right: left + across }[edge] ?? 0;
+    const y = { top, middle: top + down / 2, bottom: top + down }[edge] ?? 0;
+    const limit = paperMoveLimit(this.#design.card, [item]);
+    const [dx, dy] = limit ? limit(x, y) : [x, y];
+    this.#options.onChange(item.id, movedPosition(item, dx, dy, limit), 'align');
+  }
+
   // Đổi vùng chọn từ thao tác trên canvas và báo cho Studio.
   #choose(ids) {
     const next = [...new Set(ids)];
@@ -440,7 +533,7 @@ export class CardEditor {
     this.#actions.refresh();
   }
 
-  #syncControls() {
+  #syncControls(resizeGuides = true) {
     const controls = this.#controls;
     if (!controls || this.#gesture) return;
     const models = this.#models();
@@ -449,7 +542,9 @@ export class CardEditor {
       controls.setTarget(null);
       return;
     }
-    const guides = [this.#view.element, ...this.#view.element.querySelectorAll('.cs-el:not(.is-selected):not(.is-hidden)')];
+    const guides = resizeGuides
+      ? [this.#view.element, ...this.#view.element.querySelectorAll('.cs-el:not(.is-selected):not(.is-hidden)')]
+      : [];
     if (models.length > 1) {
       // Nhiều phần tử: kéo cả vùng chọn; đổi cỡ và xoay làm riêng từng phần tử.
       controls.setTarget(this.#outline, { guides, box: { ...unionBounds(models), rotation: 0 }, ratio: 'free' });
@@ -470,6 +565,11 @@ export class CardEditor {
     if (!models.length) return false;
     this.#gesture = {
       mode, box: null,
+      targets: mode === 'move' ? {
+        paper: paperBounds(this.#design.card),
+        others: this.#design.card.elements.filter(item => !item.hidden && !this.#ids.includes(item.id)).map(elementBounds),
+      } : null,
+      paperLimit: mode === 'move' ? paperMoveLimit(this.#design.card, models) : null,
       start: models.length > 1 ? unionBounds(models) : null,
       utilityBounds: models.length > 1 ? movableUtilityBounds(models) : null,
       models: models.map(model => ({ ...model, node: this.#view.node(model.id) })),
@@ -482,12 +582,20 @@ export class CardEditor {
   #paint(box) {
     const gesture = this.#gesture;
     if (!gesture) return;
-    if (gesture.utilityBounds) {
+    const snap = gesture.targets && !this.#freeMove && snapMove(box, gesture.targets, 5 / this.#scale);
+    if (snap) box = snap.position;
+    if (gesture.paperLimit) {
+      const start = gesture.start ?? gesture.models[0];
+      const [dx, dy] = gesture.paperLimit(box.x - start.x, box.y - start.y);
+      box = { ...box, x: start.x + dx, y: start.y + dy };
+    } else if (gesture.utilityBounds) {
       const [dx, dy] = limitMove(gesture.utilityBounds, box.x - gesture.start.x, box.y - gesture.start.y);
       box = { ...box, x: gesture.start.x + dx, y: gesture.start.y + dy };
     } else if (!gesture.start && gesture.models[0].type === 'utility') {
       box = containUtility({ ...box, type: 'utility' });
     }
+    if (snap) paintGuides(this.#guides, snap, box);
+    else this.#guides.replaceChildren();
     gesture.box = box;
     if (gesture.start) {
       const dx = box.x - gesture.start.x;
@@ -500,6 +608,7 @@ export class CardEditor {
   #end(changed) {
     const gesture = this.#gesture;
     this.#gesture = null;
+    this.#guides.replaceChildren();
     this.element.classList.remove('is-transforming');
     this.#actions.refresh();
     if (changed && gesture?.box) {
@@ -507,7 +616,9 @@ export class CardEditor {
       if (gesture.start) {
         const dx = box.x - gesture.start.x;
         const dy = box.y - gesture.start.y;
-        this.#options.onMove(gesture.models.map(model => ({ id: model.id, x: round(model.x + dx), y: round(model.y + dy) })), gesture.mode);
+        this.#options.onMove(gesture.models.map(model => ({ id: model.id, ...movedPosition(model, dx, dy, gesture.paperLimit) })), gesture.mode);
+      } else if (gesture.paperLimit) {
+        this.#options.onChange(gesture.models[0].id, { x: box.x, y: box.y }, gesture.mode);
       } else {
         this.#options.onChange(gesture.models[0].id, { x: round(box.x), y: round(box.y), width: round(box.width), height: round(box.height),
           rotation: Math.round(box.rotation * 10) / 10 }, gesture.mode);
@@ -539,17 +650,23 @@ export class CardEditor {
       hits = touched.flatMap(model => this.#members(model.id));
       this.select([...base, ...hits]);
     };
-    const finish = () => {
+    const finish = event => {
       globalThis.removeEventListener('pointermove', move);
       globalThis.removeEventListener('pointerup', finish);
       globalThis.removeEventListener('pointercancel', finish);
       this.#marquee.hidden = true;
+      this.#cancelMarquee = null;
+      if (event?.type !== 'pointerup') {
+        this.select(base);
+        return;
+      }
       if (!hits) return;
       // Báo lại vùng chọn cuối cùng (đã vẽ trong lúc kéo nhưng chưa báo Studio).
       const ids = this.selected;
       this.#ids = [];
       this.#choose(ids);
     };
+    this.#cancelMarquee = () => finish();
     globalThis.addEventListener('pointermove', move, { signal });
     globalThis.addEventListener('pointerup', finish, { signal });
     globalThis.addEventListener('pointercancel', finish, { signal });
@@ -559,14 +676,64 @@ export class CardEditor {
     const signal = this.#options.signal;
     let pending = false;
     let press = null;
+    let lastTap = null;
+    let secondaryDown = false;
+    let deferredMenu = null;
+    let holdTimer;
+    this.#cancelPress = () => {
+      clearTimeout(holdTimer);
+      pending = false;
+      press = null;
+      lastTap = null;
+      secondaryDown = false;
+      deferredMenu = null;
+    };
+    signal.addEventListener('abort', this.#cancelPress, { once: true });
+    const modifiers = event => { this.#freeMove = event.altKey; };
+    for (const name of ['keydown', 'keyup', 'pointermove']) globalThis.addEventListener(name, modifiers, { signal, capture: true });
+    this.element.addEventListener('contextmenu', event => {
+      if (press?.touch) {
+        event.preventDefault();
+        return;
+      }
+      if (this.#editing || this.#gesture || this.element.hasAttribute('data-ink-active') ||
+          event.target.closest('.cs-selection-bar, .cs-selection-menu, input, textarea, button, [contenteditable]')) return;
+      const id = this.#pick(event);
+      if (!id && !this.#ids.length && !this.#clipboard) return;
+      event.preventDefault();
+      if (id && !this.#ids.includes(id)) this.#choose(this.#members(id));
+      // WebKit phát contextmenu khi nút phải vẫn đang ấn. Mở ngay lúc đó
+      // khiến trình duyệt tự đóng popover khi thả nút.
+      if (secondaryDown) deferredMenu = { clientX: event.clientX, clientY: event.clientY };
+      else this.#actions.openAt(event);
+    }, { signal });
+    this.element.addEventListener('keydown', event => {
+      if (event.target !== this.element || !this.#ids.length || this.#editing || this.#gesture) return;
+      if (event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
+      event.preventDefault();
+      const rect = this.#outline.getBoundingClientRect();
+      this.#actions.openAt({ clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2 });
+    }, { signal });
+    this.element.addEventListener('pointercancel', () => this.cancelGesture(), { signal });
+    globalThis.addEventListener('pointermove', event => {
+      if (press?.touch && Math.hypot(event.clientX - press.x, event.clientY - press.y) > DRAG_SLOP) {
+        clearTimeout(holdTimer);
+        press = null;
+        lastTap = null;
+      }
+    }, { capture: true, signal });
     this.element.addEventListener('pointerdown', event => {
+      clearTimeout(holdTimer);
+      secondaryDown = event.button === 2;
+      deferredMenu = null;
       if (event.button !== 0) return;
       pending = false;
       press = null;
       if (event.target.closest('.cs-card__ink-input, .cs-el__edit')) return;
       if (event.target.closest('button.cs-prize-spin, .cs-selection-bar, .cs-selection-menu')) return;
       if (event.target.closest('.moveable-control-box')) return;
-      const id = event.target.closest('.cs-el')?.dataset.elementId ?? null;
+      modifiers(event);
+      const id = this.#pick(event) ?? null;
       const additive = event.shiftKey || event.ctrlKey || event.metaKey || this.#multiMode;
       if (!id) {
         if (!additive) this.#choose([]);
@@ -583,14 +750,27 @@ export class CardEditor {
         return;
       }
       const wasSelected = this.#ids.includes(id);
+      const cycle = event.altKey && this.#cycleAt(event);
       if (!wasSelected) this.#choose(members);
-      press = { id, x: event.clientX, y: event.clientY, drill: wasSelected && this.#ids.length > 1 };
+      press = { id, x: event.clientX, y: event.clientY, drill: wasSelected && this.#ids.length > 1, cycle, touch: event.pointerType === 'touch' };
+      // Moveable giữ touchstart để kéo nên trình duyệt có thể không phát contextmenu.
+      if (press.touch && event.isPrimary) {
+        const { clientX, clientY } = event;
+        holdTimer = setTimeout(() => {
+          if (!this.#ids.includes(id) || this.#editing || !this.element.isConnected) return;
+          this.cancelGesture();
+          this.#actions.openAt({ clientX, clientY });
+        }, LONG_PRESS_MS);
+      }
       pending = this.#models().every(model => !model.locked && !model.hidden);
     }, { signal });
     // Moveable đọc sự kiện chuột/chạm: chuyển cú nhấn vừa chọn thành thao tác kéo ngay.
     const handOff = event => {
       if (!pending) return;
       pending = false;
+      // Khi kéo, tính cả căn mép và khoảng cách từ cùng một vị trí con trỏ.
+      // Moveable chỉ cần tự bắt mép khi dùng tay nắm đổi kích thước.
+      this.#syncControls(false);
       this.#controls?.dragStart(event);
     };
     this.element.addEventListener('mousedown', handOff, { signal });
@@ -598,17 +778,32 @@ export class CardEditor {
     // Nhấn (không kéo) vào một phần tử trong vùng chọn nhiều: chỉ chọn riêng phần tử đó để chỉnh.
     // Nhấn hai lần liền (không kéo) vào khung ảnh: mở hộp chọn ảnh; vào đoạn chữ: gõ ngay trên thiệp. Moveable nuốt
     // click/dblclick của phần tử đang chọn nên tự đếm nhịp nhấn ở pointerup (vẫn là thao tác người dùng để mở hộp chọn file).
-    let lastTap = null;
     globalThis.addEventListener('pointerup', event => {
+      clearTimeout(holdTimer);
+      if (event.button === 2) {
+        secondaryDown = false;
+        if (deferredMenu) this.#actions.openAt(deferredMenu);
+        deferredMenu = null;
+        return;
+      }
       const at = press;
       press = null;
       if (!at || Math.hypot(event.clientX - at.x, event.clientY - at.y) > DRAG_SLOP) return;
+      // Moveable có thể giữ focus ở nút đổi trang sau khi bấm chọn chữ.
+      if (!this.#editing) this.element.focus({ preventScroll: true });
+      if (at.cycle) {
+        lastTap = null;
+        at.cycle();
+        return;
+      }
       if (at.drill) {
         lastTap = null;
         this.#choose([at.id]);
         return;
       }
-      const text = this.#models([at.id])[0]?.type === 'text';
+      const [model] = this.#models([at.id]);
+      if (!model || model.locked || model.hidden) return;
+      const text = model.type === 'text';
       if (!text && this.#frameAt(event)?.dataset.elementId !== at.id) return;
       if (lastTap?.id === at.id && event.timeStamp - lastTap.time < DOUBLE_TAP_MS) {
         lastTap = null;
@@ -617,8 +812,11 @@ export class CardEditor {
       } else lastTap = { id: at.id, time: event.timeStamp };
     }, { signal });
     this.element.addEventListener('dblclick', event => {
-      const id = event.target.closest('.cs-el--text')?.dataset.elementId;
-      if (id) this.#options.onEditText(id);
+      if (event.altKey || this.#editing || event.target.closest('.cs-selection-bar, .cs-selection-menu, button')) return;
+      const id = this.#pick(event);
+      if (!id) return;
+      const [model] = this.#models([id]);
+      if (model?.type === 'text' && !model.locked && !model.hidden) this.#options.onEditText(id);
     }, { signal });
     // Kéo file ảnh từ máy thả vào khung: tô sáng khung đang trỏ tới, thả ra thì tải ảnh vào đúng khung đó.
     // Luôn chặn mặc định khi kéo file trong khung thiết kế để trình duyệt không mở file và rời trang.

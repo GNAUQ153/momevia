@@ -19,12 +19,14 @@ export function createLayerActions({ update, find, page, selectMany }) {
       if (ids.length < 2) return;
       const group = elementId();
       update(design => {
+        if (movable(design, ids).length !== ids.length) return;
         for (const item of page(design).elements) if (ids.includes(item.id)) item.group = group;
       }, t('cardStudio.history.group'));
       selectMany(ids);
     },
     ungroupElements(ids) {
       update(design => {
+        if (movable(design, ids).length !== ids.length) return;
         for (const item of page(design).elements) if (ids.includes(item.id)) delete item.group;
       }, t('cardStudio.history.ungroup'));
       selectMany(ids);
@@ -67,8 +69,18 @@ export function createLayerActions({ update, find, page, selectMany }) {
     reorder(id, direction) {
       this.reorderLayers([id], direction);
     },
+    moveLayerTo(id, targetId) {
+      update(design => {
+        const list = page(design).elements;
+        const from = list.findIndex(item => item.id === id);
+        const to = list.findIndex(item => item.id === targetId);
+        if (from < 0 || to < 0 || from === to || list[from].locked) return;
+        list.splice(to, 0, ...list.splice(from, 1));
+      }, t('cardStudio.history.order'));
+    },
     reorderLayers(ids, direction) {
       update(design => {
+        if (movable(design, ids).length !== ids.length) return;
         const list = page(design).elements;
         const selected = new Set(ids);
         const start = direction > 0 ? list.length - 2 : 1;

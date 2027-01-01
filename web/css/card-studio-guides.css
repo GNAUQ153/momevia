@@ -1,0 +1,98 @@
+.cs-canvas-guides {
+  position: absolute;
+  inset: 0;
+  z-index: 1001;
+  pointer-events: none;
+  color: var(--cs-focus);
+}
+
+.cs-canvas-guides > span {
+  position: absolute;
+  background: currentColor;
+  box-shadow: 0 0 0 calc(var(--cs-guide-stroke) / 2) #ffffffa3;
+}
+
+.cs-guide-x {
+  height: var(--cs-guide-stroke);
+}
+
+.cs-guide-y {
+  width: var(--cs-guide-stroke);
+}
+
+.cs-guide-gap {
+  color: var(--cs-accent);
+}
+
+.cs-guide-gap::before,
+.cs-guide-gap::after {
+  content: "";
+  position: absolute;
+  background: currentColor;
+}
+
+.cs-guide-gap::after {
+  inset: auto 0 0 auto;
+}
+
+.cs-guide-x.cs-guide-gap::before,
+.cs-guide-x.cs-guide-gap::after {
+  width: var(--cs-guide-stroke);
+  height: calc(9 * var(--cs-guide-stroke));
+  top: calc(-4 * var(--cs-guide-stroke));
+}
+
+.cs-guide-y.cs-guide-gap::before,
+.cs-guide-y.cs-guide-gap::after {
+  height: var(--cs-guide-stroke);
+  width: calc(9 * var(--cs-guide-stroke));
+  left: calc(-4 * var(--cs-guide-stroke));
+}
+
+/* Khi thanh nằm giữa hai nút góc, thu vừa hàng trước khi cần cuộn. */
+.cs-selection-bar[data-compact] :is(.cs-selection-bar__tool, .cs-selection-more) {
+  flex-shrink: 1;
+  min-width: 30px;
+}
+
+.cs-editor .cs-selection-menu {
+  width: min(254px, 100vw - 16px);
+  overscroll-behavior: contain;
+  background: var(--mode-panel, #fffdfa);
+  border-color: var(--mode-line, var(--cs-line));
+  color: var(--mode-text, var(--cs-ink));
+}
+
+.cs-selection-menu .cs-menu-align {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  border-block: 1px solid var(--mode-line, var(--cs-line));
+  padding-block: 4px;
+}
+
+.cs-menu-align:has(button:nth-child(7)) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.cs-selection-menu .cs-menu-align button {
+  padding: 4px;
+  justify-content: center;
+}
+
+.cs-selection-menu button:last-child:not(.is-danger) {
+  border: 0;
+  color: inherit;
+}
+
+.cs-editor .cs-selection-menu button:focus-visible {
+  outline: 2px solid var(--mode-link, var(--cs-focus));
+  outline-offset: -2px;
+}
+
+.cs-editor .cs-selection-menu button:enabled:hover {
+  background: var(--mode-active, #f4effa);
+}
+
+html[data-color-mode="dark"] .cs-editor .cs-selection-menu button.is-danger {
+  color: #ffb2c2;
+}

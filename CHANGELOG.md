@@ -1,3 +1,23 @@
+## Unreleased - Studio: tab Lời hồi đáp trên canvas, nút Vừa khung, ô nhập nhẹ hơn (2027-01-02)
+
+- Thanh Phong thư / Thiệp chính phía trên canvas có thêm tab "Lời hồi đáp" khi thiệp đã bật lời hồi đáp (thiệp mời: đã bật xác nhận tham dự). Bấm là mở thẳng trang hồi đáp và mục soạn bên trái.
+- Ở trang Lời hồi đáp: thanh thu phóng, dải trang và nút Chọn nhiều ẩn đi vì không dùng được ở đây; dòng gợi ý ghi trang tự co vừa khung. Sửa lỗi quay lại trang hồi đáp bị lệch xuống và hụt mép dưới: Studio căn lại đến khi bố cục đứng yên, dừng ngay khi người dùng tự cuộn.
+- Thanh thu phóng có nút "Vừa khung" luôn thấy cạnh ô phần trăm (màn lớn); màn nhỏ vẫn chọn Vừa trong danh sách mức.
+- Thống nhất tên gọi "Lời hồi đáp" trong trình soạn: nút "Cài đặt lời hồi đáp" ở tiện ích Xác nhận tham dự, danh sách phần của thiệp mời ở màn chọn loại thiệp.
+- Trạng thái lưu chỉ ghi "Đã lưu"; chú thích khi rê chuột ghi giờ lưu, không còn số phiên bản (r85).
+- Trang hồi đáp người nhận thấy: ô nhập thành dòng viết trên nền giấy nhạt với nét kẻ dưới, không còn khung viền bao quanh như biểu mẫu. Cỡ ô giữ nguyên nên thiệp có hình (tim, tròn…) không đổi bố cục.
+- Triển khai: chỉ đổi frontend, upload Hostinger.
+
+## Unreleased - Studio: mục Lời hồi đáp gọn hơn, chia tab Nội dung và Giao diện (2027-01-01)
+
+- Tiện ích: khi đang sửa một mục, hàng nút các mục thu thành một dòng "‹ Tiện ích / Lời hồi đáp"; bấm dòng đó để mở lại và đổi mục. Vào Tiện ích từ thanh bên thì hàng nút vẫn mở sẵn. Điện thoại vẫn dùng ô chọn như cũ.
+- Lời hồi đáp chia hai tab Nội dung và Giao diện thay cho hai mục gập dài; tab đang mở được giữ khi quay lại.
+- Ô chữ không còn để trống: chưa sửa thì hiện mờ đúng chữ đang có trên thiệp (Lời hồi đáp, Tên của bạn, Lời đáp, Gửi lời đáp; thiệp mời dùng chữ xác nhận tham dự) kèm nhãn "Mặc định"; đã sửa thì có nút "Khôi phục". Chữ mặc định không được lưu vào thiệp, nên người nhận xem tiếng Anh vẫn thấy bản tiếng Anh.
+- Thiệp mời: ba nhãn lựa chọn tham dự gộp vào mục gập "Nhãn lựa chọn tham dự", tự mở khi đã có nhãn riêng.
+- Màu giấy, màu chữ, màu nhấn thành ba ô màu trên một hàng, hiện màu đang dùng (kể cả màu lấy theo thiệp chính, viền nét đứt); bấm ô nào mới mở bảng màu của ô đó, có nút "Theo thiệp chính".
+- Đầu tab Giao diện ghi rõ đang dùng font, màu, họa tiết của thiệp chính hay đã có giao diện riêng, kèm nút "Dùng lại thiết kế thiệp chính".
+- Triển khai: chỉ đổi frontend, upload Hostinger.
+
 ## Unreleased - Giao diện Tết Đinh Mùi và trải nghiệm tạo thiệp (2027-01-01)
 
 - Cập nhật trang chủ Tết với phần giới thiệu thiệp mời, thiệp chúc, thiệp tương tác dùng thử và hướng dẫn tạo thiệp trong ba bước.

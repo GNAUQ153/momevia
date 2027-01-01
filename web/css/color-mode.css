@@ -1149,3 +1149,62 @@ html[data-color-mode="dark"] #main .seo-occasion .seo-quote__copy:not([data-copi
   border-color: var(--mode-edge);
   color: var(--mode-text);
 }
+
+/* Tiện ích và Thiệp phản hồi: dòng thu gọn, tab Nội dung/Giao diện, ô màu gọn, nhãn Mặc định. */
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-subnav__trail, .cs-color-chip, .cs-color-row__picker, .cs-reply-inherit) {
+  border-color: var(--mode-line);
+  background: var(--mode-raised);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools .cs-reply-inherit.is-custom {
+  border-color: var(--mode-edge);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-subnav__trail strong, .cs-field__reset.cs-button, .cs-reply-tabs__tab[aria-selected="true"]) {
+  color: var(--mode-link);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-reply-inherit__note, .cs-color-chip__label) {
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-subnav__parent, .cs-subnav__divider, .cs-color-chip__state) {
+  color: var(--mode-muted);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools .cs-reply-tabs {
+  border-color: var(--mode-line);
+  background: var(--mode-panel);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools .cs-reply-tabs__tab {
+  color: var(--mode-muted);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools :is(.cs-reply-tabs__tab:hover, .cs-reply-tabs__tab[aria-selected="true"], .cs-subnav__trail:hover, .cs-field__reset.cs-button:hover) {
+  border-color: var(--mode-line);
+  background: var(--mode-active);
+}
+
+html[data-color-mode="dark"] .cs-studio__tools .cs-color-chip[aria-expanded="true"] {
+  border-color: var(--mode-link);
+  box-shadow: none;
+}
+
+html[data-color-mode="dark"] .cs-studio__tools .cs-field__default {
+  background: var(--mode-active);
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .cs-zoom .cs-zoom__fit {
+  color: var(--mode-text);
+}
+
+html[data-color-mode="dark"] .cs-zoom .cs-zoom__fit:hover {
+  background: var(--mode-raised);
+}
+
+html[data-color-mode="dark"] .cs-zoom .cs-zoom__fit[aria-pressed="true"] {
+  color: var(--mode-muted, #a99fb3);
+}

@@ -35,6 +35,7 @@ export class ZoomControl {
   #menu;
   #items = [];
   #steps;
+  #fit;
 
   constructor(options) {
     this.#options = options;
@@ -51,6 +52,13 @@ export class ZoomControl {
     this.#slider = Object.assign(html('input', 'cs-zoom__slider'), { type: 'range', min: '0', max: String(SLIDER), step: '1' });
     this.#slider.setAttribute('aria-label', t('cardStudio.zoom.slider'));
     this.#slider.addEventListener('input', () => this.#options.setScale(fromSlider(Number(this.#slider.value))), { signal });
+
+    // Nút Vừa khung luôn thấy trên màn lớn: không phải mở danh sách mức mới tìm ra.
+    this.#fit = html('button', 'cs-zoom__fit', icon('fit', 18));
+    this.#fit.type = 'button';
+    this.#fit.setAttribute('aria-label', t('cardStudio.zoom.fit'));
+    this.#fit.title = t('cardStudio.zoom.fit');
+    this.#fit.addEventListener('click', () => this.#options.fit(), { signal });
 
     const menuId = 'cs-zoom-menu-' + Math.random().toString(36).slice(2, 8);
     this.#value = html('button', 'cs-zoom__value', '100%');
@@ -94,7 +102,7 @@ export class ZoomControl {
     this.#menu.addEventListener('keydown', event => this.#menuKey(event), { signal });
 
     // Màn lớn: thanh trượt + ô phần trăm. Màn nhỏ: − ô phần trăm + (CSS ẩn phần không dùng).
-    this.element = html('div', 'cs-zoom', this.#steps.out, this.#slider, this.#value, this.#steps.in, this.#menu);
+    this.element = html('div', 'cs-zoom', this.#steps.out, this.#slider, this.#value, this.#steps.in, this.#fit, this.#menu);
     this.element.setAttribute('role', 'group');
     this.element.setAttribute('aria-label', t('cardStudio.zoom.label'));
     // Bấm ra ngoài hoặc focus rời khỏi thanh thu phóng thì đóng danh sách.
@@ -118,6 +126,8 @@ export class ZoomControl {
     this.#slider.style.setProperty('--zoom-fill', (Number(this.#slider.value) / SLIDER * 100) + '%');
     this.#steps.out.disabled = shown <= ZOOM_MIN + .004;
     this.#steps.in.disabled = shown >= ZOOM_MAX - .004;
+    // Không tắt nút khi đã vừa khung (để focus không rơi mất), chỉ đánh dấu trạng thái.
+    this.#fit.setAttribute('aria-pressed', String(fit));
     // Vừa / Đầy khung được đánh dấu trước; nếu không, đánh dấu mức có sẵn trùng số đang hiển thị.
     const presetMatch = !fit && !fill;
     for (const node of this.#items) {

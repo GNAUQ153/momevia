@@ -198,15 +198,27 @@ export function readableInk(ink, paper) {
   return target;
 }
 
-export function applyCardResponseTheme(node, card, config, signal) {
+// Chữ tiêu đề (lớn nhất) và chữ nội dung của thiệp chính: thiệp phản hồi mượn màu và font từ hai đoạn này.
+function responseSources(card) {
   const text = card.elements.filter(element => element.type === 'text' && !element.hidden);
   const heading = text.reduce((largest, element) => !largest || element.props.size > largest.props.size ? element : largest, null)?.props;
   const body = text.find(element => element.props.binding === 'message')?.props ??
     text.find(element => element.props !== heading && !CARD_FONTS[element.props.font]?.family.endsWith('cursive'))?.props;
-  const bodyInk = body?.color ?? heading?.color;
-  const base = config?.paper ?? card.paper;
-  const accent = readableInk(config?.accent ?? heading?.color ?? card.borderColor, base);
-  const ink = readableInk(config?.ink ?? bodyInk ?? accent, base);
+  return { heading, body };
+}
+
+// Màu giấy, chữ, nhấn mà thiệp phản hồi đang dùng (màu tự chọn hoặc lấy theo thiệp chính); Studio dùng để hiện ô màu.
+export function cardResponseColors(card, config) {
+  const { heading, body } = responseSources(card);
+  const paper = config?.paper ?? card.paper;
+  const accent = readableInk(config?.accent ?? heading?.color ?? card.borderColor, paper);
+  const ink = readableInk(config?.ink ?? body?.color ?? heading?.color ?? accent, paper);
+  return { paper, ink, accent };
+}
+
+export function applyCardResponseTheme(node, card, config, signal) {
+  const { heading, body } = responseSources(card);
+  const { paper: base, accent, ink } = cardResponseColors(card, config);
   const input = mix(base, brightness(base) < .23 ? '#000000' : '#ffffff', .34);
   const parts = config?.partFonts ?? {};
   const headingFont = CARD_FONTS[parts.title ?? config?.font ?? heading?.font] ?? CARD_FONTS.display;

@@ -116,6 +116,8 @@ export class CardStudio {
   #panelKey = '';
   /** @type {{ key: string, scrollTop: number, folds: Map<string, boolean> } | null} */
   #panelBackState = null;
+  // Tiện ích: lưới các mục chỉ mở khi vào nhóm từ thanh bên; chọn một mục thì thu lại thành một dòng.
+  #utilityListOpen = true;
   #railButtons = [];
   #horizontalRail = globalThis.matchMedia(horizontalRail);
   #railToggle;
@@ -136,6 +138,7 @@ export class CardStudio {
   #zoom = 1;
   #zoomPending = null;
   #zoomFrame = 0;
+  #revealFrame = 0;
   #zoomControl = null;
   #experience;
   #effectPreviewFrame = null;
@@ -999,6 +1002,7 @@ export class CardStudio {
       },
       showTab(tab, key) {
         if (tab === 'stickers' && isEnclosedSticker(key)) selectedSticker = key;
+        if (groupOf(tab) === 'utilities') studio.#utilityListOpen = false;
         studio.#showTab(tab);
       },
       // Nhạc nền: một bài trong thư viện hoặc tệp người gửi tải từ máy; đổi nguồn thì bỏ khai báo tệp cũ.
@@ -1177,6 +1181,7 @@ export class CardStudio {
         return;
       }
       const next = this.#groupTabs(tab)[0];
+      if (tab === 'utilities') this.#utilityListOpen = true;
       // Đổi nhóm trên thanh bên thì bỏ chọn phần tử để hiện danh sách của nhóm; riêng Nội dung giữ phần tử đang sửa.
       if (next !== 'card') this.#select(null);
       if (next === 'draw' && !this.#customPage()) this.#detailsPage = 'hub';
@@ -1599,8 +1604,7 @@ export class CardStudio {
     this.#detailsSignature = signature;
     const previous = this.#detailsView;
     const invitation = design.mode === 'invitation';
-    const enabled = this.#host.publishedReply ?? (invitation ? cardRsvpEnabled(design) : design.event?.reply);
-    const mountResponse = enabled ? (host, signal) => {
+    const mountResponse = this.#replyEnabled(design) ? (host, signal) => {
       const config = design.replyCard;
       if (invitation) mountRsvp(host, { canRespond: true }, { signal, collectName: true, config, preview: true });
       else mountCardReply(host, { gift: { deliveryMode: 'single' }, preview: true, config, signal });
@@ -1656,12 +1660,14 @@ export class CardStudio {
     this.#envelopeTools.hidden = name !== 'envelope';
     if (name === 'envelope') this.#cardOpenedFromEnvelope = false;
     this.#closeTool.hidden = name !== 'envelope' && !this.#cardOpenedFromEnvelope;
-    this.#multiButton.hidden = name === 'envelope' || drawing;
+    // Chọn nhiều chỉ dành cho phần tử trên thiệp; trang Lời hồi đáp không có phần tử để chọn.
+    this.#multiButton.hidden = name === 'envelope' || drawing || this.#tab === 'reply';
     if (this.#multiButton.hidden) this.#setMultiMode(false);
     if (name !== 'envelope') {
       const hint = drawing ? 'cardStudio.ink.hint' : this.#customPage() ? 'cardStudio.canvas.pageHint'
         : name === 'card' ? 'cardStudio.canvas.cardHint' : 'cardStudio.canvas.flowHint';
-      setText(this.#canvasHint, this.#tab === 'reply' ? '' : message(hint));
+      // Trang hồi đáp tự co vừa khung (thanh thu phóng ẩn đi), nên dòng gợi ý nói rõ điều đó.
+      setText(this.#canvasHint, message(this.#tab === 'reply' ? 'cardStudio.stage.replyHint' : hint));
       setText(this.#closeTool.querySelector('span'), message('cardStudio.canvas.close'));
       setAttr(this.#closeTool, 'aria-label', message('cardStudio.canvas.close'));
       setAttr(this.#closeTool, 'title', message('cardStudio.canvas.close'));
@@ -1694,12 +1700,24 @@ export class CardStudio {
     });
   }
 
+  // Tab Lời hồi đáp chỉ hiện khi thiệp đã bật lời hồi đáp (thiệp mời: đã bật xác nhận tham dự).
   #stages() {
-    return ['envelope', 'card'];
+    return ['envelope', 'card', 'reply'];
+  }
+
+  #replyEnabled(design) {
+    return Boolean(this.#host.publishedReply
+      ?? (design.mode === 'invitation' ? cardRsvpEnabled(design) : design.event?.reply));
   }
 
   #goToStage(stage, { fromEnvelope = false, keepEnvelopeOpen = false } = {}) {
     this.#select(null);
+    // Lời hồi đáp: mở thẳng mục soạn, danh sách tiện ích thu gọn thành dòng "Tiện ích / Lời hồi đáp".
+    if (stage === 'reply') {
+      this.#utilityListOpen = false;
+      this.#showTab('reply', { keepPanel: true });
+      return;
+    }
     this.#cardOpenedFromEnvelope = fromEnvelope;
     if (this.#pageId === PAPER_ITEM_ID) this.#pageId = 'main';
     // Bấm Thiệp chính khi đang soạn trang tự tạo: quay về thiệp chính.
@@ -1729,15 +1747,16 @@ export class CardStudio {
     const design = this.#document().cardStudio;
     this.#cardPages?.sync({ design, document: this.#document(), current: this.#pageId,
       visible: design.mode !== 'invitation' && this.#viewName() === 'card' && this.#pageId !== PAPER_ITEM_ID && !this.#customPage() });
-    const active = stageOf(this.#tab);
+    const active = this.#tab === 'reply' ? 'reply' : stageOf(this.#tab);
     for (const button of this.#stageButtons) {
       if (button.dataset.stage === active) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
+      if (button.dataset.stage === 'reply') button.hidden = !this.#replyEnabled(design);
     }
     // Dải trang chỉ có khi tự thiết kế từng trang (hoặc thiệp cũ đã có trang tự tạo).
     const pagesMode = detailsMode(design) === 'pages';
     this.#pageStrip.hidden = this.#pageId === PAPER_ITEM_ID || design.mode !== 'invitation' || !['flow', 'card'].includes(this.#viewName())
-      || (!pagesMode && !detailCustomPages(design).length);
+      || this.#tab === 'reply' || (!pagesMode && !detailCustomPages(design).length);
     if (this.#pageStrip.hidden) return;
     this.#pageAdd.hidden = !pagesMode;
     const pages = this.#detailPages();
@@ -1870,7 +1889,10 @@ export class CardStudio {
       change: (scale, point, anchor) => this.#setZoom(scale, point, anchor),
       cancel: () => this.#editor.cancelGesture(),
     });
-    this.#signal.addEventListener('abort', () => cancelAnimationFrame(this.#zoomFrame), { once: true });
+    this.#signal.addEventListener('abort', () => {
+      cancelAnimationFrame(this.#zoomFrame);
+      cancelAnimationFrame(this.#revealFrame);
+    }, { once: true });
     this.#bindPan();
     return this.#zoomControl.element;
   }
@@ -2351,8 +2373,15 @@ export class CardStudio {
       options: entries,
       current: designGroups(this.#tab).length ? this.#tab + ':' + currentGroup(this.#tab) : this.#tab,
       variant: group === 'design' ? 'tabs' : undefined,
+      collapsed: group === 'utilities' && !this.#utilityListOpen,
+      onExpand: () => {
+        this.#utilityListOpen = true;
+        this.#renderPanel(true);
+        this.#focusSection();
+      },
       onSelect: entry => {
         const [tab, part] = entry.split(':');
+        if (group === 'utilities') this.#utilityListOpen = false;
         if (part) chooseGroup(tab, part);
         // Đổi nhóm trong cùng bảng: chỉ vẽ lại bảng, không đặt lại phong thư như khi đổi mục.
         if (part && tab === this.#tab) {
@@ -2385,7 +2414,8 @@ export class CardStudio {
   }
 
   #focusSection() {
-    const selector = this.#horizontalRail.matches ? '.cs-subnav__select' : '.cs-subnav__button[aria-pressed="true"]';
+    const selector = this.#horizontalRail.matches ? '.cs-subnav__select'
+      : ':is(.cs-subnav__button[aria-pressed="true"], .cs-subnav__trail)';
     this.#panelBody.querySelector(selector)?.focus({ preventScroll: true });
   }
 
@@ -2448,14 +2478,25 @@ export class CardStudio {
   }
 
   /** Dữ liệu đổi (sửa, hoàn tác, khôi phục): cập nhật bảng và canvas, giữ nguyên ô đang gõ. */
+  // Nội dung phía trên (thiệp chính, chi tiết) có thể còn cao thêm vài khung hình sau khi dựng:
+  // căn lại mỗi khung hình đến khi vị trí đứng yên, và dừng ngay khi người dùng tự cuộn.
   #revealResponse() {
-    requestAnimationFrame(() => {
-      if (this.#tab !== 'reply') return;
+    cancelAnimationFrame(this.#revealFrame);
+    const flow = this.#views.flow;
+    let expected = null;
+    let still = 0;
+    const align = (frames) => {
       const response = this.#views.details.querySelector('[data-response-page]');
-      if (!response) return;
-      const flow = this.#views.flow;
-      flow.scrollTop += response.getBoundingClientRect().top - flow.getBoundingClientRect().top;
-    });
+      if (this.#tab !== 'reply' || !response || (expected !== null && Math.abs(flow.scrollTop - expected) > 1)) return;
+      const offset = response.getBoundingClientRect().top - flow.getBoundingClientRect().top;
+      if (Math.abs(offset) > 1) {
+        flow.scrollTop += offset;
+        still = 0;
+      } else still += 1;
+      expected = flow.scrollTop;
+      if (still < 3 && frames < 40) this.#revealFrame = requestAnimationFrame(() => align(frames + 1));
+    };
+    this.#revealFrame = requestAnimationFrame(() => align(0));
   }
 
   render() {

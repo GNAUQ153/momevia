@@ -70,6 +70,8 @@ const PATHS = Object.freeze({
   grip: 'M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01',
   // Thanh định dạng chữ: bớt, căn lề, giãn chữ, giãn dòng.
   minus: 'M5 12h14',
+  // Vừa khung: bốn góc khung nhìn.
+  fit: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
   // Chọn nhiều, gom nhóm, bỏ nhóm, căn và dàn đều các phần tử trên thiệp.
   'select-multi': 'M4 4h7v7H4ZM13 13h7v7h-7ZM15 4h5v5M4 15v5h5',
   group: 'M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4M7 7h6v6H7ZM11 11h6v6h-6Z',

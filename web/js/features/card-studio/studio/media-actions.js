@@ -23,9 +23,9 @@ export function createMediaActions({
     }
     const previous = [old?.assetId, old?.posterId, ...(old?.photoAssetIds ?? [])].filter(Boolean);
     if (item) {
-      const { x, y, rotation, layer, color, title, message, caption, frame, posterId, animate, tint, size, note } = old ?? {};
+      const { x, y, packagePosition, rotation, layer, color, title, message, caption, frame, posterId, animate, tint, size, note } = old ?? {};
       const style = { record: { color, title, message }, photo: { caption, frame }, video: { posterId }, sticker: { animate, tint, size, note } }[key];
-      const settings = Object.fromEntries(Object.entries({ x, y, rotation, layer, ...style }).filter(([, value]) => value !== undefined));
+      const settings = Object.fromEntries(Object.entries({ x, y, packagePosition, rotation, layer, ...style }).filter(([, value]) => value !== undefined));
       design.items[key] = { ...settings, ...item };
     } else if (key === 'card') design.items.card.enabled = false;
     else delete design.items[key];

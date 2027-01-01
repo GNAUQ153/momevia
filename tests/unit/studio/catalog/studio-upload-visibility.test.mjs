@@ -13,6 +13,7 @@ test('sticker uploads outside items are visible only to admins', () => {
       catalogStickers: [], catalogTopics: [], state: {},
       cardPlan: () => null, planLocked: () => false,
       design: () => ({ items: {} }),
+      enclosedStickerKey: () => null,
       resourceOptions: (_type, choices) => choices,
     });
     const files = (tab, admin) => buildPanel(tab, makeApi(admin)).nodes

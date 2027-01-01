@@ -1,7 +1,7 @@
 import { COUNTDOWN_OFFSETS, countdownTarget, createCountdown } from '../../../../shared/card-studio/countdown.js';
 import { creatorEnclosures } from './surface-control.js';
 import { t } from '../../../../core/i18n.js';
-import { envelopeLayers, setEnvelopeLayers } from '../../../../shared/card-studio/index.js';
+import { enclosedStickerKeys, envelopeLayers, setEnvelopeLayers } from '../../../../shared/card-studio/index.js';
 import { html } from '../../render/paint.js';
 import { renderSticker } from '../../render/sticker.js';
 import { button, dropdown, section, swatches, textInput, toggle } from '../controls.js';
@@ -12,6 +12,7 @@ import { clearSurfaceImage, PAPER_ITEM_ID } from '../../../../shared/card-studio
 import { itemSections } from './section-picker.js';
 import { iconButton, itemSetting, palette } from './panel-controls.js';
 import { fontControl } from './font-panel.js';
+import { enclosedStickerName } from './sticker-panel.js';
 
 // Thứ tự lớp của các vật phẩm khi mở phong thư. Danh sách đọc từ trên xuống: dòng đầu nằm trên cùng.
 const ORDER_ICONS = { paper: 'card', card: 'card', record: 'sound', photo: 'photos', video: 'video', sticker: 'stickers', gift: 'gift', countdown: 'countdown' };
@@ -116,18 +117,22 @@ function itemsPanel(api, set) {
     node.disabled = disabled;
     return node;
   };
-  const remove = entry => (entry.kind === 'decor' ? api.removeDecor(entry.item.id) : api.setItem(entry.kind, null));
+  const remove = entry => (entry.kind === 'decor' ? api.removeDecor(entry.item.id) : api.setItem(entry.key, null));
   const render = design => {
     // Danh sách hiển thị từ trên cùng xuống dưới cùng; "lên trước" = lên một lớp.
     const layers = envelopeLayers(design).reverse();
+    const stickers = enclosedStickerKeys(design.items);
     const sortable = layers.length > 1;
     empty.hidden = layers.length > 0;
     lead.hidden = !sortable;
     list.hidden = !layers.length;
     list.classList.toggle('is-sortable', sortable);
     list.replaceChildren(...layers.map((entry, index) => {
-      const name = itemOrderName(entry);
-      const art = entry.kind === 'decor' ? renderSticker(entry.item.stickerId, entry.item, api.assetUrl) : icon(ORDER_ICONS[entry.kind], 18);
+      const enclosed = entry.kind === 'sticker';
+      const name = enclosed && stickers.length > 1
+        ? enclosedStickerName(api, design.items, entry.key, stickers) : itemOrderName(entry);
+      const art = enclosed || entry.kind === 'decor'
+        ? renderSticker(entry.item.stickerId, entry.item, api.assetUrl) : icon(ORDER_ICONS[entry.kind], 18);
       const badge = !sortable ? '' : index === 0 ? t('cardStudio.itemOrder.top') : index === layers.length - 1 ? t('cardStudio.itemOrder.bottom') : '';
       const grip = sortable ? html('span', 'cs-item-order__grip', icon('grip', 18)) : null;
       if (grip) {
@@ -136,7 +141,10 @@ function itemsPanel(api, set) {
       }
       const open = createButton({ class: 'cs-item-order__open' }, html('span', 'cs-layer__name', name),
         badge ? html('small', 'cs-item-order__badge', badge) : null);
-      open.addEventListener('click', () => api.showTab(entry.kind === 'decor' ? 'decor' : itemSections[entry.kind]));
+      open.addEventListener('click', () => {
+        if (enclosed) api.showTab('stickers', entry.key);
+        else api.showTab(entry.kind === 'decor' ? 'decor' : itemSections[entry.kind]);
+      });
       const row = html('li', 'cs-layer cs-item-order__row', grip,
         html('span', 'cs-item-order__art', art), open,
         sortable ? arrow('up', t('cardStudio.itemOrder.forward', { name }), () => {

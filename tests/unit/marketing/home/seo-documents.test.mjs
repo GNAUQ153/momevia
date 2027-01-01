@@ -21,9 +21,46 @@ test('Trang dựng sẵn chỉ gắn nền Tết đến hết 21/2/2027 theo gi�
   assert.equal(bodyClass('2027-02-21T16:59:59Z', '/'), 'is-home is-tet-public');
   assert.equal(bodyClass('2027-02-21T16:59:59Z', '/about'), 'is-about is-tet-public');
   assert.equal(bodyClass('2027-02-21T16:59:59Z', '/explore'), 'is-tet-public');
+  for (const path of ['/thiep-sinh-nhat', '/thiep-cuoi', '/en/birthday-cards', '/loi-chuc-sinh-nhat']) {
+    assert.equal(bodyClass('2027-02-21T16:59:59Z', path), 'is-tet-public', path);
+    assert.equal(bodyClass('2027-02-21T17:00:00Z', path), '', path);
+  }
   assert.equal(bodyClass('2027-02-21T17:00:00Z', '/'), 'is-home');
   assert.equal(bodyClass('2027-02-21T17:00:00Z', '/about'), 'is-about');
   assert.equal(bodyClass('2027-02-21T17:00:00Z', '/explore'), '');
+});
+
+test('Link theo dịp nằm ở chân trang dựng sẵn, không còn hàng link trong Trang chủ và Khám phá', () => {
+  const expected = ['/thiep-sinh-nhat', '/thiep-moi-sinh-nhat', '/thiep-cuoi', '/huong-dan-tao-thiep-online', '/loi-chuc-sinh-nhat'];
+  for (const pathname of ['/', '/explore', '/about', '/thiep-cuoi']) {
+    const { window } = new JSDOM(renderSeoDocument(shell, pathname));
+    const { document } = window;
+    const links = [...document.querySelectorAll('#site-footer .footer-column--occasions a')].map(link => link.getAttribute('href'));
+    assert.deepEqual(links, expected, pathname);
+    assert.equal(document.querySelector('#site-footer h3').textContent, 'Thiệp cho các dịp', pathname);
+    if (pathname === '/' || pathname === '/explore') assert.equal(document.querySelector('main :is(.seo-occasion-links, .seo-more)'), null, pathname);
+    window.close();
+  }
+});
+
+test('Hàng mẫu gợi ý và nút sao chép chờ JS: ẩn trong HTML dựng sẵn, ghi sẵn dịp và loại thiệp', () => {
+  for (const [pathname, style, cardType, copies] of [
+    ['/thiep-cuoi', 'wedding', 'invitation', 2],
+    ['/en/birthday-cards', 'birthday', 'greeting', 2],
+    ['/loi-chuc-sinh-nhat', 'birthday', 'greeting', 8],
+    ['/huong-dan-tao-thiep-online', '', '', 0],
+  ]) {
+    const { window } = new JSDOM(renderSeoDocument(shell, pathname));
+    const { document } = window;
+    const row = document.querySelector('main [data-seo-suggested]');
+    assert.ok(row?.hidden, pathname);
+    assert.equal(row.dataset.style, style, pathname);
+    assert.equal(row.dataset.cardType, cardType, pathname);
+    const buttons = [...document.querySelectorAll('main [data-seo-copy]')];
+    assert.equal(buttons.length, copies, pathname);
+    assert.ok(buttons.every(button => button.hidden && button.closest('.seo-quote').querySelector('blockquote')), pathname);
+    window.close();
+  }
 });
 
 test('Public HTML renders distinct heads, real links, and verified public social images without JS', async () => {
@@ -102,7 +139,8 @@ test('Birthday variants have independent localized documents and a bidirectional
     const { document } = window;
     assert.equal(document.documentElement.lang, locale);
     assert.equal(document.querySelector('h1').textContent, heading);
-    assert.equal(document.querySelector('main a[hreflang]').getAttribute('href'), alternate);
+    assert.equal(document.querySelector('main a[hreflang]'), null);
+    assert.ok([...document.querySelectorAll('link[rel="alternate"][hreflang]')].some(link => new URL(link.href).pathname === alternate));
     assert.equal(document.querySelectorAll('link[rel="alternate"]').length, 2);
     window.close();
   }
@@ -116,7 +154,7 @@ test('The two editorial pages have distinct tasks, actionable links, and no samp
     const { window } = new JSDOM(renderSeoDocument(shell, pathname));
     const { document } = window;
     assert.equal(document.querySelector('.seo-article [data-seo-cta]').getAttribute('href'), target);
-    assert.equal(document.querySelectorAll('.seo-article h2').length, sections);
+    assert.equal(document.querySelectorAll('.seo-article :is(.seo-guide, .seo-wishes) h2').length, sections);
     assert.equal(document.querySelectorAll('.seo-article blockquote').length, quotes);
     assert.ok(document.querySelector('.seo-article a[href="/thiep-sinh-nhat"]'));
     assert.equal(document.querySelectorAll('link[rel="alternate"]').length, 0);

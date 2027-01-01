@@ -379,12 +379,15 @@ export async function runAdminStudioBrowser(base, cookie) {
       });
     await page.setViewportSize({ width: 1440, height: 900 });
 
-    await page.goto(base + '/studio');
-    await page.locator('#sender-drafts').getByText('Nháp của Admin').waitFor();
-    assert.equal(await page.locator('[data-home-sale]').count(), 0);
+    // Admin không có Studio: /studio và trang con chuyển về Quản trị, menu tài khoản không còn link Studio.
+    for (const studioPath of ['/studio', '/studio/inbox']) {
+      await page.goto(base + studioPath);
+      await page.waitForURL((url) => url.pathname === '/admin');
+    }
+    assert.equal(await page.locator('#site-header a[href="/studio"], #account-menu a[href="/studio"]').count(), 0);
     assert.deepEqual(errors, []);
     console.log(
-      'PASS Admin Studio: template from a chosen set, publish template only, personal drafts cannot be sent or paid for; discount codes can be created, turned off and deleted; card plan settings open by tab; locked stickers filter by topic and status across pages.',
+      'PASS Admin Studio: template from a chosen set, publish template only, personal drafts cannot be sent or paid for; discount codes can be created, turned off and deleted; card plan settings open by tab; locked stickers filter by topic and status across pages; admins have no /studio.',
     );
   } finally {
     await browser.close();

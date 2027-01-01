@@ -61,10 +61,14 @@ const pageTransition = createPageTransition(main);
 mountCoverLoading(main);
 mountColorMode();
 mountSeasonTheme(document);
-// Nền Tết ở Trang chủ, Khám phá, Giới thiệu và trang tổng quan Studio chỉ bật trong khung Tết (data-tet-home, xem
-// shared/marketing/tet-theme.js). Trang con của Studio (/studio/...) dùng khung .section nên chưa bật, tránh đổi nền nội dung.
-const tetPublicPage = pathname => document.documentElement.hasAttribute('data-tet-home')
-  && /^\/(?:explore|about|studio)?\/?$/.test(pathname);
+// Nền Tết ở Trang chủ, Khám phá, Giới thiệu, Đăng nhập, Đăng ký, trang tổng quan Studio và các trang theo dịp/bài viết SEO
+// chỉ bật trong khung Tết (data-tet-home, xem shared/marketing/tet-theme.js). Trang con của Studio (/studio/...) dùng khung
+// .section nên chưa bật, tránh đổi nền nội dung.
+const tetPublicPage = pathname => {
+  if (!document.documentElement.hasAttribute('data-tet-home')) return false;
+  const editorial = seoPage(pathname);
+  return /^\/(?:explore|about|studio|login|register)?\/?$/.test(pathname) || Boolean(editorial?.style || editorial?.article);
+};
 // Qua nửa đêm hết khung Tết thì trang đang mở cũng đổi nền luôn, không cần tải lại.
 window.addEventListener(seasonDateEvent, () => {
   if (document.body.classList.contains('is-designing')) return;
@@ -110,7 +114,8 @@ async function mountFeaturedDesignSets(host, location, signal) {
     featuredOnly: location === 'home',
     creatorEntry: location === 'explore' && viewer?.role === 'sender'
       ? creatorAccess(viewer, { signal }).catch(() => null) : null,
-    showDrafts: location === 'explore' && Boolean(state.user),
+    // Admin không có Studio nên không hiện mục Thiệp đang chỉnh sửa (link Xem tất cả dẫn vào Studio).
+    showDrafts: location === 'explore' && Boolean(state.user) && state.user.role !== 'admin',
     onUrlChange: location === 'explore' ? updateExploreUrl : undefined,
     featuredIds: placements.map(row => row.setId),
     featuredGroups: Object.fromEntries(placements.map(row => [row.setId, row.groupName])),
@@ -299,7 +304,9 @@ async function finishAuthentication(user, notice, { defaultTarget = "/studio" } 
   const generation = renderGeneration;
   if (generation !== renderGeneration || state.user !== user) return true;
   if (notice) toast(notice);
-  navigate(intent?.path || defaultTarget, { replace: true, guest: intent?.guest });
+  // Admin không có Studio: đăng nhập xong vào thẳng Quản trị.
+  const target = intent?.path || (defaultTarget === '/studio' && user.role === 'admin' ? '/admin' : defaultTarget);
+  navigate(target, { replace: true, guest: intent?.guest });
   return true;
 }
 function mountHome() {
@@ -471,7 +478,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
     if (!route || ['explore', 'template', 'create', 'design'].includes(route)) trackVisit();
     trackSiteVisit(route);
     if (!route) showPublicPage('home', home);
-    else if (route === 'explore') showPublicPage('explore', () => exploreShell(text, '', t));
+    else if (route === 'explore') showPublicPage('explore', () => exploreShell(text));
     else if (route === 'about') showPublicPage('about', aboutPage);
     else if (editorial?.style) showPublicPage(editorial.key, () => occasionPage(editorial, text, t));
     else if (editorial?.article) showPublicPage(editorial.key, () => articlePage(editorial, text, t));
@@ -614,7 +621,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       const user = state.user;
       const { sessionPage, mountSessionInventory } = await import('../features/account/session-inventory.js');
       if (generation !== renderGeneration || state.user !== user) return;
-      showPage(sessionPage());
+      showPage(sessionPage({ admin: state.user?.role === 'admin' }));
       routeController = mountSessionInventory(main.querySelector('[data-session-inventory]'), {
         api, isCurrent: () => generation === renderGeneration && state.user === user,
       });
@@ -625,6 +632,10 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       if (generation !== renderGeneration) return;
       routeController = mountInboxLanding(main, { api, code: id, user: () => state.user, requireLogin, navigate });
       await routeController.ready;
+    } else if (route === 'studio' && state.user?.role === 'admin'
+      && !(segments.length === 1 && new URLSearchParams(location.search).get('login') === 'success')) {
+      // Admin không có Studio (/studio và các trang con): chuyển về Quản trị.
+      return navigate('/admin', { replace: true });
     } else if (route === 'studio' && id === 'creator' && segments[2] === 'statement' && segments.length === 3) {
       if (!requireLogin(location.pathname)) return;
       const flags = await creatorFlags();
@@ -672,6 +683,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       } else {
         if (new URLSearchParams(location.search).get("login") === "success" &&
           await finishAuthentication(state.user, null, { defaultTarget: null })) return;
+        if (state.user.role === 'admin') return navigate('/admin', { replace: true });
         const studioUser = state.user;
         const record = studioUser.role === 'sender' ? await creatorAccess(studioUser).catch(() => null) : null;
         const flags = record?.flags ?? {};
@@ -845,7 +857,14 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
           if (!lifetime.signal.aborted) setText(paymentStatus, message(`policies.payment.availability.${paymentAvailability(config)}`));
         }).catch(() => { /* Keep the order-page guidance when status is unavailable. */ });
       }
-    } else if (!editorial?.style && !editorial?.article) showPage(errorPage(message("system.error.notFound")));
+    } else if (editorial?.style || editorial?.article) {
+      // Trang theo dịp và bài viết SEO: hàng mẫu gợi ý và nút sao chép lời chúc, tải sau khi nội dung đã hiện.
+      const lifetime = new AbortController();
+      routeController = { dispose: () => lifetime.abort() };
+      void import('../pages/seo-page.js')
+        .then(({ mountSeoPage }) => lifetime.signal.aborted ? null : mountSeoPage(main, lifetime.signal))
+        .catch(() => { /* Nội dung bài vẫn đọc được khi không tải được mẫu gợi ý. */ });
+    } else showPage(errorPage(message("system.error.notFound")));
     const anchor = location.hash.slice(1);
     if (anchor)
       requestAnimationFrame(() => {

@@ -152,7 +152,7 @@ function filtersMarkup(templates = CARD_TEMPLATES, topics) {
 }
 
 export function explorePage(templates = CARD_TEMPLATES, topics, featuredGroups) {
-  return exploreShell(text, exploreContent(templates, topics, featuredGroups), t);
+  return exploreShell(text, exploreContent(templates, topics, featuredGroups));
 }
 
 export function mountInitialExploreCatalog(root, signal, onUrlChange) {
@@ -482,6 +482,65 @@ export async function mountHeroCard(host, signal, templateId = 'cherry-post') {
   return experience;
 }
 
+// Thẻ kiểu Khám phá: phong thư thật và nút "Xem thử" mở khung xem trước, "Dùng bộ này" ngay trong khung.
+function hydrateExploreCard(slot, template, { renderExploreSetPreview, setPreviewSample }, previewDialog, signal) {
+  renderExploreSetPreview(slot, template, signal);
+  const card = slot.closest('.design-set');
+  const trigger = card.querySelector('[data-set-preview]');
+  const use = card.querySelector('.design-set__use');
+  trigger.disabled = false;
+  trigger.addEventListener('click', () => previewDialog.openCardPreview({
+    ...setPreviewSample(template, new URL(use.href).searchParams.get('type') ?? undefined), signal,
+    catalogPreview: {
+      name: card.querySelector('.design-set__name').textContent,
+      onUse: () => use.click(),
+    },
+  }), { signal });
+}
+
+// Số mẫu gợi ý trên trang theo dịp và bài viết SEO.
+export const SUGGESTED_LIMIT = 3;
+
+/**
+ * Hàng "Mẫu gợi ý" của trang SEO: lấy mẫu khớp loại thiệp và dịp của trang (cùng cách lọc với Khám phá),
+ * tối đa 3 bộ. Không tải được kho hoặc không có mẫu khớp thì giữ hàng ẩn, trang vẫn đọc được bình thường.
+ */
+export async function mountSuggestedSets(host, signal, {
+  style = null, cardType = null,
+  loadSets = options => api.get('/designs/studio-catalog?kind=set', options),
+  loadTopics = options => api.get('/designs/studio-catalog?kind=topic', options),
+} = {}) {
+  const grid = host?.querySelector('[data-seo-suggested-grid]');
+  if (!grid || signal?.aborted) return;
+  const [catalog, topicCatalog, preview, previewDialog] = await Promise.all([
+    loadSets({ signal }).catch(() => null),
+    loadTopics({ signal }).catch(() => null),
+    import('../features/card-studio/preview.js'),
+    import('../features/card-studio/preview-dialog.js'),
+  ]);
+  if (signal?.aborted || !catalog?.sets) return;
+  const sets = catalog.sets.map(withCalendarOccasion)
+    .filter(set => (!cardType || set.mode === cardType) && (!style || themesOf(set).includes(style)))
+    .slice(0, SUGGESTED_LIMIT);
+  if (!sets.length) return;
+  const topics = topicCatalog ? new Map(topicCatalog.topics.map(topic => [topic.id, topic])) : null;
+  const byId = new Map(sets.map(set => [set.id, set]));
+  let rendering;
+  const render = () => {
+    rendering?.abort();
+    rendering = new AbortController();
+    const lifetime = signal ? AbortSignal.any([signal, rendering.signal]) : rendering.signal;
+    grid.innerHTML = designSetsGrid(sets, 'design-sets seo-suggested__grid', topics, undefined, { useCover: false, showPreview: true });
+    for (const slot of grid.querySelectorAll('[data-design-set-art]')) {
+      hydrateExploreCard(slot, byId.get(slot.dataset.designSetArt), preview, previewDialog, lifetime);
+    }
+  };
+  render();
+  host.hidden = false;
+  const clearLocale = onLocaleChange(render);
+  signal?.addEventListener('abort', () => { clearLocale(); rendering?.abort(); }, { once: true });
+}
+
 /** Tải bộ mẫu và ảnh xem trước sau khi trang đã hiện. */
 export async function mountDesignSets(root, signal, {
   loadSets = options => api.get('/designs/studio-catalog?kind=set', options),
@@ -545,18 +604,7 @@ export async function mountDesignSets(root, signal, {
       if (!item && !CARD_TEMPLATES.some(template => template.id === slot.dataset.designSetArt)) continue;
       const template = item || slot.dataset.designSetArt;
       if (isExplore) {
-        renderExploreSetPreview(slot, template, lifetime);
-        const card = slot.closest('.design-set');
-        const trigger = card.querySelector('[data-set-preview]');
-        const use = card.querySelector('.design-set__use');
-        trigger.disabled = false;
-        trigger.addEventListener('click', () => previewDialog.openCardPreview({
-          ...setPreviewSample(template, new URL(use.href).searchParams.get('type') ?? undefined), signal: lifetime,
-          catalogPreview: {
-            name: card.querySelector('.design-set__name').textContent,
-            onUse: () => use.click(),
-          },
-        }), { signal: lifetime });
+        hydrateExploreCard(slot, template, { renderExploreSetPreview, setPreviewSample }, previewDialog, lifetime);
         continue;
       }
       const experience = renderSetPreview(slot, template, lifetime);

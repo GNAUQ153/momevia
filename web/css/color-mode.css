@@ -252,7 +252,7 @@ html[data-color-mode="dark"] #main :is(.landing-kicker, .landing-hero__emphasis,
   color: var(--mode-pink);
 }
 
-html[data-color-mode="dark"] #main :is(.design-set__note, .design-sets-page__lead, .card-type-option p, .about-hero p, .about-story p, .about-value p, .legal-hero p, .legal-section p, .legal-help p, .studio-row__meta, .studio-space__result, .mkt-faq__item p) {
+html[data-color-mode="dark"] #main :is(.design-set__note, .design-sets-page__lead, .card-type-option p, .about-hero p, .about-story p, .about-value p, .legal-hero p, .legal-section p, .legal-help p, .studio-row__meta, .studio-space__result, .mkt-faq__item p, .seo-step p, .seo-guide__step p, .seo-perks) {
   color: var(--mode-muted);
 }
 
@@ -272,7 +272,7 @@ html[data-color-mode="dark"] #main .landing-guide {
   background: #302438;
 }
 
-html[data-color-mode="dark"] #main :is(.landing-purpose, .landing-guide__step[aria-pressed="true"], .landing-guide__step:hover, .mkt-faq__item, .about-value, .about-story__card, .card-type-option, .design-set, .design-sets-filters__panel, .design-sets-results__empty, .legal-sidebar, .legal-document, .legal-help, .privacy-panel, .session-inventory-list li, .studio-space__search, .studio-row__options, .success-card) {
+html[data-color-mode="dark"] #main :is(.landing-purpose, .landing-guide__step[aria-pressed="true"], .landing-guide__step:hover, .mkt-faq__item, .about-value, .about-story__card, .card-type-option, .design-set, .design-sets-filters__panel, .design-sets-results__empty, .legal-sidebar, .legal-document, .legal-help, .privacy-panel, .session-inventory-list li, .studio-space__search, .studio-row__options, .success-card, .seo-quote, .seo-more__link) {
   background: var(--mode-panel);
   border-color: var(--mode-line);
   color: var(--mode-text);
@@ -989,4 +989,151 @@ html[data-color-mode="dark"] .admin-plan-webhook .btn.is-done {
 
 html[data-color-mode="dark"] .admin-card-plan__savebar.is-dirty {
   border-color: var(--mode-pink);
+}
+
+/* Mùa Tết (cờ data-tet-home do season-theme.js bật theo khung ngày, tự tắt sau 21/2/2027): chế độ tối bỏ tông tím, dùng
+   tông sơn mài như các trang Tết (nền nâu đỏ sẫm, chữ nhấn vàng kem, nút đỏ). Hết Tết, bảng tím phía trên tự dùng lại. */
+html[data-color-mode="dark"][data-tet-home] {
+  --mode-page: #1a0f11;
+  --mode-panel: #261619;
+  --mode-raised: #33201f;
+  --mode-active: #4a2a26;
+  --mode-text: #fbf1e6;
+  --mode-muted: #dcc8b6;
+  --mode-line: #5e3e2e;
+  --mode-edge: #8f6a52;
+  --mode-link: #f1cf8e;
+  --mode-pink: #f1cf8e;
+  --mode-action: #a3263a;
+  --mode-glow: radial-gradient(ellipse at 85% 0%, #3c1c17, transparent 68%), var(--mode-page);
+}
+
+html[data-color-mode="dark"][data-tet-home] body .site-header#site-header {
+  --site-header-surface: linear-gradient(105deg, #23161c, #2f1d25 58%, #291a22);
+}
+
+html[data-color-mode="dark"][data-tet-home] :is(.admin-workspace, .dialog, .studio-space__main, .cs-studio__tools, .site-header) .app-select {
+  --app-accent-soft: #e9cf9f;
+}
+
+html[data-color-mode="dark"][data-tet-home] body:is(.is-home, .is-about) {
+  --landing-rose: #3a1c1f;
+}
+
+html[data-color-mode="dark"][data-tet-home] #main .auth-panel .auth-submit:not(:disabled) {
+  background: linear-gradient(135deg, #a3263a, #8c1f31);
+}
+
+html[data-color-mode="dark"][data-tet-home] body.is-auth-entry,
+html[data-color-mode="dark"][data-tet-home] body.is-auth .auth-panel.recovery-panel,
+html[data-color-mode="dark"][data-tet-home] .privacy-password-form {
+  --auth-page: #1a0f11;
+  --auth-paper: #241417;
+  --auth-deep: #1f0f12;
+  --auth-highlight: #f1cf8e;
+  --auth-ink: #fff3e6;
+  --auth-muted: #e3cfbd;
+  --auth-link: #f1cf8e;
+  --auth-border: #b89a86;
+  --auth-focus: #f1cf8e;
+  --auth-divider-line: #634536;
+}
+
+html[data-color-mode="dark"][data-tet-home] body.is-auth-entry .auth-page {
+  background: radial-gradient(ellipse at 78% 12%, #3c1c17, transparent 55%), var(--auth-page);
+}
+
+html[data-color-mode="dark"][data-tet-home] body.is-auth-entry .auth-showcase {
+  background: radial-gradient(ellipse at 60% 20%, #7a3026, transparent 57%), linear-gradient(145deg, #3a1a1d, var(--auth-deep));
+}
+
+html[data-color-mode="dark"][data-tet-home] body:not(.is-designing) .floating-tool--support {
+  background: linear-gradient(145deg, #a3263a, #8c1f31);
+}
+
+html[data-color-mode="dark"][data-tet-home] .plan-sale-ribbon {
+  background: #3a1c1f;
+  border-color: #8c4a3c;
+}
+
+html[data-color-mode="dark"][data-tet-home] :is(.landing-sale, .landing-sale-benefits) {
+  border-color: #8c4a3c;
+}
+
+html[data-color-mode="dark"][data-tet-home] .cs-studio__tools .cs-toggle input:checked + .cs-toggle__track {
+  background: #a3263a;
+}
+
+/* Nút chính và màu nhấn theo mùa (--hz-accent) cũng đổi sang đỏ sơn mài ở chế độ tối trong mùa Tết. */
+html[data-color-mode="dark"][data-tet-home] body:not(.is-designing) {
+  --hz-accent: #a3263a;
+  --hz-accent-hover: #8c1f31;
+}
+
+html[data-color-mode="dark"][data-tet-home] .is-auth-entry .auth-panel :is(.auth-input input, .auth-social, .auth-consent input),
+html[data-color-mode="dark"][data-tet-home] .privacy-password-form .privacy-password-input input {
+  background: #33201f;
+}
+
+html[data-color-mode="dark"][data-tet-home] body.is-auth .auth-panel.recovery-panel {
+  --recovery-input-surface: #33201f;
+}
+
+html[data-color-mode="dark"][data-tet-home] :is(.recovery-panel, .privacy-password-form) .btn--outline {
+  border-color: #b89a86;
+  color: #fff3e6;
+  background: #33201f;
+}
+
+html[data-color-mode="dark"][data-tet-home] .pagination .pagination__number.is-current {
+  border-color: #a3263a;
+  background: #a3263a;
+  box-shadow: 0 8px 16px rgb(163 38 58 / 0.24);
+  color: #fff1d6;
+}
+
+html[data-color-mode="dark"][data-tet-home] .auth-page .auth-showcase__story > p {
+  color: #eedfcf;
+}
+
+html[data-color-mode="dark"][data-tet-home] .auth-showcase__halo {
+  border-color: rgb(241 207 142 / 24%);
+}
+
+html[data-color-mode="dark"][data-tet-home] .auth-showcase__halo--outer {
+  border-color: rgb(241 207 142 / 12%);
+}
+
+html[data-color-mode="dark"][data-tet-home] .auth-showcase__chip {
+  color: #7a1f2c;
+}
+
+html[data-color-mode="dark"][data-tet-home] .auth-showcase__chip svg {
+  color: #a3263a;
+}
+
+html[data-color-mode="dark"][data-tet-home] .admin-kpi:not(.admin-kpi--accent) .admin-kpi__icon {
+  color: #c9a98c;
+}
+
+html[data-color-mode="dark"][data-tet-home] .admin-kpi--accent {
+  background: linear-gradient(150deg, #7a1f2c, #a3263a 60%, #c2543a);
+}
+
+/* Trang theo dịp và bài viết SEO ở chế độ tối thường: biểu tượng và đường dẫn trang đủ sáng trên nền tím đậm. */
+html[data-color-mode="dark"] #main .seo-occasion :is(.seo-perks .icon, .seo-more__link .icon, .seo-tip .icon) {
+  color: var(--mode-pink);
+}
+
+html[data-color-mode="dark"] #main .seo-occasion .seo-quote::before {
+  color: var(--mode-pink);
+}
+
+html[data-color-mode="dark"] #main .seo-occasion .seo-occasion__breadcrumb a {
+  color: var(--mode-muted);
+}
+
+html[data-color-mode="dark"] #main .seo-occasion .seo-quote__copy:not([data-copied]) {
+  border-color: var(--mode-edge);
+  color: var(--mode-text);
 }

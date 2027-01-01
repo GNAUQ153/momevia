@@ -1553,19 +1553,43 @@ body.is-tet-public {
   --tet-brand-dot: #b00a20;
 }
 
+/* Chế độ tối kiểu sơn mài: nền nâu đỏ sẫm, chữ nhấn vàng kem, nút đỏ. Header cùng tông với nền (không dùng gradient tím của
+   chế độ tối chung) để cả trang là một khối màu. */
 html[data-color-mode="dark"] body.is-tet-public {
-  --tet-shell-red: #962735;
-  --tet-shell-ink: #ffbbb0;
+  --tet-shell-red: #a3263a;
+  --tet-shell-ink: #f1cf8e;
   --tet-brand: #f6e4ec;
-  --tet-brand-dot: #ffa898;
-  --tet-shell-gold: #e7b967;
-  --tet-shell-nav: #321a20;
-  --tet-shell-hero: #27171c;
-  --tet-shell-glow: #573021;
-  --tet-body: #f7e0cb;
-  --tet-surface: #352126;
-  --tet-control: #492c27;
-  --tet-line: #895d4b;
+  --tet-brand-dot: #f1a35f;
+  --tet-shell-gold: #d9a84e;
+  --tet-shell-cream: #fff1d6;
+  --tet-shell-nav: #211215;
+  --tet-shell-hero: #1a0f11;
+  --tet-shell-glow: #3c1c17;
+  --tet-body: #eedfcf;
+  --tet-surface: #261619;
+  --tet-control: #33201f;
+  --tet-line: #5e3e2e;
+}
+
+html[data-color-mode="dark"] body.is-tet-public:not(.is-designing) #site-header#site-header {
+  --site-header-surface: var(--tet-shell-nav);
+  background: var(--tet-shell-nav);
+}
+
+html[data-color-mode="dark"] body.is-tet-public:not(.is-designing) #site-header::after {
+  background: var(--tet-shell-gold);
+  opacity: .42;
+}
+
+/* Chữ nhấn (dòng chữ nhỏ trên tiêu đề, link chữ, nút Bỏ lọc…) theo vàng kem của Tết thay cho hồng của chế độ tối chung. */
+html[data-color-mode="dark"] body.is-tet-public:not(.is-designing) #main :is(.landing-kicker, .landing-text-link, .design-sets-page__kicker, .design-sets-filters__reset, .design-set__mode, .studio-space__greeting, .studio-space__verify, .about-hero h1 em) {
+  color: var(--tet-shell-ink);
+}
+
+html[data-color-mode="dark"] body.is-tet-public:not(.is-designing) #site-header .avatar-button {
+  border-color: var(--tet-line);
+  background: var(--tet-control);
+  color: var(--tet-shell-ink);
 }
 
 /* Thanh thông báo đỏ có mây vàng dùng chung cho mọi trang Tết (Trang chủ, Khám phá, Giới thiệu, Studio). */
@@ -2402,6 +2426,66 @@ html body.is-tet-public:not(.is-designing) :is(#site-header :is(a, button, selec
   outline-offset: 3px;
 }
 
+/* Trang theo dịp và bài viết SEO: cùng nền, thẻ và nút Tết với Giới thiệu (hết 21/2 tự về nền hồng tím). */
+html body.is-tet-public:not(.is-designing) #main :is(.seo-occasion, .seo-occasion .section) {
+  background: var(--tet-shell-hero);
+  color: var(--tet-body);
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion :is(.seo-block__title, .seo-wishes__group h2, .seo-guide__step h2) {
+  color: var(--tet-shell-ink);
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion :is(.seo-perks, .seo-step p, .seo-guide__step p, .seo-more__title, .seo-occasion__breadcrumb a, .seo-occasion__breadcrumb li + li::before, .mkt-faq__item p) {
+  color: var(--tet-body);
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion :is(.seo-quote, .seo-faq .mkt-faq__item, .seo-more__link) {
+  border-color: var(--tet-line);
+  background: var(--tet-surface);
+  color: var(--tet-body);
+  box-shadow: none;
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion .seo-quote::before {
+  color: var(--tet-shell-gold);
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion :is(.seo-perks .icon, .seo-tip .icon, .seo-more__link .icon, .landing-text-link, .mkt-faq__item summary) {
+  color: var(--tet-shell-ink);
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion .seo-tip {
+  border-color: var(--tet-shell-gold);
+  background: var(--tet-control);
+  color: var(--tet-body);
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion .seo-more__link:is(:hover, :focus-visible) {
+  border-color: var(--tet-shell-red);
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion .seo-quote__copy {
+  border-color: var(--tet-line);
+  color: var(--tet-shell-ink);
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion .seo-quote__copy:is(:hover, :focus-visible) {
+  border-color: var(--tet-shell-red);
+  color: var(--tet-shell-ink);
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion .seo-quote__copy[data-copied] {
+  border-color: var(--tet-shell-red);
+  background: var(--tet-shell-red);
+  color: var(--tet-shell-cream);
+}
+
+html body.is-tet-public:not(.is-designing) #main .seo-occasion :is(.seo-more__link, .mkt-faq__item summary, .landing-text-link):focus-visible {
+  outline: 2px solid var(--tet-shell-ink);
+  outline-offset: 3px;
+}
+
 /* Trang tổng quan Studio: cùng nền, chữ và nút Tết với Khám phá và Giới thiệu. */
 html body.is-tet-public:not(.is-designing) #main :is(.studio-space__hero, .studio-space__main) {
   --app-accent: var(--tet-shell-ink);
@@ -2514,6 +2598,129 @@ html body.is-tet-public:not(.is-designing) #main .studio-space__filter:not([aria
 html body.is-tet-public:not(.is-designing) #main :is(.studio-space__hero-actions .btn, .studio-space__filter, .studio-next__link):focus-visible {
   outline: 2px solid var(--tet-shell-ink);
   outline-offset: 3px;
+}
+
+/* Đăng nhập và Đăng ký trong mùa Tết: cùng header, thanh thông báo và nền kem với Trang chủ, Khám phá, Giới thiệu.
+   Giao diện sáng đổi tông hồng oải hương sang kem vàng, chữ nâu đỏ, nút đỏ; giao diện tối dùng bảng sơn mài ở color-mode.css. */
+html body.is-tet-public.is-auth-entry:not(.is-designing) .auth-page::before {
+  content: none;
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) {
+  --auth-page: var(--tet-shell-hero);
+  --auth-paper: var(--tet-surface);
+  --auth-ink: var(--tet-body);
+  --auth-muted: #6e4a3c;
+  --auth-link: var(--tet-shell-ink);
+  --auth-focus: var(--tet-shell-red);
+  --auth-border: #a67a4c;
+  --auth-divider-line: #ecd3ad;
+  --auth-highlight: var(--tet-shell-red);
+  /* Nút Đăng nhập/Đăng ký mang cả class btn--dark, lấy màu mùa lễ --hz-accent: đổi sang đỏ Tết. */
+  --hz-accent: var(--tet-shell-red);
+  --hz-accent-hover: var(--tet-shell-ink);
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-page {
+  --auth-action: linear-gradient(135deg, var(--tet-shell-red), var(--tet-shell-ink));
+  background: radial-gradient(ellipse at 84% 12%, var(--tet-shell-glow), transparent 61%), var(--tet-shell-hero);
+}
+
+html body.is-tet-public.is-auth-entry:not(.is-designing) .auth-panel__intro h1 {
+  color: var(--tet-shell-ink);
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-panel .auth-social {
+  background: var(--tet-surface);
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-panel .auth-social--disabled {
+  background: #fbf0dc;
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-showcase {
+  --auth-highlight: var(--tet-shell-red);
+  background:
+    radial-gradient(ellipse at 88% 4%, #f8deb0, transparent 55%),
+    radial-gradient(ellipse at 8% 96%, #fbe0c2, transparent 52%),
+    radial-gradient(circle at 50% 30%, #fffaf0cc, transparent 42%),
+    linear-gradient(150deg, #fffaf0, #fff1d6 52%, #fbe6c6);
+  color: var(--tet-body);
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-showcase::after {
+  background: linear-gradient(180deg, #f6dfb8, #f1d3a5);
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-showcase__halo {
+  border-color: #8f152226;
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-showcase__halo--outer {
+  border-color: #8f152214;
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-showcase__eyebrow {
+  border-color: #8f152233;
+  background: #fffaf1a6;
+  color: var(--tet-shell-ink);
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-showcase__card[data-slot="0"] {
+  filter: drop-shadow(0 24px 26px #5a1f1c40);
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-showcase__chip {
+  border-color: #8f152226;
+  box-shadow: 0 12px 24px -14px #5a1f1c73;
+  color: var(--tet-shell-ink);
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-showcase__chip svg {
+  color: var(--tet-shell-red);
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-showcase__captions {
+  color: var(--tet-shell-ink);
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-showcase__dot::before {
+  background: #8f152233;
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-showcase__dot[aria-pressed="true"]::before {
+  background: linear-gradient(90deg, var(--tet-shell-red), var(--tet-shell-gold));
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-showcase__story {
+  border-top-color: #8f15221f;
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-showcase h2 {
+  color: var(--tet-shell-ink);
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-page .auth-showcase__story > p {
+  color: #6e4a3c;
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-showcase__perks li {
+  color: var(--tet-body);
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-showcase__explore {
+  background: linear-gradient(135deg, var(--tet-shell-red), var(--tet-shell-ink));
+  box-shadow: 0 12px 24px -14px #8f1522b3;
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-showcase__explore:hover {
+  background: linear-gradient(135deg, var(--tet-shell-ink), #6f0f1a);
+}
+
+html:not([data-color-mode="dark"]) body.is-tet-public.is-auth-entry:not(.is-designing) .auth-showcase__perk-icon {
+  border-color: #8f152226;
+  background: #fffaf1b3;
+  color: var(--tet-shell-red);
 }
 
 html body.is-tet-public:not(.is-designing) #site-footer {

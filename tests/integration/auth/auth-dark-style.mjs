@@ -24,10 +24,11 @@ try {
     await page.goto(fixture.base);
     await page.locator('html[data-tet-home] #site-header .color-mode-toggle[aria-pressed="true"]').waitFor();
     assert.deepEqual(await headerStyles(), {
-      background: 'linear-gradient(105deg, rgb(33, 25, 46), rgb(46, 32, 57) 58%, rgb(39, 27, 53))',
+      // Header Tết tối cùng tông nâu sơn mài với nền trang, không dùng gradient tím của chế độ tối chung.
+      background: 'none',
       // Logo giữ màu thương hiệu như header Tết ở các trang khác, không đổi sang màu hồng cam của nền Tết.
       logo: 'rgb(246, 228, 236)',
-      announcementColor: 'rgb(150, 39, 53)',
+      announcementColor: 'rgb(163, 38, 58)',
       announcementImage: 'none',
       lights: 'none',
     }, 'Home uses the dark Tết 2027 palette');
@@ -36,13 +37,15 @@ try {
       await page.goto(`${fixture.base}/${route}`);
       await page.locator('.auth-submit').waitFor();
       await page.evaluate(() => globalThis.document.fonts.ready);
+      // Đăng nhập và Đăng ký dùng chung header, thanh thông báo đỏ của Trang chủ trong mùa Tết.
       assert.deepEqual(await headerStyles(), {
-        background: 'linear-gradient(105deg, rgb(35, 22, 28), rgb(47, 29, 37) 58%, rgb(41, 26, 34))',
+        background: 'none',
         logo: 'rgb(246, 228, 236)',
-        announcementColor: 'rgba(0, 0, 0, 0)',
-        announcementImage: 'linear-gradient(90deg, rgb(42, 9, 16), rgb(61, 14, 24) 50%, rgb(42, 9, 16))',
+        announcementColor: 'rgb(163, 38, 58)',
+        announcementImage: 'none',
         lights: 'none',
       }, route + ' uses the seasonal dark auth palette');
+      assert(await page.locator('body.is-tet-public').count(), route + ' is a Tết page');
       assert(await page.locator('#announcement').isVisible());
       assert(await page.locator('#site-header .login-trigger').isVisible());
       assert.equal(await page.locator('#site-header .nav-links').isVisible(), width >= 1000);
@@ -67,11 +70,13 @@ try {
           width: globalThis.document.documentElement.clientWidth,
         };
       });
-      assert.equal(styles.body, 'rgb(24, 17, 36)', JSON.stringify(styles));
+      // Trong mùa Tết (đồng hồ đặt 6/2/2027) chế độ tối dùng tông sơn mài thay cho tím.
+      assert.equal(styles.body, 'rgb(26, 15, 17)', JSON.stringify(styles));
       assert.match(styles.page, /radial-gradient/);
-      assert.equal(styles.panel, 'rgb(33, 24, 50)');
-      assert.equal(styles.title, 'rgb(255, 247, 255)');
-      assert.equal(styles.input, 'rgb(49, 39, 66)');
+      assert.equal(styles.panel, 'rgb(36, 20, 23)');
+      // Tiêu đề biểu mẫu vàng kem như tiêu đề các trang Tết ở chế độ tối.
+      assert.equal(styles.title, 'rgb(241, 207, 142)');
+      assert.equal(styles.input, 'rgb(51, 32, 31)');
       assert.match(styles.submit, /linear-gradient/);
       assert(styles.scroll <= styles.width + 1, JSON.stringify({ route, width, styles }));
       assert.equal(await page.locator('.auth-showcase').isVisible(), width > 990);
@@ -105,7 +110,7 @@ try {
     await email.fill('auth-dark@example.test');
     await page.locator('.nav-actions [data-locale-select]').selectOption(locale === 'vi' ? 'en' : 'vi');
     assert.equal(await email.inputValue(), 'auth-dark@example.test');
-    assert.equal(await page.locator('.auth-panel h1').evaluate(n => globalThis.getComputedStyle(n).color), 'rgb(255, 247, 255)');
+    assert.equal(await page.locator('.auth-panel h1').evaluate(n => globalThis.getComputedStyle(n).color), 'rgb(241, 207, 142)');
     const mode = page.locator('[data-action="toggle-color-mode"]');
     const themeColor = page.locator('meta[name="theme-color"]');
     assert.equal(await mode.getAttribute('aria-pressed'), 'true');
@@ -114,20 +119,21 @@ try {
     assert.equal(await themeColor.getAttribute('content'), '#fff8f7');
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.locator('.color-mode-toggle[aria-pressed="true"]').waitFor();
-    assert.equal(await themeColor.getAttribute('content'), '#181124');
+    assert.equal(await themeColor.getAttribute('content'), '#1a0f11');
     await mode.press('Enter');
     assert.equal(await email.inputValue(), 'auth-dark@example.test');
     assert.equal(await mode.getAttribute('aria-pressed'), 'false');
     await page.reload();
     await page.locator('.auth-submit').waitFor();
     assert.equal(await mode.getAttribute('aria-pressed'), 'false');
-    assert.equal(await page.locator('.auth-panel').evaluate(n => globalThis.getComputedStyle(n).backgroundColor), 'rgb(255, 252, 253)');
-    assert.equal(await email.evaluate(n => globalThis.getComputedStyle(n).borderColor), 'rgb(128, 109, 157)');
+    // Giao diện sáng mùa Tết: khung biểu mẫu kem, viền ô nhập nâu vàng.
+    assert.equal(await page.locator('.auth-panel').evaluate(n => globalThis.getComputedStyle(n).backgroundColor), 'rgb(255, 250, 241)');
+    assert.equal(await email.evaluate(n => globalThis.getComputedStyle(n).borderColor), 'rgb(166, 122, 76)');
     await mode.click();
     await page.locator('.floating-tool--support').click();
     const support = page.locator('#support-form');
     await support.waitFor();
-    assert.equal(await support.locator('.field > span').first().evaluate(n => globalThis.getComputedStyle(n).color), 'rgb(209, 194, 219)');
+    assert.equal(await support.locator('.field > span').first().evaluate(n => globalThis.getComputedStyle(n).color), 'rgb(220, 200, 182)');
     await page.keyboard.press('Escape');
     await support.waitFor({ state: 'hidden' });
     for (const route of ['/explore', '/recover', '/verify-email']) {
@@ -136,7 +142,7 @@ try {
       assert.equal(await mode.getAttribute('aria-pressed'), 'true');
       // Máy CI chậm có lúc đọc màu nền trước khi trình duyệt áp xong CSS chế độ tối: chờ tối đa 5 giây rồi mới so,
       // sai thật thì báo kèm chế độ màu, class body và file CSS chưa tải được để biết nguyên nhân.
-      const darkPage = 'rgb(24, 17, 36)';
+      const darkPage = 'rgb(26, 15, 17)';
       await page.waitForFunction(color => globalThis.getComputedStyle(globalThis.document.body).backgroundColor === color, darkPage, { timeout: 5000 }).catch(() => {});
       const pageState = await page.evaluate(() => ({
         background: globalThis.getComputedStyle(globalThis.document.body).backgroundColor,
@@ -152,9 +158,18 @@ try {
       }));
       assert.equal(pageState.background, darkPage, `${route} ${JSON.stringify(pageState)}`);
       if (await page.locator('.recovery-panel').count()) {
-        assert.equal(await page.locator('.recovery-panel').evaluate(n => globalThis.getComputedStyle(n).backgroundColor), 'rgb(33, 24, 50)');
+        assert.equal(await page.locator('.recovery-panel').evaluate(n => globalThis.getComputedStyle(n).backgroundColor), 'rgb(36, 20, 23)');
       }
     }
+    // Từ 0 giờ 22/2/2027 (giờ Việt Nam) hết mùa Tết: chế độ tối tự về bảng màu tím như cũ.
+    await page.clock.setFixedTime(new Date('2027-02-21T17:01:00Z'));
+    await page.goto(fixture.base + '/recover');
+    await page.locator('main :is(h1, .empty-state)').first().waitFor();
+    await page.waitForFunction(() => !globalThis.document.documentElement.hasAttribute('data-tet-home'));
+    assert.equal(await page.locator('body').evaluate(n => globalThis.getComputedStyle(n).backgroundColor), 'rgb(24, 17, 36)');
+    assert.equal(await page.locator('.recovery-panel').evaluate(n => globalThis.getComputedStyle(n).backgroundColor), 'rgb(33, 24, 50)');
+    assert.equal(await themeColor.getAttribute('content'), '#181124');
+    await page.clock.setFixedTime(new Date('2027-02-06T05:00:00Z'));
     await page.goto(fixture.base + '/design/new?type=greeting&selectedSet=cherry-post');
     await page.locator('.cs-stage-tab[data-stage="card"]').click();
     const card = page.locator('.cs-editor .cs-card').first();

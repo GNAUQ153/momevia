@@ -59,6 +59,70 @@
 - Nền làm dịu họa tiết của lời hồi đáp bám theo đường cắt giấy và chừa viền in.
 - Cập nhật cùng lúc trình soạn, trình xem và bộ kiểm tra dữ liệu trên máy chủ. Trường tùy chọn `paperLayout` đánh dấu các trang đã lưu theo tọa độ giấy.
 
+## Unreleased - Form lời đáp trên thiệp tim không còn đè lên viền (2027-01-01)
+
+- Thiệp tim có hoa văn (chấm bi, kẻ...) lót một lớp nền nhạt dưới form lời đáp cho dễ đọc. Lớp nền này trước đây là hình chữ nhật kéo xuống tận nút "Gửi lời đáp", nên ở mũi tim (chỗ hẹp dần) nó đè lên viền tim, rõ nhất với viền da báo.
+- Lớp nền giờ chỉ phủ phần rộng có các ô nhập; nút Gửi ở mũi tim vẫn có nền riêng. Thiệp chữ nhật và các hình khác không đổi.
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+
+## Unreleased - Trang SEO có hàng mẫu gợi ý và nút sao chép lời chúc (2027-01-01)
+
+- Ngay dưới đầu trang thêm hàng "Mẫu gợi ý": 3 mẫu thật từ thư viện khớp loại thiệp và dịp của trang (Thiệp cưới → thiệp mời cưới, Lời chúc sinh nhật → thiệp chúc sinh nhật, Hướng dẫn → 3 mẫu đầu thư viện), thẻ giống Khám phá với "Dùng bộ này" và "Xem thử"; link "Xem tất cả mẫu" tới đúng bộ lọc.
+- Hàng này ẩn trong HTML dựng sẵn và chỉ hiện khi tải được mẫu; thư viện lỗi hoặc không có mẫu khớp thì trang vẫn hiển thị như cũ.
+- Mỗi lời chúc mẫu có nút "Sao chép": bấm là chép lời chúc, nút đổi thành "Đã chép" trong 2 giây; trình duyệt không cho chép thì nút không hiện.
+- Bỏ link "English"/"Tiếng Việt" trong đầu trang `/thiep-sinh-nhat` và `/en/birthday-cards`; hai bản vẫn nối nhau qua hreflang trong `<head>` cho Google, người dùng đổi bằng nút VI/EN trên đầu trang (mở đúng bản kia của trang).
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+
+## Unreleased - Logo chân trang ngang với tiêu đề các cột (2027-01-01)
+
+- Chữ "momevia." ở chân trang được kéo lên 0,2em (khoảng 9px) để thân chữ ngang mép trên các tiêu đề "Khám phá", "Thông tin"…; trước đó chữ viết thường không có nét cao nên trông thấp hơn.
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+
+## Unreleased - Trang theo dịp và bài viết SEO dùng giao diện Tết và bố cục mới (2027-01-01)
+
+- 6 trang `/thiep-sinh-nhat`, `/thiep-moi-sinh-nhat`, `/thiep-cuoi`, `/en/birthday-cards`, `/huong-dan-tao-thiep-online`, `/loi-chuc-sinh-nhat` dùng nền Tết như Trang chủ, Khám phá, Về chúng tôi (cả HTML dựng sẵn cho Google); hết 21/2/2027 tự về nền hồng tím.
+- Đầu trang: đường dẫn trang nằm trong khối đầu trang, thêm nhãn nhỏ "… · Momevia", nút chính và 3 ý ngắn (Thêm ảnh và nhạc, Gửi bằng một đường link, Người nhận không cần tài khoản); trang bài viết cũng có khối đầu trang kèm hình phong thư.
+- Các bước làm thiệp thành 3 thẻ đánh số; lời chúc mẫu thành thẻ trích dẫn 2 cột; trang hướng dẫn chia 5 thẻ; trang lời chúc chia 4 nhóm người nhận; lời khuyên cuối bài thành ô gợi ý.
+- Câu hỏi thường gặp thành khung mở/đóng có mũi tên; "Xem thêm" thành thẻ link; cuối trang thêm khối "Bắt đầu với một lời chúc thật riêng." với nút tới đúng thư viện mẫu của trang.
+- Nội dung chữ, tiêu đề H1/H2 và link nội bộ giữ nguyên cho SEO; chế độ tối thường (sau Tết) chỉnh màu biểu tượng cho đủ sáng.
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+
+## Unreleased - Bỏ link "Tạo thiết kế mới" ở đầu trang Khám phá (2027-01-01)
+
+- Đầu trang Khám phá chỉ còn tiêu đề và câu phụ đề; link "Tạo thiết kế mới" trùng với nút "Tạo mẫu" trên thanh đầu trang (cùng mở `/design/new`) nên được bỏ. Chân trang vẫn giữ link này trong cột "Khám phá".
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+
+## Unreleased - Chuyển link theo dịp xuống chân trang (2027-01-01)
+
+- Bỏ hàng link "Thiệp chúc sinh nhật · Thiệp mời sinh nhật · Thiệp mời cưới" ở mục "Hôm nay có dịp gì?" của Trang chủ, và hai hàng link dịp/bài viết dưới tiêu đề trang Khám phá.
+- Chân trang thêm cột "Thiệp cho các dịp" (sau cột "Khám phá") gồm 3 trang dịp và 2 bài viết hướng dẫn; khổ 901–1100px chân trang chia 3 cột × 2 hàng cho chữ khỏi xuống dòng.
+- Trang dựng sẵn cho Google (Trang chủ, Khám phá, Về chúng tôi, các trang dịp và bài viết) có sẵn cột này trong HTML nên vẫn giữ link nội bộ khi chưa chạy JS; trang chạy JS dựng lại đủ chân trang như cũ.
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+
+## Unreleased - Gỡ Studio khỏi tài khoản admin (2027-01-01)
+
+- Tài khoản admin không còn Studio (`/studio`): mở `/studio` hoặc trang con (`/studio/inbox`, `/studio/card-plan/...`, `/studio/creator`) đều tự chuyển về Quản trị (`/admin`). Đăng nhập xong (email, Google, Zalo) admin vào thẳng `/admin`, trừ khi đang quay lại một trang cụ thể.
+- Bỏ link Studio trong menu tài khoản ("Món quà của tôi") và menu điện thoại của admin; trang Khám phá không hiện mục "Thiệp đang chỉnh sửa" cho admin; nút quay lại trong Studio thiết kế của admin, trang "Đã đăng nhập", trang xác minh email và trang Phiên đăng nhập dẫn về Quản trị.
+- Thiệp nháp và thiệp đã gửi admin tự tạo trước đây vẫn còn trong dữ liệu, chỉ không có chỗ xem trên giao diện. Tài khoản người gửi không đổi.
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+
+## Unreleased - Đăng nhập và Đăng ký đồng bộ giao diện Tết với Trang chủ, Khám phá, Giới thiệu (2027-01-01)
+
+- Trong mùa Tết (đến hết 21/2/2027), `/login` và `/register` dùng chung header kem có viền hoa văn, thanh thông báo đỏ có mây vàng và nút "Đăng nhập" đỏ như Trang chủ, Khám phá, Giới thiệu; trước đó hai trang này dùng header Tết phụ và nền hồng tím.
+- Giao diện sáng: nền kem Tết (bỏ họa tiết dấu sao), khung hiển thị bên trái chuyển từ hồng oải hương sang kem vàng, tiêu đề và link đỏ sẫm, chữ nâu, ô nhập viền nâu vàng, nút "Đăng nhập"/"Tạo tài khoản" và nút "Khám phá" trong khung hiển thị màu đỏ. Tương phản chữ từ 6,6:1 đến 12,5:1, viền ô nhập 3,7:1.
+- Giao diện tối: dùng bảng sơn mài của mùa Tết, tiêu đề biểu mẫu vàng kem như các trang Tết.
+- Từ 22/2 hai trang tự về giao diện cũ.
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+
+## Unreleased - Chế độ tối mùa Tết dùng tông sơn mài, không dùng màu tím đến hết 21/2 (2027-01-01)
+
+- Chế độ tối ở Trang chủ, Khám phá, Giới thiệu và Studio dùng một bảng màu sơn mài: nền nâu đỏ sẫm, tiêu đề và link vàng kem, nút đỏ. Trước đó header dùng gradient tím của chế độ tối chung nằm trên nền nâu, tiêu đề hồng cam và link hồng tím nên lệch tông.
+- Header tối cùng màu với nền trang, viền hoa văn dưới header chuyển sang vàng nhạt; dòng chữ nhỏ trên tiêu đề, link chữ (Tạo thiết kế mới, các link dịp và bài viết), nút Bỏ lọc, lời chào trong Studio và ô avatar theo vàng kem của Tết.
+- Các cặp chữ/nền mới đạt tương phản từ 6,5:1 (chữ kem trên nút đỏ) đến 14:1.
+- Trong mùa Tết (cờ `data-tet-home`, tắt sau 21/2/2027 giờ Việt Nam) chế độ tối ở mọi trang còn lại (Đăng nhập, Đăng ký, Khôi phục tài khoản, trang lỗi, chân trang, Admin, công cụ Studio…) cũng bỏ tông tím: nền, khung, ô nhập, nút chính, nút hỗ trợ nổi, số trang đang chọn, khung hiển thị bên trái trang đăng nhập và thẻ số liệu nổi bật của Admin chuyển sang nâu đỏ, vàng kem và đỏ. Màu thanh trình duyệt trên điện thoại (`theme-color`) cũng theo nền sơn mài.
+- Từ 22/2 bảng màu tím của chế độ tối tự dùng lại, không cần sửa code; trang đang mở qua nửa đêm cũng đổi theo. Hình minh họa phong bì và thiệp giữ màu gốc.
+- Triển khai: chỉ đổi frontend, đi cùng đợt upload Hostinger.
+
 ## Unreleased - Gỡ 9 ảnh Tết không còn dùng khỏi web/assets (2027-01-01)
 
 - Xóa `tet-collection-cloud.webp`, `tet-collection-longevity.webp`, năm ảnh dáng dê `tet-hero-goat-blink/cheer/pull/ready/relaxed.webp`, `tet-hero-ingots.webp` và `tet-hero-kumquat.webp` (khoảng 266 KB): không trang, script hay test nào còn gọi tới; ảnh hero dê `tet-hero-goat-360/520/800/1100.webp` và ảnh header Tết vẫn giữ.

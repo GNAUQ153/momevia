@@ -22,7 +22,7 @@ export function createAuthViews({ state, buttonLink }) {
     const formNotice = registering && oauthConsent ? text("auth.providers.consentRequired")
       : failureProvider && OAUTH_FAILURES.has(oauthError.reason) ? text(`auth.providers.failure.${oauthError.reason}`, { provider: failureProvider }) : "";
     if (state.user)
-      return `<section class="auth-page"><div class="container auth-signed-in"><div class="auth-signed-in__icon">${icon("check-circle", 30)}</div><h1>${text("auth.signedIn.title")}</h1><p>${text("auth.signedIn.description")}</p>${buttonLink("/studio", text("auth.signedIn.studio"))}</div></section>`;
+      return `<section class="auth-page"><div class="container auth-signed-in"><div class="auth-signed-in__icon">${icon("check-circle", 30)}</div><h1>${text("auth.signedIn.title")}</h1><p>${text("auth.signedIn.description")}</p>${state.user.role === "admin" ? buttonLink("/admin", text("shell.nav.moderation")) : buttonLink("/studio", text("auth.signedIn.studio"))}</div></section>`;
 
     const providerLogo = provider => {
       if (provider === "google") {
@@ -208,7 +208,8 @@ export function createAuthViews({ state, buttonLink }) {
       ${!verify && state.providers.google ? `<p><a class="btn btn--outline" href="/api/auth/google?recover=1">${text("auth.recovery.useGoogle")}</a></p>` : ''}
       ${!verify ? `<p>${text("auth.recovery.help")}</p>` : ''}
       <div class="recovery-actions">
-        ${verify && state.user ? buttonLink("/studio", text("auth.recovery.studio"), "btn--outline") : buttonLink("/login", text("shell.pages.login"), "btn--outline")}
+        ${verify && state.user?.role === "admin" ? buttonLink("/admin", text("shell.nav.moderation"), "btn--outline")
+          : verify && state.user ? buttonLink("/studio", text("auth.recovery.studio"), "btn--outline") : buttonLink("/login", text("shell.pages.login"), "btn--outline")}
         ${verify && !verified ? buttonLink("/recover", text("auth.recovery.link"), "btn--outline") : ''}
         <button type="button" class="btn btn--outline" data-action="support">${text("common.actions.support")}</button>
       </div>

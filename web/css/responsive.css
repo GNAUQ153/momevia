@@ -10,7 +10,9 @@
     height: 20px;
   }
 
+  /* Chân trang 6 cột: khổ vừa chia 3 cột x 2 hàng cho chữ khỏi xuống dòng. */
   .footer-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 25px;
   }
 }

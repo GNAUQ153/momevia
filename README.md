@@ -40,19 +40,18 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `private-con
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Bảng `/admin/studio-resources` có cột ô chọn và ô "chọn cả trang". Mục đã chọn vẫn giữ khi chuyển trang; đổi bộ lọc hoặc tab loại thì bỏ chọn hết để không thao tác nhầm trên mục không còn thấy.
-- Khi có mục được chọn, hiện thanh "Đã chọn N tài nguyên" với các nút Xuất bản / Ẩn / Hiện lại kèm số mục phù hợp từng thao tác, và nút "Bỏ chọn". Mục không hợp với thao tác được bỏ qua và báo trước.
-- Bảng xác nhận liệt kê các mục sẽ đổi. Không còn ô chọn lý do: bấm "Xác nhận" thì hỏi lại "Chắc chắn ẩn N tài nguyên?" để admin chốt lần hai, có nút "Quay lại". Nhật ký audit ghi lý do "Điều chỉnh vận hành" cho thao tác hàng loạt.
-- Trước khi ẩn (cả hàng loạt lẫn nút Ẩn trên từng hàng) trang kiểm tra nơi đang dùng và hiện số mẫu thiệp, bản nháp, thiệp đã gửi cho từng tài nguyên. Kèm ghi chú: chỉ gỡ khỏi danh sách chọn trong Card Studio, thiệp đã tạo, bản nháp và mẫu thiệp đang dùng không bị ảnh hưởng. Nút xác nhận ẩn chỉ bật sau khi kiểm tra xong (lỗi kiểm tra vẫn cho tiếp tục).
+- Khi xoay ngang, thu gọn bảng để chuyển công cụ sang cạnh thiệp. Tab đang chọn vẫn hiện khi thay đổi chiều rộng. Thư viện sticker chừa vùng thao tác và giữ nút thêm trang trong tầm nhìn.
+- Có thể nhấn giữ phần tử để mở menu. Kéo lớp hoặc trang sát mép sẽ tự cuộn tới các mục ngoài khung.
+- Thu gọn hộp xem trước và biểu mẫu công khai. Trên màn hình hẹp, người quản trị chọn loại thiệp và ảnh bìa ở nút tùy chỉnh bên cạnh tiêu đề.
 
 **Các commit gần nhất trên `main`:**
 
+- `3a430d3` - Merge pull request #114 from GNAUQ153/feat/card-studio-editing-and-packaging (2027-01-01)
 - `e6e7a70` - feat(admin): bulk actions and usage check for Studio resources (2027-01-01)
 - `3900848` - feat(admin): flat table, type tabs and full paging for Studio resources (2027-01-01)
 - `990e046` - fix(reply): keep the shaded reply panel off the heart border (2027-01-01)
 - `08ac6b9` - feat(seo): suggested designs and copy buttons on occasion pages (2027-01-01)
 - `80666d6` - fix(footer): align the logo with the column headings (2027-01-01)
-- `46a5952` - feat(seo): Tet theme and richer layout for occasion and guide pages (2027-01-01)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

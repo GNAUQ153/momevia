@@ -1,5 +1,26 @@
 import { CARD_SIZE } from '../../../../shared/card-studio/index.js';
 
+import { containUtility, elementBounds } from '../../../../shared/card-studio/layout/utility-layout.js';
+import { isFreeText } from '../../card-text.js';
+
+// Older designs centred free text over short boxes. Share empty space between
+// adjacent text boxes without moving their anchors or changing saved geometry.
+export function textRoom(card, model) {
+  const { x, y, width, height } = model;
+  if (model.rotation || card.detailTheme || (card.paperShape && card.paperShape !== 'rectangle') ||
+      x < 0 || x + width > CARD_SIZE.width) return height;
+  let gap = Math.min(y, CARD_SIZE.height - y - height);
+  for (const other of card.elements) {
+    if (other.id === model.id || other.hidden) continue;
+    const b = elementBounds(containUtility(other));
+    if (b.x >= x + width || b.x + b.width <= x) continue;
+    const space = Math.max(y - b.y - b.height, b.y - y - height);
+    if (space <= 0) return height;
+    gap = Math.min(gap, isFreeText(other) ? space / 2 : space);
+  }
+  return Math.max(height, Math.floor(height + 2 * gap));
+}
+
 // Dùng từng dòng chữ đã dàn trang thay vì vùng kéo giãn của lớp chữ.
 function contentBoxes(card) {
   const bounds = card.getBoundingClientRect();

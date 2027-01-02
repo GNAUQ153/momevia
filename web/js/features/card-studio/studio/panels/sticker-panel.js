@@ -442,7 +442,19 @@ function pickerActions(api, target, onPick) {
   return actions;
 }
 
-function stickerPicker(api, target, onPick, selected) {
+function stickerPicker(api, target, onPick, selected, catalogTopics = api.catalogTopics) {
+  if (catalogTopics instanceof Promise) {
+    const node = html('div', 'cs-section--sticker-picker', t('editor.loading'));
+    node.setAttribute('role', 'status');
+    node.setAttribute('aria-busy', 'true');
+    let picker;
+    catalogTopics.then(topics => {
+      if (api.signal.aborted || !node.isConnected) return;
+      picker = stickerPicker(api, target, onPick, selected, topics);
+      node.replaceWith(picker.node);
+    });
+    return { node, update: () => picker?.update() };
+  }
   const actions = pickerActions(api, target, onPick);
   const available = api.catalogStickers
     ? api.catalogStickers.filter(item => item.placements.includes(target)).map(item => ({
@@ -451,7 +463,7 @@ function stickerPicker(api, target, onPick, selected) {
     }))
     : STICKERS.filter(item => !item.placements || item.placements.includes(target))
       .map(item => ({ ...item, ref: item.id, name: t('cardStudio.sticker.' + item.id) }));
-  const topicNames = api.catalogTopics ? new Map(api.catalogTopics.map(item => [item.id, item.name[currentLocale()]])) : null;
+  const topicNames = catalogTopics ? new Map(catalogTopics.map(item => [item.id, item.name[currentLocale()]])) : null;
   const themes = (api.catalogStickers ? [...new Set(available.flatMap(item => item.themes))] : STICKER_THEMES)
     .filter(theme => !topicNames || topicNames.has(theme));
   const order = ['cutout-tet-2027', 'geometry', 'media-frames', 'animated'].filter(theme => theme === 'animated' || themes.includes(theme));

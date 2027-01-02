@@ -201,10 +201,16 @@ export function selectionActions(editor, outline, options, selected, layers, isF
     const box = outline.getBoundingClientRect();
     const height = bar.offsetHeight;
     // Mặc định nằm dưới vùng chọn (tay xoay ở phía trên); sát mép dưới thì lên trên, chừa chỗ tay xoay.
-    const below = box.bottom + 12;
-    const above = box.top - height - (selected().some(model => model.locked) ? 12 : 44);
+    const models = selected();
+    const text = models.length === 1 && models[0].type === 'text'
+      ? editor.querySelector('.cs-el.is-selected .cs-el__text[data-extended] > span')?.getBoundingClientRect()
+      : null;
+    const lower = text ? Math.max(box.bottom, text.bottom) : box.bottom;
+    const upper = text ? Math.min(box.top, text.top) : box.top;
+    const below = lower + 12;
+    const above = Math.min(upper - 12, box.top - (models.some(model => model.locked) ? 12 : 44)) - height;
     // Trên màn hình thấp, ưu tiên phía có nhiều chỗ hơn nếu cả hai phía đều thiếu.
-    const preferred = below + height <= bottom - 4 || (above < top + 4 && bottom - box.bottom >= box.top - top)
+    const preferred = below + height <= bottom - 4 || (above < top + 4 && bottom - lower >= upper - top)
       ? below : above;
     const y = clamp(preferred, top + 4, bottom - height - 4);
     // Chừa hai góc cho nút chọn nhiều và thu phóng khi thanh nổi nằm cùng hàng.

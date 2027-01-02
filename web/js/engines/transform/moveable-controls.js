@@ -46,7 +46,7 @@ export class MoveableControls {
   /**
    * @param {Function} Moveable lớp Moveable (vendor)
    * @param {{ container: HTMLElement, signal?: AbortSignal, snap?: () => boolean,
-   *   onStart: (mode: string) => void, onChange: (mode: string, box: object) => void, onEnd: (changed: boolean) => void }} options
+   *   onStart: (mode: string, direction?: number[]) => void, onChange: (mode: string, box: object) => void, onEnd: (changed: boolean) => void }} options
    */
   constructor(Moveable, options) {
     this.#options = options;
@@ -89,7 +89,7 @@ export class MoveableControls {
   /**
    * Gắn tay cầm vào khung chọn (hoặc gỡ khi proxy là null).
    * @param {HTMLElement|null} proxy
-   * @param {{ resizable?: boolean, rotatable?: boolean, ratio?: 'lock'|'prefer'|'free',
+   * @param {{ resizable?: boolean, rotatable?: boolean, ratio?: 'lock'|'prefer'|'free'|'corners',
    *   box?: object, min?: number[], max?: number[], guides?: Element[] }} target
    */
   setTarget(proxy, target = {}) {
@@ -145,7 +145,9 @@ export class MoveableControls {
     moveable.on('dragStart', () => this.#begin('move'));
     moveable.on('drag', event => this.#emit('move', movedBox(this.#start, event.beforeDist)));
     moveable.on('resizeStart', event => {
-      if (!this.#begin('resize')) return;
+      if (!this.#begin('resize', event.direction)) return;
+      // A side handle reflows text on one axis. Corners keep the original aspect ratio.
+      if (this.#target.ratio === 'corners' && event.direction.includes(0)) event.setRatio(0);
       if (this.#target.min) event.setMin(this.#target.min);
       if (this.#target.max) event.setMax(this.#target.max);
     });
@@ -155,12 +157,12 @@ export class MoveableControls {
     for (const name of ['dragEnd', 'resizeEnd', 'rotateEnd']) moveable.on(name, () => this.#finish());
   }
 
-  #begin(mode) {
+  #begin(mode, direction) {
     if (this.#mode || !this.#target?.box) return false;
     this.#mode = mode;
     this.#start = { ...this.#target.box };
     this.#changed = false;
-    this.#options.onStart(mode);
+    this.#options.onStart(mode, direction);
     return true;
   }
 
@@ -188,7 +190,7 @@ export class MoveableControls {
     const ratio = this.#target?.ratio ?? 'free';
     return {
       snappable: Boolean(this.#proxy) && (this.#options.snap?.() ?? true) && !this.#keys.alt,
-      keepRatio: ratio === 'lock' || (ratio === 'prefer' && !this.#keys.shift),
+      keepRatio: ratio === 'lock' || ratio === 'corners' || (ratio === 'prefer' && !this.#keys.shift),
     };
   }
 

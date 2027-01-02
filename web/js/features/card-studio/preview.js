@@ -67,6 +67,7 @@ function sampleExperience(host, templateId, signal, { heroDemo = false, assetUrl
   const experience = new CardExperience(host, {
     assetUrl: assetUrl ?? sampleAssetUrl(templateId, cardPhoto),
     labels: playerLabels(), signal, text: cardText, initials: cardInitials,
+    quietPreview: !heroDemo,
     modalViewer: heroDemo, closeLabel: heroDemo ? t('home.landing.closeEnvelope') : undefined, showHint: !heroDemo,
     recipient: current => current.bindings.recipientName.value,
   });

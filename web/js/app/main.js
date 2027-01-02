@@ -100,18 +100,28 @@ const { refreshNav, mountEditorHeader } = createLayout({
   state, header, footer,
   loadExplorePreview: () => import('../features/card-studio/preview.js'),
 });
-async function mountFeaturedDesignSets(host, location, signal) {
-  if (!host) return;
+async function mountFeaturedDesignSets(host, location, signal, homeCatalog) {
+  if (!host || signal.aborted) return;
+  // Explore always needs both lists. Only their final order depends on placements.
+  const explore = location === 'explore';
+  const sets = explore && api.get('/designs/studio-catalog?kind=set', { signal }).catch(() => null);
+  const topics = explore && api.get('/designs/studio-catalog?kind=topic', { signal }).catch(() => null);
   const { placements } = await api.get(`/designs/studio-featured?location=${location}`, { signal }).catch(() => ({ placements: [] }));
   if (signal.aborted || (location === 'home' && !placements.length)) return;
   const viewer = state.user;
+  const sender = explore && viewer?.role === 'sender';
+  const features = sender ? api.get('/designs/creator/features', {
+    signal: AbortSignal.any([signal, AbortSignal.timeout(4000)]),
+  }) : null;
   return mountDesignSets(host, signal, {
+    loadSets: explore ? () => sets : async () =>
+      (await homeCatalog) ?? api.get('/designs/studio-catalog?kind=set', { signal }),
+    loadTopics: explore ? () => topics : undefined,
     discovery: location === 'explore' ? {
-      ready: creatorFlags(), api: creatorApi(state.user), user: state.user, navigate, requireLogin,
+      ready: creatorFlags(features), api: creatorApi(viewer), user: viewer, navigate, requireLogin,
     } : null,
     featuredOnly: location === 'home',
-    creatorEntry: location === 'explore' && viewer?.role === 'sender'
-      ? creatorAccess(viewer, { signal }).catch(() => null) : null,
+    creatorEntry: sender ? creatorAccess(viewer, { signal, features }).catch(() => null) : null,
     // Admin không có Studio nên không hiện mục Thiệp đang chỉnh sửa (link Xem tất cả dẫn vào Studio).
     showDrafts: location === 'explore' && Boolean(state.user) && state.user.role !== 'admin',
     onUrlChange: location === 'explore' ? updateExploreUrl : undefined,
@@ -119,10 +129,10 @@ async function mountFeaturedDesignSets(host, location, signal) {
     featuredGroups: Object.fromEntries(placements.map(row => [row.setId, row.groupName])),
   });
 }
-let successPage, renderReplies, dashboard, studioDrafts, studioGifts, studioPlans, studioTrash, mountStudioSpace, giftViewsLoad;
+let successPage, renderReplies, dashboard, studioCreatorActions, studioDrafts, studioGifts, studioPlans, studioTrash, mountStudioSpace, giftViewsLoad;
 function loadGiftViews() {
   return giftViewsLoad ??= Promise.all([import('../pages/gifts.js'), import('../features/studio/studio-space.js')]).then(([gifts, studio]) => {
-    ({ successPage, renderReplies, dashboard, studioDrafts, studioGifts, studioPlans, studioTrash } = gifts.createGiftViews(viewContext)); ({ mountStudioSpace } = studio);
+    ({ successPage, renderReplies, dashboard, studioCreatorActions, studioDrafts, studioGifts, studioPlans, studioTrash } = gifts.createGiftViews(viewContext)); ({ mountStudioSpace } = studio);
   }).catch(error => { giftViewsLoad = null; throw error; });
 }
 const adminSections = createAdminSections({ setUser, render });
@@ -136,10 +146,10 @@ function creatorApi(user) {
     post: (path, body, options) => api.post(path, { ...body, expectedOwnerId: user.id }, options),
   };
 }
-async function creatorAccess(user, { signal } = {}) {
+async function creatorAccess(user, { signal, features } = {}) {
   const timeout = AbortSignal.timeout(4000);
   const options = { signal: signal ? AbortSignal.any([signal, timeout]) : timeout };
-  const flags = await api.get('/designs/creator/features', options);
+  const flags = await (features ?? api.get('/designs/creator/features', options));
   if (user?.role !== 'sender' || (!flags.profiles && !flags.assets)) return { flags };
   return creatorApi(user).get('/designs/creator/me', options);
 }
@@ -153,8 +163,15 @@ async function creatorLibrary(user) {
   } catch { /* Library downtime must not prevent opening a personal draft. */ }
   return null;
 }
-async function creatorFlags() {
-  return api.get('/designs/creator/features', { signal: AbortSignal.timeout(2500) }).catch(() => ({}));
+async function creatorFlags(features) {
+  const timeout = AbortSignal.timeout(2500);
+  if (!features) return api.get('/designs/creator/features', { signal: timeout }).catch(() => ({}));
+  // Discovery may time out while the Sender entry still needs the same request.
+  return new Promise(resolve => {
+    const fallback = () => resolve({});
+    timeout.addEventListener('abort', fallback, { once: true });
+    features.then(resolve, fallback).finally(() => timeout.removeEventListener('abort', fallback));
+  });
 }
 let adminWorkspace, mountAdminChrome, selectAdminDestination, refreshAdminBadges, roleViewsLoad, adminChrome;
 function loadRoleViews() {
@@ -162,11 +179,11 @@ function loadRoleViews() {
     ({ adminWorkspace, mountAdminChrome, selectAdminDestination, refreshAdminBadges } = workspace);
   }).catch(error => { roleViewsLoad = null; throw error; });
 }
-let authPage, recoveryPage, mountRecovery, authViewsLoad;
+let authPage, recoveryPage, providerOptions, mountRecovery, authViewsLoad;
 function loadAuthViews() {
   return authViewsLoad ??= Promise.all([import('../pages/auth.js'), import('../features/auth/recovery.js')])
     .then(([auth, recovery]) => {
-      ({ authPage, recoveryPage } = auth.createAuthViews(viewContext));
+      ({ authPage, recoveryPage, providerOptions } = auth.createAuthViews(viewContext));
       ({ mountRecovery } = recovery);
     }).catch(error => { authViewsLoad = null; throw error; });
 }
@@ -332,7 +349,9 @@ function mountHome() {
   const tetCollection = main.querySelector('[data-tet-collection]');
   void import('../features/marketing/tet-collection.js')
     .then(({ mountTetCollection }) => mountTetCollection(tetCollection, catalog, signal))
-    .catch(() => {});
+    .catch(() => {
+      if (!signal.aborted && tetCollection?.hidden) tetCollection.remove();
+    });
   const heroProduct = main.querySelector('[data-tet-hero-product]');
   void Promise.all([catalog, heroReady]).then(async ([result]) => {
     const template = result?.sets?.find(set => set.id === '60a4e904-6d3f-4e25-9e3b-0805407fe943' && set.definition?.authored);
@@ -341,7 +360,7 @@ function mountHome() {
     if (!signal.aborted) await mountTetHeroProduct(heroProduct, template, signal);
   }).catch(() => {});
   mountOccasionCards(main, signal, catalog, { editCatalog: identity.then(() => state.user?.role === 'admin') });
-  void mountFeaturedDesignSets(main.querySelector('[data-home-featured]'), 'home', signal);
+  void mountFeaturedDesignSets(main.querySelector('[data-home-featured]'), 'home', signal, catalog);
   void identity.then(() => {
     if (state.user && !signal.aborted && location.pathname === '/') refreshNav();
   });
@@ -444,8 +463,6 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       selectAdminDestination(keepAdmin.root, location.pathname.replace(/\/+$/, ''));
       replaceAdminPanel(loadingPage());
       keepAdmin.badges?.abort();
-      keepAdmin.badges = new AbortController();
-      void refreshAdminBadges(keepAdmin.root, api, AbortSignal.any([keepAdmin.life.signal, keepAdmin.badges.signal]));
     } else if (!seoPage(location.pathname) && !main.dataset.seoPage) main.innerHTML = loadingPage();
   }
   try {
@@ -495,6 +512,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
     if (route === 'admin') { await loadRoleViews(); if (generation !== renderGeneration) return; }
     if (['studio', 'success'].includes(route)) { await loadGiftViews(); if (generation !== renderGeneration) return; }
     if (['login', 'register', 'recover', 'verify-email'].includes(route)) { await loadAuthViews(); if (generation !== renderGeneration) return; }
+    const loginProviders = route === 'login' ? loadProviders().then(() => null, error => error) : null;
     if (route && route !== "g") {
       const results = await loadPageData(route);
       if (generation !== renderGeneration) return;
@@ -559,7 +577,13 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         navigate(template, { replace: true });
         return;
       }
-      const { mountDesigner } = await import("../pages/designer.js");
+      const designer = import("../pages/designer.js");
+      const catalogLife = new AbortController();
+      chromeDisposers.push(() => catalogLife.abort());
+      const catalogs = new Map(['set', 'resource', 'topic', 'sticker'].map(kind => [
+        kind, api.get('/designs/studio-catalog?kind=' + kind, { signal: catalogLife.signal }).catch(() => null),
+      ]));
+      const { mountDesigner } = await designer;
       if (generation !== renderGeneration) return;
       document.body.classList.add("is-designing");
       const selectedSet = id === "new" ? search.get("selectedSet") : null;
@@ -567,6 +591,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       routeController = mountDesigner(main, {
         id: route === "design" && id !== "new" ? id : null,
         cardSet: selectedSet,
+        catalogs,
         creatorLibrary: designUser?.role === 'sender' ? creatorLibrary(designUser) : null,
         creator: designUser?.role === 'sender' ? { api: creatorApi(designUser), access: options => creatorAccess(designUser, options) } : null,
         inboxIntent: id === 'new' && state.user ? inboxIntent : null,
@@ -694,23 +719,12 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
           await finishAuthentication(state.user, null, { defaultTarget: null })) return;
         if (state.user.role === 'admin') return navigate('/admin', { replace: true });
         const studioUser = state.user;
-        const record = studioUser.role === 'sender' ? await creatorAccess(studioUser).catch(() => null) : null;
-        const flags = record?.flags ?? {};
         if (generation !== renderGeneration) return;
         // Admin không mua gói nên Studio không hiện dải sale.
         const buyer = studioUser.role !== 'admin';
-        main.innerHTML = dashboard(flags.profiles, flags.simulation,
-          { join: record?.profile === null && flags.accepting !== false && flags.profileIntake !== false,
-            library: record?.canUsePersonalAssets === true, sale: buyer });
+        main.innerHTML = dashboard(false, false, { sale: buyer });
         const studioLife = new AbortController();
         chromeDisposers.push(() => studioLife.abort());
-        if (buyer) mountHomeSale(main, api, studioLife.signal, 'studio');
-        const client = creatorApi(studioUser);
-        main.querySelector('[data-studio-library]')?.addEventListener('click', async () => {
-          const { openLibrary } = await import('../features/creator/library.js');
-          if (state.user !== studioUser || studioLife.signal.aborted) return;
-          openLibrary({ api: { ...client, access: options => creatorAccess(studioUser, options) }, signal: studioLife.signal });
-        }, { signal: studioLife.signal });
         routeController = mountStudioSpace(main, {
           ownerId: studioUser.sub || studioUser.id,
           recoverDraft: ({ id, cardMode, cardSet }) => {
@@ -722,6 +736,22 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
           get: (endpoint, options) => api.get(endpoint, options),
           views: { drafts: studioDrafts, gifts: studioGifts, plans: studioPlans, trash: studioTrash },
         });
+        const { signal } = studioLife;
+        if (buyer) mountHomeSale(main, api, signal, 'studio');
+        if (studioUser.role === 'sender') void creatorAccess(studioUser, { signal }).then(record => {
+          if (signal.aborted || generation !== renderGeneration || state.user !== studioUser) return;
+          const flags = record.flags ?? {};
+          const actions = studioCreatorActions(flags.profiles, flags.simulation, {
+            join: record.profile === null && flags.accepting !== false && flags.profileIntake !== false,
+            library: record.canUsePersonalAssets === true,
+          });
+          main.querySelector('.studio-space__hero-actions a[href="/studio/inbox"]')?.insertAdjacentHTML('beforebegin', actions);
+          main.querySelector('[data-studio-library]')?.addEventListener('click', async () => {
+            const { openLibrary } = await import('../features/creator/library.js');
+            if (state.user !== studioUser || signal.aborted) return;
+            openLibrary({ api: { ...creatorApi(studioUser), access: options => creatorAccess(studioUser, options) }, signal });
+          }, { signal });
+        }).catch(() => { /* Personal Studio remains available without Creator. */ });
         await routeController.ready;
         if (generation !== renderGeneration) return;
       }
@@ -761,7 +791,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         },
       }];
       const enabled = sections.find(section => section.href === path);
-      let adminContent;
+      let adminContent, badgeReads;
       const renderAdmin = content => {
         if (generation !== renderGeneration) return;
         if (keepAdmin && state.user?.id === keepAdmin.userId && state.user.role === 'admin') adminContent = replaceAdminPanel(content);
@@ -773,6 +803,9 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
           adminChrome = { life, root, userId: state.user.id };
           mountAdminChrome(root, { api, navigate, enabled: sections, signal: life.signal });
         }
+        adminChrome.badges = new AbortController();
+        badgeReads = refreshAdminBadges(adminChrome.root, api,
+          AbortSignal.any([adminChrome.life.signal, adminChrome.badges.signal]));
       };
       if (state.user?.role !== "admin") {
         showPage(errorPage(message("admin.access")));
@@ -798,7 +831,10 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         await routeController.ready;
       } else if (enabled) {
         renderAdmin('');
-        const controller = await enabled.mount(adminContent, { api, navigate, user: state.user, isCurrent: () => generation === renderGeneration });
+        const controller = await enabled.mount(adminContent, {
+          api, navigate, user: state.user, isCurrent: () => generation === renderGeneration,
+          reviewOrders: id === 'plan-orders' ? badgeReads.orders : undefined,
+        });
         if (generation !== renderGeneration) controller?.dispose?.();
         else {
           routeController = controller;
@@ -808,7 +844,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         renderAdmin('');
         const { mountAdminDashboard } = await import('../pages/admin/admin-dashboard.js');
         if (generation !== renderGeneration) return;
-        routeController = mountAdminDashboard(adminContent, { api });
+        routeController = mountAdminDashboard(adminContent, { api, summary: badgeReads.overview });
         await routeController.ready;
       }
     } else if (route === "about") {
@@ -843,7 +879,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       const oauthPending = route === "register" && oauthReason === "consent"
         ? (await api.get("/auth/oauth/pending").catch(() => null))?.pending || null : null;
       if (generation !== renderGeneration) return;
-      showPage(authPage(route, { oauthConsent: oauthReason === "consent" && !oauthPending, oauthPending,
+      showPage(authPage(route, { loadingProviders: Boolean(loginProviders), oauthConsent: oauthReason === "consent" && !oauthPending, oauthPending,
         oauthError: oauthReason && oauthReason !== "consent" ? { reason: oauthReason, provider: authQuery.get("provider") } : null }));
       if (oauthPending) mountOAuthPending(main, {
         onComplete: user => finishAuthentication(user, message("auth.register.done")),
@@ -851,6 +887,12 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       });
       else if (route === "register") mountRegistration(main);
       else mountAuthEntry(main);
+      if (loginProviders) void loginProviders.then(error => {
+        if (generation !== renderGeneration) return;
+        const group = main.querySelector('.auth-oauth');
+        if (group) group.innerHTML = providerOptions(false);
+        if (error) toast(error.message, 'error');
+      });
       const lifetime = new AbortController();
       routeController = { dispose: () => lifetime.abort() };
       void mountAuthShowcase(main, lifetime.signal).catch(() => { });
@@ -1282,7 +1324,7 @@ const loadProviders = loadOnce(async () => { state.providers = await api.get("/a
 function loadPageData(route) {
   const identity = loadIdentity();
   const loads = [identity];
-  if (["login", "register", "recover", "verify-email", "studio"].includes(route)) loads.push(loadProviders());
+  if (["register", "recover", "verify-email", "studio"].includes(route)) loads.push(loadProviders());
   return Promise.allSettled(loads);
 }
 const localizedPage = () => seoPage(canonicalSeoPath(location.pathname) ?? location.pathname);

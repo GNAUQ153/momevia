@@ -1,3 +1,16 @@
+## Unreleased - Cải thiện cỡ chữ trong Card Studio (2027-01-02)
+
+- Với chữ thẳng tự thêm, kéo cạnh ngang hoặc dọc để đổi khung và giữ cỡ chữ đã đặt. Kéo góc để phóng to hoặc thu nhỏ cả chữ và khung.
+- Khi tăng cỡ chữ, nội dung tự xuống dòng theo chiều rộng hiện có và khung nới cao nếu còn chỗ. Khi giảm cỡ chữ, khung giữ nguyên kích thước và vị trí. Nếu chữ phải hiển thị nhỏ hơn, bảng thuộc tính cho biết cả cỡ đã đặt và cỡ thực tế.
+- Trên giấy chữ nhật, chữ tự thêm trong khung thấp có thể dùng khoảng trống xung quanh. Mở mẫu cũ không tự ghi lại bố cục. Bạn có thể chọn Nới khung chữ để chỉnh khung.
+
+## Unreleased - Tối ưu tải trang và trình tạo thiệp (PR #116, 2027-01-02)
+
+- Khám phá ưu tiên dựng các mẫu gần vùng đang xem. Trang chủ dùng lại danh mục mẫu và giữ chỗ cho bộ sưu tập Tết để giảm xê dịch bố cục.
+- Trình tạo thiệp tải danh mục song song với mã giao diện. Người dùng có thể chỉnh nội dung trong lúc bộ chọn nhãn dán chờ danh sách chủ đề.
+- Biểu mẫu đăng nhập, danh sách trong Studio và thống kê quản trị có thể hiển thị trước khi các phần phụ tải xong.
+- Máy chủ hỗ trợ gzip cho danh mục công khai. Không cần chuyển đổi dữ liệu.
+
 ## Unreleased - Sửa lỗi giao diện Tết 2027 (PR #115): màu nút, hộp thoại Tạo mẫu, phát nhạc (2027-01-02)
 
 - Màu nút Tết (đỏ, viền vàng) chỉ bật trong khung Tết như nền Tết: tự tắt sau 21/2/2027, ngày 22/2 nút trở về màu thường. Trước đó quy tắc không gắn ngày nên hết Tết vẫn giữ.

@@ -1,3 +1,5 @@
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import { parseJson, sendJson } from '../../shared/http.mjs';
 import { sendBuiltinThumbnail } from '../../shared/asset-response.mjs';
 import { requireAdminPermission } from '../admin-audit/index.mjs';
@@ -11,10 +13,42 @@ import { catalogError } from './validation.mjs';
 export { createStudioCatalog } from './service.mjs';
 export { requireCatalogIds } from './validation.mjs';
 
+const compress = promisify(gzip);
+
+async function sendPublicCatalog(req, res, data) {
+  const weights = new Map();
+  for (const entry of (req.headers['accept-encoding'] ?? '').toLowerCase().split(',')) {
+    const [coding, ...params] = entry.split(';').map(part => part.trim());
+    const param = params.find(part => part.startsWith('q='));
+    const q = param ? Number(param.slice(2)) : 1;
+    weights.set(coding, q >= 0 && q <= 1 ? q : 0);
+  }
+  const quality = weights.get('gzip') ?? weights.get('*') ?? 0;
+  const vary = res.getHeader('vary');
+  const headers = {
+    'content-type': 'application/json; charset=utf-8',
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    vary: vary ? vary + ', Accept-Encoding' : 'Accept-Encoding',
+  };
+  const body = Buffer.from(JSON.stringify(data));
+  const identity = weights.get('identity') ?? (weights.get('*') === 0 ? 0 : undefined);
+  const encode = quality > 0 && quality >= (identity ?? 0) && !req.headers.range &&
+    !res.hasHeader('content-encoding') && (body.length >= 4096 || identity === 0);
+  if (!encode && identity === 0) {
+    res.writeHead(406, { ...headers, 'content-length': 0 });
+    return res.end();
+  }
+  const bytes = encode ? await compress(body) : body;
+  if (encode) headers['content-encoding'] = 'gzip';
+  res.writeHead(200, { ...headers, 'content-length': bytes.length });
+  res.end(bytes);
+}
+
 export function registerStudioCatalogRoutes(router, { catalog, resolveUser, designs }) {
   const prefix = '/admin/studio-catalog';
-  router.on('GET', '/studio-catalog', async ({ res, url }) =>
-    sendJson(res, 200, await catalog.publicList({ kind: url.searchParams.get('kind') })));
+  router.on('GET', '/studio-catalog', async ({ req, res, url }) =>
+    sendPublicCatalog(req, res, await catalog.publicList({ kind: url.searchParams.get('kind') })));
   router.on('GET', prefix, async ({ req, res, url }) =>
     sendJson(res, 200, await catalog.adminList(await resolveUser(req), { ...Object.fromEntries(url.searchParams), locale: requestLocale(req) })));
   router.on('GET', prefix + '/:kind/:id', async ({ req, res, params }) =>

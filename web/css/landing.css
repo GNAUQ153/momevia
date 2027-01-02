@@ -2499,6 +2499,24 @@ html[data-color-mode="dark"] .tet-collection {
   scrollbar-width: none;
 }
 
+/* Reserve one card in the responsive grid until the collection is mounted. */
+@media (scripting: enabled) {
+  .tet-collection[hidden] {
+    display: block !important;
+    visibility: hidden;
+  }
+
+  .tet-collection[hidden]::before {
+    background-image: none;
+  }
+
+  .tet-collection[hidden] .tet-collection__track::before {
+    content: "";
+    aspect-ratio: 5 / 7;
+    align-self: start;
+  }
+}
+
 .tet-collection__track::-webkit-scrollbar {
   display: none;
 }

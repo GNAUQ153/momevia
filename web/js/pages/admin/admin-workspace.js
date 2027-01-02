@@ -150,22 +150,24 @@ export function mountAdminChrome(root, { api, navigate, enabled = [], signal }) 
     event.preventDefault();
     openPalette();
   }, { signal });
-  void refreshAdminBadges(root, api, signal);
 }
 
-export async function refreshAdminBadges(root, api, signal) {
-  const [overview, orders] = await Promise.allSettled([
-    api.get('/auth/admin/overview', { signal }),
-    api.get('/designs/admin/card-plan/orders?status=review', { signal }),
-  ]);
-  if (signal?.aborted) return;
-  const counts = { ...overview.value?.queues, planOrders: orders.value?.pagination?.total ?? 0 };
-  for (const badge of root.querySelectorAll('[data-admin-badge]')) {
-    const count = counts[badge.dataset.adminBadge];
-    badge.hidden = !(Number.isSafeInteger(count) && count > 0);
-    badge.textContent = count > 99 ? '99+' : String(count ?? '');
-    badge.title = t('admin.nav.pending', { count: count ?? 0 });
-  }
+export function refreshAdminBadges(root, api, signal) {
+  const overview = api.get('/auth/admin/overview', { signal });
+  const orders = api.get('/designs/admin/card-plan/orders?status=review', { signal });
+  const update = (counts, planOrders) => {
+    if (signal.aborted) return;
+    for (const badge of root.querySelectorAll('[data-admin-badge]')) {
+      if ((badge.dataset.adminBadge === 'planOrders') !== planOrders) continue;
+      const count = counts?.[badge.dataset.adminBadge];
+      badge.hidden = !(Number.isSafeInteger(count) && count > 0);
+      badge.textContent = count > 99 ? '99+' : String(count ?? '');
+      badge.title = t('admin.nav.pending', { count: count ?? 0 });
+    }
+  };
+  void overview.then(data => update(data.queues, false), () => update(null, false));
+  void orders.then(data => update({ planOrders: data.pagination?.total ?? 0 }, true), () => update(null, true));
+  return { overview, orders };
 }
 
 // Bảng lệnh: gõ để tìm trang quản trị, mũi tên chọn, Enter mở. Tìm không phân biệt dấu.

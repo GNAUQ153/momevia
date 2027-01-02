@@ -4,6 +4,8 @@ import { paperMoveLimit } from './editing/paper-bounds.js';
 import { layersAt, paintGuides, paperBounds, snapMove } from './editing/canvas-guides.js';
 import { transformEngine } from '../../../engines/index.js';
 import { CardView } from '../render/card.js';
+import { isFreeText } from '../card-text.js';
+import { TEXT_LIMITS } from './editing/text-toolbar.js';
 import { CARD_TRANSITION_EASING, cardPose, cardTransitionOrigin } from '../render/card-transition.js';
 import { html } from '../render/paint.js';
 import { elementBounds, overlaps, unionBounds } from './editing/selection-geometry.js';
@@ -70,7 +72,7 @@ export class CardEditor {
 
   /**
    * @param {{ signal: AbortSignal, assetUrl: Function, text: Function, placeholder: Function, labels: object,
-   *   onSelect: (id: string|null, ids: string[]) => void, onChange: (id: string, box: object, label: string) => void,
+   *   onSelect: (id: string|null, ids: string[]) => void, onChange: (id: string, box: object, label: string, format?: object) => void,
    *   onMove: (changes: {id: string, x: number, y: number}[], label: string) => void,
    *   onAlign: (ids: string[], edge: string) => void, onDistribute: (ids: string[], axis: string) => void,
    *   onDelete: (ids: string[], reason?: string) => void, onDuplicate: (ids: string[]) => void,
@@ -126,7 +128,7 @@ export class CardEditor {
       container: this.#surround,
       signal: options.signal,
       snap: () => true,
-      onStart: mode => this.#start(mode),
+      onStart: (mode, direction) => this.#start(mode, direction),
       onChange: (mode, box) => this.#paint(box),
       onEnd: changed => this.#end(changed),
     })).then(controls => {
@@ -144,6 +146,14 @@ export class CardEditor {
 
   get selected() {
     return [...this.#ids];
+  }
+
+  refreshSelectionTools() {
+    this.#actions.refresh();
+  }
+
+  naturalTextHeight(model) {
+    return this.#view.naturalTextHeight(model);
   }
 
   render(design) {
@@ -201,6 +211,7 @@ export class CardEditor {
     field.setAttribute('aria-label', this.#options.labels.editText ?? '');
     box.classList.remove('is-placeholder');
     box.removeAttribute('data-fitted');
+    box.removeAttribute('data-extended');
     box.replaceChildren(field);
     const abort = new AbortController();
     const signal = AbortSignal.any([abort.signal, this.#options.signal]);
@@ -555,16 +566,17 @@ export class CardEditor {
     controls.setTarget(this.#outline, {
       resizable: true, rotatable: true, guides,
       box: { x: model.x, y: model.y, width: model.width, height: model.height, rotation: model.rotation },
-      ratio: keepsShape ? 'prefer' : 'free',
+      ratio: isFreeText(model) ? 'corners' : keepsShape ? 'prefer' : 'free',
       min: [16, 12], max: [1600, 1600],
     });
   }
 
-  #start(mode) {
+  #start(mode, direction) {
     const models = this.#models();
     if (!models.length) return false;
     this.#gesture = {
       mode, box: null,
+      textDirection: mode === 'resize' && isFreeText(models[0]) ? direction : null,
       targets: mode === 'move' ? {
         paper: paperBounds(this.#design.card),
         others: this.#design.card.elements.filter(item => !item.hidden && !this.#ids.includes(item.id)).map(elementBounds),
@@ -596,7 +608,26 @@ export class CardEditor {
     }
     if (snap) paintGuides(this.#guides, snap, box);
     else this.#guides.replaceChildren();
+    const direction = gesture.textDirection;
+    // Moveable reports pixel-rounded dimensions even on the axis that did not move.
+    if (direction?.[0] === 0) box.width = gesture.models[0].width;
+    if (direction?.[1] === 0) box.height = gesture.models[0].height;
     gesture.box = box;
+    if (direction?.[0] && direction[1]) {
+      const { node, width, props } = gesture.models[0];
+      const ratio = box.width / width;
+      const [min, max] = TEXT_LIMITS.size;
+      const size = Math.min(max, Math.max(min, Math.round(props.size * ratio)));
+      gesture.format = { size };
+      const text = node?.querySelector('.cs-el__text');
+      if (text) text.style.fontSize = size + 'px';
+      if (props.letterSpacing) {
+        const [low, high] = TEXT_LIMITS.letterSpacing;
+        const spacing = Math.min(high, Math.max(low, round(props.letterSpacing * ratio)));
+        gesture.format.letterSpacing = spacing;
+        if (text) text.style.letterSpacing = spacing + 'px';
+      }
+    }
     if (gesture.start) {
       const dx = box.x - gesture.start.x;
       const dy = box.y - gesture.start.y;
@@ -620,8 +651,10 @@ export class CardEditor {
       } else if (gesture.paperLimit) {
         this.#options.onChange(gesture.models[0].id, { x: box.x, y: box.y }, gesture.mode);
       } else {
-        this.#options.onChange(gesture.models[0].id, { x: round(box.x), y: round(box.y), width: round(box.width), height: round(box.height),
-          rotation: Math.round(box.rotation * 10) / 10 }, gesture.mode);
+        const width = gesture.textDirection?.[0] === 0 ? box.width : round(box.width);
+        const height = gesture.textDirection?.[1] === 0 ? box.height : round(box.height);
+        this.#options.onChange(gesture.models[0].id, { x: round(box.x), y: round(box.y), width, height,
+          rotation: Math.round(box.rotation * 10) / 10 }, gesture.mode, gesture.format);
       }
     } else if (this.#design) this.render(this.#design);
   }

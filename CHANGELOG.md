@@ -1,3 +1,8 @@
+## Unreleased - "Không gian của tôi" trở lại là link chữ trong header Tết (2027-01-02)
+
+- Sửa lỗi từ PR #115: nút màu Tết tô nền đỏ cho cả "Không gian của tôi". Mục này trở lại là link chữ như các mục menu khác, ở cả chế độ sáng và tối. "Tạo mẫu" và "Đăng nhập" vẫn là nút đỏ.
+- Chỉ cần cập nhật Hostinger.
+
 ## Unreleased - Bỏ ảnh dê ẩn ở đầu trang chủ (2027-01-02)
 
 - Trang chủ không còn thẻ ảnh dê luôn bị ẩn trong phần đầu trang Tết. Trước đây trình duyệt vẫn tải ảnh này (khoảng 28-64 KB mỗi lượt) dù không hiện.

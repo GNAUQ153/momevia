@@ -37,7 +37,7 @@ html:where([data-tet-home]) body :is(.btn, .app-button, .landing-button, .floati
   outline-offset: 3px;
 }
 
-html:where([data-tet-home]):root :is(body, #main, #site-header):not([hidden]) :is(.btn--dark, .landing-button--primary, .editor-primary, .cs-button.is-primary, .auth-panel .auth-submit, .nav-create, .nav-studio:not(.nav-admin), .login-trigger, .floating-tool--support):not(:where(.is-danger, .admin-sale__danger)):not(:where(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *) {
+html:where([data-tet-home]):root :is(body, #main, #site-header):not([hidden]) :is(.btn--dark, .landing-button--primary, .editor-primary, .cs-button.is-primary, .auth-panel .auth-submit, .nav-create, .login-trigger, .floating-tool--support):not(:where(.is-danger, .admin-sale__danger)):not(:where(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *) {
   border-color: var(--tet-action-border);
   background: var(--tet-action-fill);
   color: var(--tet-action-ink);
@@ -49,7 +49,7 @@ html:where([data-tet-home]):root :is(body, #main, #site-header):not([hidden]) :i
   color: var(--tet-action-soft-ink);
 }
 
-html:where([data-tet-home]):root :is(body, #main, #site-header):not([hidden]) :is(.btn--dark, .landing-button--primary, .editor-primary, .cs-button.is-primary, .auth-panel .auth-submit, .nav-create, .nav-studio:not(.nav-admin), .login-trigger, .floating-tool--support):hover:not(:where(:disabled, [aria-disabled="true"], .is-danger, .admin-sale__danger)):not(:where(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *) {
+html:where([data-tet-home]):root :is(body, #main, #site-header):not([hidden]) :is(.btn--dark, .landing-button--primary, .editor-primary, .cs-button.is-primary, .auth-panel .auth-submit, .nav-create, .login-trigger, .floating-tool--support):hover:not(:where(:disabled, [aria-disabled="true"], .is-danger, .admin-sale__danger)):not(:where(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *) {
   background-color: var(--tet-action-hover);
 }
 

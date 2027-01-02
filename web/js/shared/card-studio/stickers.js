@@ -19,7 +19,7 @@ const ring = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${
 
 export const STICKER_THEMES = Object.freeze([...new Set([
   ...referenceStickerThemes, 'birthday', 'christmas', 'graduation', 'meetup', 'vintage', 'y2k',
-  'geometry', 'kawaii', 'doodle', 'clay', 'pop-art', 'media-frames',
+  'geometry', 'kawaii', 'doodle', 'clay', 'pop-art', 'media-frames', 'letters',
 ])]);
 
 const geometryStickers = [

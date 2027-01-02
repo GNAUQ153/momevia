@@ -265,6 +265,26 @@ test('Removed crocodile print is rejected, and old guest drafts fall back to def
   assert.equal(design.pages[1].card.pattern, 'dots');
 });
 
+test('Chủ đề Chữ cái có bốn bộ sticker và lưu được trên thiệp', () => {
+  const letters = STICKERS.filter(item => item.themes.includes('letters'));
+  assert(STICKER_THEMES.includes('letters'));
+  const ids = new Set(letters.map(item => item.id));
+  assert.equal(ids.size, 188);
+  for (const [group, count] of Object.entries({ green: 47, red: 64, news: 25, collage: 52 })) {
+    assert.equal(letters.filter(item => item.id.startsWith('letters-' + group + '-')).length, count);
+  }
+  for (const char of 'abcdefghijklmnopqrstuvwxyz') {
+    assert(ids.has('letters-green-' + char));
+    assert(ids.has('letters-collage-' + char));
+    assert(ids.has('letters-collage-lower-' + char));
+  }
+  const design = createCardDesign({ templateId: 'cherry-post', copy });
+  for (const stickerId of ['letters-green-0', 'letters-red-a', 'letters-news-ampersand', 'letters-collage-lower-z']) {
+    design.items.sticker = { kind: 'sticker', stickerId };
+    validateDocument(documentWith(design));
+  }
+});
+
 test('Removed Pixel art stickers leave the library, and old guest drafts drop them', () => {
   assert.equal(REMOVED_STICKER_IDS.length, 25);
   assert.equal(STICKER_THEMES.includes('pixel'), false);

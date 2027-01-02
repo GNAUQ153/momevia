@@ -316,6 +316,7 @@ const recentStickerLimit = 24;
 const recentStickerPreviewCount = 5;
 const stickerCategoryCovers = Object.freeze({
   geometry: 'geometry-rounded-square',
+  letters: 'letters-collage-a',
   'media-frames': 'camera-blue-portrait',
   vintage: 'heart-stamp',
   meetup: 'coffee',

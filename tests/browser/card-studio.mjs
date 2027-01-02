@@ -1607,6 +1607,7 @@ export async function runCardStudioBrowser(
       ['kawaii', 'sushi', 14],
       ['doodle', 'ink', 42],
       ['clay', 'clay', 2],
+      ['letters', 'letters', 188],
       ['pop-art', 'comic', 16],
     ]) {
       await themeMenu.selectOption(filter);

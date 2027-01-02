@@ -1,3 +1,8 @@
+## Unreleased - Thêm chủ đề sticker Chữ cái (2027-01-02)
+
+- Card Studio có thêm 188 sticker trong chủ đề Chữ cái, gồm 47 mẫu xanh lá, 64 mẫu đỏ vintage, 25 mẫu giấy báo và 52 mẫu nhiều màu. Mỗi mẫu có tên tiếng Việt và tiếng Anh.
+- Cập nhật Railway trước Hostinger để máy chủ nhận các mã sticker mới khi lưu thiệp.
+
 ## Unreleased - Admin chỉ xem thiệp, không gửi phản hồi thay người nhận (2027-01-02)
 
 - Khi mở thiệp bằng tài khoản quản trị (ví dụ từ nút Mở thiệp trong Admin > Thiệp đã gửi), trang thiệp vẫn xem và đọc lời hồi đáp được, nhưng biểu mẫu gửi lời hồi đáp hoặc xác nhận tham dự được thay bằng dòng báo "Bạn đang xem bằng tài khoản quản trị nên không gửi phản hồi được".

@@ -41,12 +41,10 @@ import { createHomeViews } from "../pages/home.js";
 import { mountMarketingMotion } from "../features/marketing/scene-motion.js";
 import { mountSeasonTheme, seasonDateEvent } from '../features/marketing/season-theme.js';
 import { mountColorMode } from '../core/color-mode.js';
-import { mountPurposeShowcase } from '../features/marketing/purpose-showcase.js';
-import { mountHomeGuide } from '../features/marketing/guide.js';
 import { mountOccasionCards } from '../features/marketing/occasion-cards.js';
 import { mountOccasions } from '../features/marketing/occasions.js';
 import { mountHomeSale } from '../features/marketing/home-sale.js';
-import { mountHorizon } from '../features/marketing/horizon.js';
+import { mountHomeInteractive } from '../features/marketing/home-interactive.js';
 import { mountHomeChoices } from "../features/marketing/home-choices.js";
 import { cardTypePage, mountInitialExploreCatalog, mountDesignSets } from "../pages/design-sets.js";
 import { exploreShell, renderNotFound } from '../shared/marketing/public-markup.js';
@@ -97,7 +95,7 @@ history.replaceState(
 );
 
 const viewContext = { state, buttonLink, requireLogin };
-const { home, aboutPage } = createHomeViews(viewContext);
+const { home, aboutPage } = createHomeViews();
 const { refreshNav, mountEditorHeader } = createLayout({
   state, header, footer,
   loadExplorePreview: () => import('../features/card-studio/preview.js'),
@@ -240,7 +238,17 @@ function updatePageMetadata() {
 }
 onLocaleChange(updatePageMetadata);
 
+function syncExploreIntro() {
+  const cardType = new URLSearchParams(location.search).get('cardType');
+  const filtered = cardType === 'greeting' || cardType === 'invitation';
+  const header = main.querySelector('.design-sets-page__header');
+  if (!header) return;
+  header.classList.toggle('design-sets-page__header--filtered', filtered);
+  setText(header.querySelector('h1'), filtered ? message(`shell.nav.exploreMenu.${cardType}`) : message('designSets.title'));
+}
+
 function updateExploreUrl({ cardTypeChanged } = {}) {
+  syncExploreIntro();
   activeUrl = location.pathname + location.search + location.hash;
   updatePageMetadata();
   if (cardTypeChanged) refreshNav();
@@ -332,12 +340,12 @@ function mountHome() {
   const disposeMarketingMotion = mountMarketingMotion(main, { signal });
   const identity = loadIdentity().catch(() => {});
   const disposeChoices = mountHomeChoices(main, { ready: identity, isAdmin: () => state.user?.role === 'admin' });
-  mountHomeGuide(main, signal);
   mountOccasions(main, signal);
   void mountHomeSale(main, api, signal);
   const drum = main.querySelector('.tet-hero__drum');
   const heroReady = drum?.decode?.().catch(() => {}) ?? Promise.resolve();
   const catalog = api.get('/designs/studio-catalog?kind=set', { signal }).catch(() => null);
+  mountHomeInteractive(main, signal, catalog);
   const tetCollection = main.querySelector('[data-tet-collection]');
   void import('../features/marketing/tet-collection.js')
     .then(({ mountTetCollection }) => mountTetCollection(tetCollection, catalog, signal))
@@ -352,8 +360,6 @@ function mountHome() {
     if (!signal.aborted) await mountTetHeroProduct(heroProduct, template, signal);
   }).catch(() => {});
   mountOccasionCards(main, signal, catalog, { editCatalog: identity.then(() => state.user?.role === 'admin') });
-  mountHorizon(main, { signal, catalog });
-  mountPurposeShowcase(main, signal);
   void mountFeaturedDesignSets(main.querySelector('[data-home-featured]'), 'home', signal, catalog);
   void identity.then(() => {
     if (state.user && !signal.aborted && location.pathname === '/') refreshNav();
@@ -495,7 +501,10 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
     if (!route || ['explore', 'template', 'create', 'design'].includes(route)) trackVisit();
     trackSiteVisit(route);
     if (!route) showPublicPage('home', home);
-    else if (route === 'explore') showPublicPage('explore', () => exploreShell(text));
+    else if (route === 'explore') {
+      showPublicPage('explore', () => exploreShell(text));
+      syncExploreIntro();
+    }
     else if (route === 'about') showPublicPage('about', aboutPage);
     else if (editorial?.style) showPublicPage(editorial.key, () => occasionPage(editorial, text, t));
     else if (editorial?.article) showPublicPage(editorial.key, () => articlePage(editorial, text, t));
@@ -839,9 +848,7 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
         await routeController.ready;
       }
     } else if (route === "about") {
-      const lifetime = new AbortController();
-      routeController = { dispose: () => lifetime.abort() };
-      void mountDesignSets(main, lifetime.signal).catch(() => { });
+      routeController = { dispose: mountMarketingMotion(main) };
     }
     else if (route === "recover" || route === "verify-email") {
       const verify = route === "verify-email";

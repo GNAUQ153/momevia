@@ -40,19 +40,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `private-con
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Bảng `/admin/studio-resources` có cột ô chọn và ô "chọn cả trang". Mục đã chọn vẫn giữ khi chuyển trang; đổi bộ lọc hoặc tab loại thì bỏ chọn hết để không thao tác nhầm trên mục không còn thấy.
-- Khi có mục được chọn, hiện thanh "Đã chọn N tài nguyên" với các nút Xuất bản / Ẩn / Hiện lại kèm số mục phù hợp từng thao tác, và nút "Bỏ chọn". Mục không hợp với thao tác được bỏ qua và báo trước.
-- Bảng xác nhận liệt kê các mục sẽ đổi. Không còn ô chọn lý do: bấm "Xác nhận" thì hỏi lại "Chắc chắn ẩn N tài nguyên?" để admin chốt lần hai, có nút "Quay lại". Nhật ký audit ghi lý do "Điều chỉnh vận hành" cho thao tác hàng loạt.
-- Trước khi ẩn (cả hàng loạt lẫn nút Ẩn trên từng hàng) trang kiểm tra nơi đang dùng và hiện số mẫu thiệp, bản nháp, thiệp đã gửi cho từng tài nguyên. Kèm ghi chú: chỉ gỡ khỏi danh sách chọn trong Card Studio, thiệp đã tạo, bản nháp và mẫu thiệp đang dùng không bị ảnh hưởng. Nút xác nhận ẩn chỉ bật sau khi kiểm tra xong (lỗi kiểm tra vẫn cho tiếp tục).
+- Màu nút Tết (đỏ, viền vàng) chỉ bật trong khung Tết như nền Tết: tự tắt sau 21/2/2027, ngày 22/2 nút trở về màu thường. Trước đó quy tắc không gắn ngày nên hết Tết vẫn giữ.
+- Nút nằm trong thiệp (trang hồi đáp, xác nhận tham dự, khung thiết kế, phong thư, xem thiệp) giữ màu theo thiệp, không bị màu Tết đè. Trước đó khách mở thiệp mời thấy nút xác nhận tham dự màu kem/đỏ thay vì màu của thiệp.
+- Viền vàng chỉ áp cho nút của app (.btn, .app-button, .landing-button, nút nổi), không áp cho mọi nút (ô màu, ô lựa chọn, nút Thêm trang trong Studio giữ viền riêng).
+- Hộp thoại Tạo mẫu của admin hiện lại tên loại thiệp và gợi ý "Bắt đầu với thiệp chúc/thiệp mời trắng", thay cho lời chào của người gửi.
 
 **Các commit gần nhất trên `main`:**
 
-- `e6e7a70` - feat(admin): bulk actions and usage check for Studio resources (2027-01-01)
-- `3900848` - feat(admin): flat table, type tabs and full paging for Studio resources (2027-01-01)
-- `990e046` - fix(reply): keep the shaded reply panel off the heart border (2027-01-01)
-- `08ac6b9` - feat(seo): suggested designs and copy buttons on occasion pages (2027-01-01)
-- `80666d6` - fix(footer): align the logo with the column headings (2027-01-01)
-- `46a5952` - feat(seo): Tet theme and richer layout for occasion and guide pages (2027-01-01)
+- `92a45f6` - fix(tet): keep original selector weight for Tet button colours (2027-01-02)
+- `61a6ce9` - fix(tet): gate Tet buttons to the festival window and keep card button colours (2027-01-02)
+- `1b739c3` - Merge pull request #115 from GNAUQ153/redesign-ui-tet-2027 (2027-01-02)
+- `5adb4b1` - feat(studio): reply stage tab, visible fit button and softer reply fields (2027-01-02)
+- `502a2e2` - feat(studio): compact reply card editor with content and appearance tabs (2027-01-01)
+- `3a430d3` - Merge pull request #114 from GNAUQ153/feat/card-studio-editing-and-packaging (2027-01-01)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

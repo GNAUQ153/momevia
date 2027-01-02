@@ -124,9 +124,13 @@ test('Create buttons do not wait for a slow or failed session check', async () =
   disposeFailed();
 });
 
-test('Homepage retains the hero and closing create actions', () => {
+test('Homepage exposes create actions in the hero, demo, guide and closing', () => {
   const html = render();
-  assert.equal((html.match(/<button[^>]*\sdata-home-create[\s>][^>]*aria-haspopup="dialog"/g) || []).length, 2);
+  for (const id of ['home-interactive-title', 'home-guide', 'home-closing']) {
+    const section = html.split('aria-labelledby="' + id + '"')[1]?.split('</section>')[0];
+    assert.match(section ?? '', /<button[^>]*data-home-create[^>]*aria-haspopup="dialog"/);
+  }
+  assert.match(html, /<button[^>]*data-home-create-set="tet-homecoming"[^>]*aria-haspopup="dialog"/);
   for (const lang of ['vi', 'en']) {
     const locale = JSON.parse(readFileSync(new URL(`../../../../web/assets/locales/${lang}.json`, import.meta.url), 'utf8'));
     assert(locale['home.landing.create'].trim());

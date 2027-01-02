@@ -1,15 +1,16 @@
 import { REPLY_APPEARANCE, REPLY_COPY } from '../../../../shared/card-studio/details/reply-card.js';
-import { ANIMAL_SKINS, DEFAULT_SKIN_OPACITY, PRINTED_BORDERS } from '../../../../shared/card-studio/media/paper-prints.js';
+import { ANIMAL_SKINS, DEFAULT_SKIN_OPACITY, MEANDER_BORDERS, PRINTED_BORDERS } from '../../../../shared/card-studio/media/paper-prints.js';
 import { currentLocale, t } from '../../../../core/i18n.js';
 import { readRecipientFile } from '../recipient-plan-import.js';
 import { keepsakeBlocks } from '../../../../shared/card-studio/details/keepsake-blocks.js';
 import { detailPalettes } from '../../../../shared/card-studio/details/detail-style.js';
 import { CARD_LIMITS, cardPages, cardRsvpEnabled, CARD_CHOICES, CARD_PICKS, CARD_TEMPLATES, cardTemplate } from '../../../../shared/card-studio/index.js';
 import { html } from '../../render/paint.js';
-import { CARD_FONTS, cardPhotoUrl } from '../../render/card.js';
+import { CARD_FONTS, cardPhotoUrl, cardResponseColors } from '../../render/card.js';
 import { renderSticker } from '../../render/sticker.js';
 import { bindListOrder } from '../editing/list-order.js';
-import { button, choiceMenu, choices, dropdown, section, selectField, slider, swatches, textInput, toggle, transparencySlider } from '../controls.js';
+import { meanderSwatch } from '../../../../shared/card-studio/render/meander-border.js';
+import { button, choiceMenu, choices, colorRow, dropdown, section, selectField, slider, swatches, textInput, toggle, transparencySlider } from '../controls.js';
 import { setSelectOptions } from '../../../../ui/select.js';
 import { icon } from '../icons.js';
 import { PAPER_ITEM_ID, PAPER_SHAPES, PAPER_SIZE, PAGE_TRANSITIONS } from '../../../../shared/card-studio/model.js';
@@ -307,7 +308,7 @@ function cardPaperPanel(api, set) {
     format: value => value + '%',
   });
   const borderThickness = set.add({ node: thickness.node, update(design) {
-    thickness.node.hidden = !Object.hasOwn(PRINTED_BORDERS, design.card.border);
+    thickness.node.hidden = !Object.hasOwn(PRINTED_BORDERS, design.card.border) && !Object.hasOwn(MEANDER_BORDERS, design.card.border);
     thickness.update(design);
   } });
   const template = cardTemplate(api.design().templateId);
@@ -328,7 +329,7 @@ function cardPaperPanel(api, set) {
       set.add(swatches({ label: t('cardStudio.envelope.patternColor'), colors: palette(template?.card.patternColor), custom: t('cardStudio.color.custom'),
         read: design => design.card.patternColor, write: write('patternColor') })))],
       border: () => [section(null,
-        set.add(choices({ label: t('cardStudio.card.border'), options: option('border', CARD_PICKS.cardBorder), read: design => design.card.border, write: write('border') })),
+        set.add(choices({ label: t('cardStudio.card.border'), options: option('border', CARD_PICKS.cardBorder).map(([value, label]) => [value, label, meanderSwatch(value)]), read: design => design.card.border, write: write('border') })),
         borderThickness, set.add(borderOpacity),
         set.add(swatches({ label: t('cardStudio.card.borderColor'), colors: palette(template?.card.borderColor), custom: t('cardStudio.color.custom'),
           read: design => design.card.borderColor, write: write('borderColor') })))],
@@ -393,6 +394,85 @@ function recipientModes(api, set) {
   } })];
 }
 
+const APPEARANCE_KEYS = ['font', 'partFonts', 'paper', 'ink', 'accent', ...Object.keys(REPLY_APPEARANCE)];
+// Chữ người nhận thấy khi ô để trống (khớp card-reply.js và rsvp.js); thiệp chúc không có lời dẫn mặc định.
+const REPLY_DEFAULTS = {
+  greeting: { title: 'gift.reply.title', name: 'gift.reply.name', note: 'gift.reply.body', send: 'gift.reply.send' },
+  invitation: { title: 'gift.reply.title', intro: 'cardStudio.replyCard.inviteIntro', name: 'gift.reply.name', note: 'rsvp.note',
+    attending: 'rsvp.answer.attending', declined: 'rsvp.answer.declined', tentative: 'rsvp.answer.tentative', send: 'cardStudio.replyCard.sendRsvp' },
+};
+const replyDefault = (key, invitation) => REPLY_DEFAULTS[invitation ? 'invitation' : 'greeting'][key] ?? null;
+// Tab đang mở giữ nguyên khi bảng vẽ lại (đổi mục rồi quay về, hoàn tác...).
+let replyTab = 'content';
+
+// Ô chữ của thiệp phản hồi: để trống thì hiện mờ đúng chữ mặc định trên thiệp kèm nhãn "Mặc định";
+// đã sửa thì có nút khôi phục. Không điền sẵn chữ mặc định để người nhận tiếng Anh vẫn thấy bản tiếng Anh.
+function defaultedInput({ label, max, multiline, fallback, read, write }) {
+  const control = textInput({ label, max, multiline, read, write,
+    placeholder: fallback ? t(fallback) : t('cardStudio.replyCard.introHint') });
+  const badge = html('span', 'cs-field__default', t('cardStudio.replyCard.default'));
+  const reset = button(t('cardStudio.replyCard.reset'), () => {
+    control.input.value = '';
+    write('');
+    control.input.focus();
+  }, { className: 'cs-field__reset', icon: icon('undo', 14) });
+  reset.setAttribute('aria-label', t('cardStudio.replyCard.resetFor', { field: label }));
+  const title = control.node.querySelector('.cs-field__label');
+  const head = html('div', 'cs-field__head');
+  title.replaceWith(head);
+  head.append(title, badge, reset);
+  return { node: control.node, update(design) {
+    control.update(design);
+    const custom = Boolean(read(design)?.trim());
+    badge.hidden = custom || !fallback;
+    reset.hidden = !custom;
+  } };
+}
+
+// Hai tab Nội dung / Giao diện thay cho hai mục gập dài; ← → chuyển tab như tablist chuẩn.
+function replyTabs(tabs) {
+  const list = html('div', 'cs-reply-tabs');
+  list.setAttribute('role', 'tablist');
+  const panes = [];
+  const buttons = tabs.map(([id, label, content]) => {
+    const tab = html('button', 'cs-reply-tabs__tab', label);
+    tab.type = 'button';
+    tab.id = 'cs-reply-tab-' + id;
+    tab.dataset.replyTab = id;
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-controls', 'cs-reply-pane-' + id);
+    const pane = html('div', 'cs-reply-pane', content);
+    pane.id = 'cs-reply-pane-' + id;
+    pane.setAttribute('role', 'tabpanel');
+    pane.setAttribute('aria-labelledby', tab.id);
+    panes.push(pane);
+    return tab;
+  });
+  const show = id => {
+    replyTab = id;
+    buttons.forEach((tab, index) => {
+      const active = tab.dataset.replyTab === id;
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+      panes[index].hidden = !active;
+    });
+  };
+  for (const tab of buttons) {
+    tab.addEventListener('click', () => show(tab.dataset.replyTab));
+    tab.addEventListener('keydown', event => {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+      if (!step) return;
+      event.preventDefault();
+      const next = buttons[(buttons.indexOf(tab) + step + buttons.length) % buttons.length];
+      show(next.dataset.replyTab);
+      next.focus();
+    });
+  }
+  list.append(...buttons);
+  show(tabs.some(([id]) => id === replyTab) ? replyTab : tabs[0][0]);
+  return html('div', 'cs-reply-tabs__wrap', list, ...panes);
+}
+
 // Phản hồi theo loại thiệp: thiệp chúc nhận tên và lời nhắn; thiệp mời thêm xác nhận tham dự (RSVP).
 function replyPanel(api, set) {
   const invitation = api.design().mode === 'invitation';
@@ -412,18 +492,40 @@ function replyPanel(api, set) {
     if (value) design.replyCard[key] = value;
     else delete design.replyCard[key];
   }, t('cardStudio.history.event'), { merge: 'replyCard.' + key });
-  const fields = REPLY_COPY.filter(key => invitation || !['attending', 'declined', 'tentative'].includes(key));
-  const copy = folded('cardStudio.replyCard.copy', ...fields.map(key => set.add(textInput({
+  const choiceKeys = ['attending', 'declined', 'tentative'];
+  const input = key => set.add(defaultedInput({
     label: t('cardStudio.replyCard.' + key), max: key === 'intro' ? 300 : 80, multiline: key === 'intro',
-    read: design => design.replyCard?.[key] ?? '', write: changeReply(key),
-  }))));
-  const appearance = folded('cardStudio.replyCard.appearance',
+    fallback: replyDefault(key, invitation), read: design => design.replyCard?.[key] ?? '', write: changeReply(key),
+  }));
+  // Thiệp mời: ba nhãn lựa chọn tham dự ít khi sửa nên gập lại, tự mở khi đã có nhãn riêng.
+  const choiceFold = invitation ? folded('cardStudio.replyCard.choices', html('div', 'cs-reply-fields', ...choiceKeys.map(input))) : null;
+  if (choiceFold) choiceFold.open = choiceKeys.some(key => api.design().replyCard?.[key]?.trim());
+  const copy = html('div', 'cs-reply-fields', ...REPLY_COPY.flatMap(key => choiceKeys.includes(key)
+    ? (key === choiceKeys[0] && choiceFold ? [choiceFold] : [])
+    : [input(key)]));
+  const customized = design => APPEARANCE_KEYS.some(key => design.replyCard?.[key] != null);
+  const inheritNote = html('p', 'cs-reply-inherit__note');
+  const inheritReset = button(t('cardStudio.replyCard.inheritAll'), () => api.update(design => {
+    if (!design.replyCard) return;
+    for (const key of APPEARANCE_KEYS) delete design.replyCard[key];
+  }, t('cardStudio.history.event')), { className: 'cs-reply-inherit__reset', icon: icon('undo', 16) });
+  const inherit = set.add({ node: html('div', 'cs-reply-inherit', inheritNote, inheritReset), update(design) {
+    const own = customized(design);
+    inheritNote.textContent = t(own ? 'cardStudio.replyCard.customized' : 'cardStudio.replyCard.inheriting');
+    inheritNote.parentElement.classList.toggle('is-custom', own);
+    inheritReset.hidden = !own;
+  } });
+  const colors = set.add(colorRow({
+    label: t('cardStudio.replyCard.colors'), colors: palette(), custom: t('cardStudio.color.custom'),
+    inherit: t('cardStudio.replyCard.inherit'), auto: t('cardStudio.replyCard.auto'),
+    items: ['paper', 'ink', 'accent'].map(key => ({ key, label: t('cardStudio.replyCard.' + key),
+      read: design => design.replyCard?.[key], write: changeReply(key),
+      effective: design => cardResponseColors(design.card, design.replyCard)[key] })),
+  }));
+  const appearance = html('div', 'cs-reply-appearance', inherit,
     partFontPanel(api, set, 'reply', design => design.replyCard,
       mutate => api.update(design => mutate(design.replyCard ??= {}), t('cardStudio.history.event'))),
-    ...['paper', 'ink', 'accent'].map(key => set.add(swatches({
-      label: t('cardStudio.replyCard.' + key), colors: palette(), custom: t('cardStudio.color.custom'),
-      read: design => design.replyCard?.[key], write: changeReply(key),
-    }))),
+    colors,
     ...Object.entries(REPLY_APPEARANCE).map(([key, values]) => set.add(dropdown({
       label: t('cardStudio.replyCard.' + key),
       options: [
@@ -431,13 +533,12 @@ function replyPanel(api, set) {
         ...values.map(value => [value, t('cardStudio.replyCard.option.' + value)]),
       ],
       read: design => design.replyCard?.[key] ?? (key === 'icon' ? values[0] : ''), write: changeReply(key),
-    }))),
-    button(t('cardStudio.replyCard.inherit'), () => api.update(design => {
-      if (!design.replyCard) return;
-      for (const key of ['font', 'partFonts', 'paper', 'ink', 'accent', ...Object.keys(REPLY_APPEARANCE)]) delete design.replyCard[key];
-    }, t('cardStudio.history.event'))));
+    }))));
   const note = html('p', 'cs-panel__note', t('cardStudio.replyCard.dateRequired'));
-  const customization = html('div', '', copy, appearance);
+  const customization = html('div', 'cs-reply-editor', replyTabs([
+    ['content', t('cardStudio.replyCard.tab.content'), copy],
+    ['appearance', t('cardStudio.replyCard.tab.appearance'), appearance],
+  ]));
   return [reply, set.add({ node: note, update(design) {
     note.hidden = !invitation || !enabled(design) || Boolean(design.event?.date && design.event?.time);
   } }), set.add({ node: customization, update(design) {

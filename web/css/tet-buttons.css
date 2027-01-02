@@ -1,0 +1,62 @@
+/* Shared Tết treatment for action buttons and compact controls.
+   Chỉ bật trong khung Tết (html[data-tet-home], season-theme.js tự tắt sau 21/2/2027) và chỉ cho nút của app:
+   nút nằm trong thiệp (trang hồi đáp, xác nhận tham dự, khung thiết kế, phong thư, xem thiệp) giữ màu theo thiệp. */
+:root {
+  --tet-action-fill: #a51d30;
+  --tet-action-hover: #861625;
+  --tet-action-ink: #fff4dc;
+  --tet-action-border: #b48638;
+  --tet-action-soft: #fff3da;
+  --tet-action-soft-hover: #ffe5ae;
+  --tet-action-soft-ink: #781c2c;
+  --tet-action-focus: #8f4623;
+}
+
+html[data-color-mode="dark"] {
+  --tet-action-fill: #a82738;
+  --tet-action-hover: #bf3545;
+  --tet-action-border: #e7b967;
+  --tet-action-soft: #392733;
+  --tet-action-soft-hover: #50323c;
+  --tet-action-soft-ink: #ffe0a2;
+  --tet-action-focus: #f5c86d;
+}
+
+/* Keep primary share actions distinct from their dark dialog surfaces. */
+html[data-color-mode="dark"]:where([data-tet-home]) :is(.success-card, .social-panel) {
+  --tet-action-fill: #c43d4f;
+  --tet-action-hover: #c03b49;
+}
+
+html:where([data-tet-home]) body :is(.btn, .app-button, .landing-button, .floating-tool):not(:where(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *) {
+  border-color: var(--tet-action-border);
+}
+
+html:where([data-tet-home]) body :is(.btn, .app-button, .landing-button, .floating-tool):not(:where(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *):focus-visible {
+  outline: 2px solid var(--tet-action-focus);
+  outline-offset: 3px;
+}
+
+html:where([data-tet-home]):root :is(body, #main, #site-header):not([hidden]) :is(.btn--dark, .landing-button--primary, .editor-primary, .cs-button.is-primary, .auth-panel .auth-submit, .nav-create, .nav-studio:not(.nav-admin), .login-trigger, .floating-tool--support):not(:where(.is-danger, .admin-sale__danger)):not(:where(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *) {
+  border-color: var(--tet-action-border);
+  background: var(--tet-action-fill);
+  color: var(--tet-action-ink);
+}
+
+html:where([data-tet-home]):root :is(body, #main, #site-header):not([hidden]) :is(.btn--outline, .btn--light, .landing-button--secondary, .cs-button:not(.is-primary), .color-mode-toggle, .nav-toggle, .floating-tool--top):not(:where(.is-danger, .admin-sale__danger)):not(:where(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *) {
+  border-color: var(--tet-action-border);
+  background: var(--tet-action-soft);
+  color: var(--tet-action-soft-ink);
+}
+
+html:where([data-tet-home]):root :is(body, #main, #site-header):not([hidden]) :is(.btn--dark, .landing-button--primary, .editor-primary, .cs-button.is-primary, .auth-panel .auth-submit, .nav-create, .nav-studio:not(.nav-admin), .login-trigger, .floating-tool--support):hover:not(:where(:disabled, [aria-disabled="true"], .is-danger, .admin-sale__danger)):not(:where(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *) {
+  background-color: var(--tet-action-hover);
+}
+
+html:where([data-tet-home]):root :is(body, #main, #site-header):not([hidden]) :is(.btn--outline, .btn--light, .landing-button--secondary, .cs-button:not(.is-primary), .color-mode-toggle, .nav-toggle, .floating-tool--top):hover:not(:where(:disabled, [aria-disabled="true"], .is-danger, .admin-sale__danger)):not(:where(.cs-response-theme, .rsvp-panel, .reply-card, .cs-canvas, .cs-env, .cs-viewer) *) {
+  background-color: var(--tet-action-soft-hover);
+}
+
+html[data-color-mode="dark"]:where([data-tet-home]) :is(#main .success-card, #modal-root .social-panel) .btn--dark:hover:not(:disabled) {
+  color: var(--tet-action-ink);
+}

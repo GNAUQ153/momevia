@@ -1,10 +1,11 @@
 import { letteringFonts } from '../../../shared/card-studio/media/fonts.js';
 import { detailPalettes } from '../../../shared/card-studio/details/detail-style.js';
 import { detailPaper } from './paper/detail-paper.js';
+import { meanderFrame } from '../../../shared/card-studio/render/meander-border.js';
 import { occasionPhotoUrl, occasionPhotoVariant } from '../../../shared/card-studio/media/occasion-photos.js';
 import { containUtility } from '../../../shared/card-studio/layout/utility-layout.js';
 import { CARD_SIZE, cardTextLink } from '../../../shared/card-studio/index.js';
-import { ANIMAL_SKINS, DEFAULT_SKIN_OPACITY, PRINTED_BORDERS } from '../../../shared/card-studio/media/paper-prints.js';
+import { ANIMAL_SKINS, DEFAULT_SKIN_OPACITY, MEANDER_BORDERS, PRINTED_BORDERS } from '../../../shared/card-studio/media/paper-prints.js';
 import { html, mix, paperLayers, patternPaint, svg, textureOverlay, uid } from './paint.js';
 import { renderUtility } from './paper/utilities.js';
 import { framePlaceholder, renderSticker } from './sticker.js';
@@ -197,15 +198,27 @@ export function readableInk(ink, paper) {
   return target;
 }
 
-export function applyCardResponseTheme(node, card, config, signal) {
+// Chữ tiêu đề (lớn nhất) và chữ nội dung của thiệp chính: thiệp phản hồi mượn màu và font từ hai đoạn này.
+function responseSources(card) {
   const text = card.elements.filter(element => element.type === 'text' && !element.hidden);
   const heading = text.reduce((largest, element) => !largest || element.props.size > largest.props.size ? element : largest, null)?.props;
   const body = text.find(element => element.props.binding === 'message')?.props ??
     text.find(element => element.props !== heading && !CARD_FONTS[element.props.font]?.family.endsWith('cursive'))?.props;
-  const bodyInk = body?.color ?? heading?.color;
-  const base = config?.paper ?? card.paper;
-  const accent = readableInk(config?.accent ?? heading?.color ?? card.borderColor, base);
-  const ink = readableInk(config?.ink ?? bodyInk ?? accent, base);
+  return { heading, body };
+}
+
+// Màu giấy, chữ, nhấn mà thiệp phản hồi đang dùng (màu tự chọn hoặc lấy theo thiệp chính); Studio dùng để hiện ô màu.
+export function cardResponseColors(card, config) {
+  const { heading, body } = responseSources(card);
+  const paper = config?.paper ?? card.paper;
+  const accent = readableInk(config?.accent ?? heading?.color ?? card.borderColor, paper);
+  const ink = readableInk(config?.ink ?? body?.color ?? heading?.color ?? accent, paper);
+  return { paper, ink, accent };
+}
+
+export function applyCardResponseTheme(node, card, config, signal) {
+  const { heading, body } = responseSources(card);
+  const { paper: base, accent, ink } = cardResponseColors(card, config);
   const input = mix(base, brightness(base) < .23 ? '#000000' : '#ffffff', .34);
   const parts = config?.partFonts ?? {};
   const headingFont = CARD_FONTS[parts.title ?? config?.font ?? heading?.font] ?? CARD_FONTS.display;
@@ -248,7 +261,7 @@ export function applyCardResponseTheme(node, card, config, signal) {
     'button-font': (CARD_FONTS[parts.button] ?? bodyFont).family,
     'rule-color': surface.borderColor,
     'control-ink': readableInk(brightness(base) < .23 ? '#fff7ee' : '#392c35', base),
-    'frame-inset': (Object.hasOwn(PRINTED_BORDERS, surface.border) ? surface.borderThickness ?? 4 : 4.5) + '%',
+    'frame-inset': ((Object.hasOwn(PRINTED_BORDERS, surface.border) || Object.hasOwn(MEANDER_BORDERS, surface.border)) ? surface.borderThickness ?? 4 : 4.5) + '%',
   })) node.style.setProperty('--cs-response-' + name, value);
   const accentSticker = card.elements.find(element => element.type === 'sticker' && !element.hidden &&
     !element.props.assetId && !element.props.photoAssetIds?.length && !element.props.videoAssetId);
@@ -397,8 +410,10 @@ function paper(card, height = CARD_SIZE.height, assetUrl, shadeResponse = false)
     surface.append(edge);
     root.append(surface);
   }
+  const meander = Object.hasOwn(MEANDER_BORDERS, card.border);
+  if (meander) root.append(meanderFrame(card, size, path));
   if (path) {
-    if (!torn && card.border !== 'none' && !Object.hasOwn(PRINTED_BORDERS, card.border)) {
+    if (!meander && !torn && card.border !== 'none' && !Object.hasOwn(PRINTED_BORDERS, card.border)) {
       for (const scale of card.border === 'double' ? [.94, .91] : [.94]) {
         root.append(svg('path', { d: path, fill: 'none', stroke: card.borderColor, 'stroke-opacity': borderOpacity, 'stroke-width': 2,
           transform: `translate(300 420) scale(${scale}) translate(-300 -420)` }));

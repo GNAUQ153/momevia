@@ -115,6 +115,10 @@ html.is-page-pending::after {
 .nav-links a:is(:hover, .is-active) {
   color: var(--purple);
 }
+#site-header :is(.nav-links, .mobile-nav, .nav-actions) a[aria-current="page"] {
+  font-weight: 800;
+}
+
 .nav-links .is-active::after {
   content: "";
   position: absolute;

@@ -604,3 +604,17 @@ html[data-festival]:not([data-color-mode="dark"]) .auth-showcase__explore:hover 
     height: clamp(200px, 57vw, 300px);
   }
 }
+
+.design-sets-page .design-sets-page__header--filtered {
+  margin-block-end: 20px;
+  padding-block: 0;
+}
+
+.design-sets-page__header--filtered :is(.design-sets-page__kicker, .design-sets-page__lead) {
+  display: none;
+}
+
+.design-sets-page__header--filtered h1 {
+  margin-block: 0;
+  font-size: clamp(1.5rem, 2.6vw, 2rem);
+}

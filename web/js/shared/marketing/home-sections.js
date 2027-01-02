@@ -33,25 +33,40 @@ export function renderOccasions({ text, attr, translate }) {
 }
 
 const showcases = [
-  { kind: 'invite', template: 'editorial-noir', mode: 'invitation' },
-  { kind: 'greet', template: 'cherry-post', mode: 'greeting' },
+  {
+    kind: 'invite', template: 'editorial-noir', mode: 'invitation',
+    images: [['wild-invitation', 621, 517], ['wild-save-the-date', 410, 472], ['invitation-rsvp', 360, 490]],
+    features: [['calendar', 'inviteEvent'], ['clock', 'inviteTimePlace'], ['users', 'inviteRsvp']],
+  },
+  {
+    kind: 'greet', template: 'cherry-post', mode: 'greeting',
+    images: [['greeting-envelope', 613, 571], ['greeting-record-player', 520, 482]],
+    features: [['heart', 'greetWish'], ['image', 'greetMedia'], ['sparkles', 'greetInteractive']],
+  },
 ];
+
+export function renderPurposeArt(mode, attr) {
+  const { kind, images } = showcases.find(showcase => showcase.mode === mode);
+  return `<div class="landing-purpose__art" ${attr ? `role="img" ${attr('aria-label', `home.landing.${kind}Artwork`)}` : 'aria-hidden="true"'}>
+    ${images.map(([image, width, height]) => `<span class="landing-purpose__figure landing-purpose__figure--${image}"><img src="/assets/occasion-showcase/${image}.webp"
+      alt="" width="${width}" height="${height}" loading="lazy" decoding="async" /></span>`).join('')}
+  </div>`;
+}
 
 export function renderPurposeShowcase({ text, attr }) {
   return `<section class="landing-section landing-purpose-showcase" aria-labelledby="home-purposes" data-mkt-reveal>
     <div class="container wrap">
       <div class="landing-heading"><h2 id="home-purposes">${text('home.landing.purposes')}</h2></div>
-      <div class="landing-purposes">${showcases.map(({ kind, template, mode }) => `
+      <div class="landing-purposes">${showcases.map(({ kind, template, mode, features }) => `
         <article class="landing-purpose landing-purpose--${kind}">
-          <div class="landing-purpose__art" role="img" ${attr('aria-label', `home.landing.${kind}Artwork`)} data-purpose-art="${template}">
-            <img class="landing-purpose__fallback" src="/assets/card-studio/occasion-art/${template}-open.webp"
-              alt="" width="550" height="510" loading="lazy" decoding="async" />
-            <div class="landing-purpose__scene" inert aria-hidden="true"></div>
-          </div>
+          ${renderPurposeArt(mode, attr)}
           <div class="landing-purpose__copy">
             <p class="landing-kicker">${text(`shell.nav.exploreMenu.${mode}`)}</p>
             <h3>${text(`home.landing.${kind}Title`)}</h3>
             <p>${text(`home.landing.${kind}Lead`)}</p>
+            <ul class="landing-purpose__features" role="list">
+              ${features.map(([symbol, key]) => `<li>${icon(symbol, 16)}<span>${text(`home.landing.${key}`)}</span></li>`).join('')}
+            </ul>
             <a class="landing-button landing-button--secondary" href="/design/new?selectedSet=${template}&amp;type=${mode}" data-link>
               ${text(`home.landing.${kind}Action`)} ${icon('arrow-up-right', 17)}
             </a>

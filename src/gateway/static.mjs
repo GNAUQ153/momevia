@@ -3,6 +3,7 @@ import { createGzip } from 'node:zlib';
 import fs from 'node:fs';
 import path from 'node:path';
 import { projectRoot } from '../shared/paths.mjs';
+import { streamMediaAsset } from '../shared/asset-response.mjs';
 import { referenceStickerAssetAliases } from '../../web/js/shared/card-studio/reference-stickers.js';
 import { escapeHtml } from '../../web/js/shared/locale.js';
 import { renderAppDocument, renderSeoDocument } from '../../web/js/shared/seo-document.js';
@@ -141,6 +142,13 @@ export function staticFile(req, res, url, { cacheControl, preferSourceClient = f
     const type = mime[path.extname(file)] ?? 'application/octet-stream';
     const cache = cacheControl ?? (type.startsWith('text/html') || (useSourceClient && sourceAsset)
       ? 'no-store' : pathname.startsWith('/assets/locales/') ? 'no-cache' : 'public, max-age=300');
+    if (pathname.startsWith('/assets/music/') && type.startsWith('audio/')) {
+      const headOnly = req.method === 'HEAD';
+      return streamMediaAsset(res, {
+        filePath: file, headOnly, range: headOnly ? undefined : req.headers.range,
+        headers: { ...securityHeaders, 'content-type': type, 'cache-control': cache },
+      });
+    }
     return sendStatic(req, res, { type, cache, file, allowBrotli: !(useSourceClient && sourceAsset) });
   }
 

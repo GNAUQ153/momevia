@@ -9,7 +9,7 @@ const envelopeImage = (name, open = false) => [`/assets/card-studio/occasion-art
 export const SEO_PAGES = [
   { path: '/', key: 'home', image: ['/assets/tet-hero-goat-800.webp', 800, 827] },
   { path: '/explore', key: 'explore', image: envelopeImage('editorial-noir') },
-  { path: '/about', key: 'about', image: envelopeImage('ivory-romance') },
+  { path: '/about', key: 'about', image: ['/assets/momevia-mark.webp', 192, 89] },
   { path: '/thiep-sinh-nhat', key: 'birthdayGreeting', locale: 'vi', style: 'birthday', cardType: 'greeting', image: envelopeImage('cherry-post') },
   { path: '/thiep-moi-sinh-nhat', key: 'birthdayInvitation', style: 'birthday', cardType: 'invitation', image: envelopeImage('editorial-noir', true) },
   { path: '/thiep-cuoi', key: 'weddingInvitation', style: 'wedding', cardType: 'invitation', image: envelopeImage('ivory-romance', true) },

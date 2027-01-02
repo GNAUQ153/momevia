@@ -1,4 +1,4 @@
-.landing-occasions .landing-occasions__heading h2 {
+.hz-wall__heading {
   font-size: clamp(2rem, 4.8vw, 4.25rem);
 }
 
@@ -21,7 +21,7 @@
 }
 
 @media (max-width: 720px), (hover: none), (pointer: coarse) {
-  .landing-occasions .landing-occasions__heading h2 {
+  .hz-wall__heading {
     font-size: clamp(1.75rem, 7.5vw, 3.25rem);
   }
 }

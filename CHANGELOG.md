@@ -1,3 +1,46 @@
+## Unreleased - Tối ưu tải trang và trình tạo thiệp (PR #116, 2027-01-02)
+
+- Khám phá ưu tiên dựng các mẫu gần vùng đang xem. Trang chủ dùng lại danh mục mẫu và giữ chỗ cho bộ sưu tập Tết để giảm xê dịch bố cục.
+- Trình tạo thiệp tải danh mục song song với mã giao diện. Người dùng có thể chỉnh nội dung trong lúc bộ chọn nhãn dán chờ danh sách chủ đề.
+- Biểu mẫu đăng nhập, danh sách trong Studio và thống kê quản trị có thể hiển thị trước khi các phần phụ tải xong.
+- Máy chủ hỗ trợ gzip cho danh mục công khai. Không cần chuyển đổi dữ liệu.
+
+## Unreleased - Sửa lỗi giao diện Tết 2027 (PR #115): màu nút, hộp thoại Tạo mẫu, phát nhạc (2027-01-02)
+
+- Màu nút Tết (đỏ, viền vàng) chỉ bật trong khung Tết như nền Tết: tự tắt sau 21/2/2027, ngày 22/2 nút trở về màu thường. Trước đó quy tắc không gắn ngày nên hết Tết vẫn giữ.
+- Nút nằm trong thiệp (trang hồi đáp, xác nhận tham dự, khung thiết kế, phong thư, xem thiệp) giữ màu theo thiệp, không bị màu Tết đè. Trước đó khách mở thiệp mời thấy nút xác nhận tham dự màu kem/đỏ thay vì màu của thiệp.
+- Viền vàng chỉ áp cho nút của app (.btn, .app-button, .landing-button, nút nổi), không áp cho mọi nút (ô màu, ô lựa chọn, nút Thêm trang trong Studio giữ viền riêng).
+- Hộp thoại Tạo mẫu của admin hiện lại tên loại thiệp và gợi ý "Bắt đầu với thiệp chúc/thiệp mời trắng", thay cho lời chào của người gửi.
+- Nhạc công khai: Range sai dạng hoặc xin nhiều đoạn được bỏ qua và trả cả tệp (200) thay vì lỗi 416; chỉ trả 416 khi đoạn xin nằm ngoài cỡ tệp. Áp dụng chung cho tệp riêng tư.
+- Giữ nguyên độ ưu tiên CSS của màu nút Tết như bản gốc: nút Đăng nhập/Đăng ký ở chế độ tối mùa Tết vẫn dùng nền chuyển màu (sửa lỗi CI auth-dark-style).
+- Triển khai: có sửa máy chủ (src/shared/asset-response.mjs), deploy Railway trước rồi Hostinger.
+
+## Unreleased - Studio: tab Lời hồi đáp trên canvas, nút Vừa khung, ô nhập nhẹ hơn (2027-01-02)
+
+- Thanh Phong thư / Thiệp chính phía trên canvas có thêm tab "Lời hồi đáp" khi thiệp đã bật lời hồi đáp (thiệp mời: đã bật xác nhận tham dự). Bấm là mở thẳng trang hồi đáp và mục soạn bên trái.
+- Ở trang Lời hồi đáp: thanh thu phóng, dải trang và nút Chọn nhiều ẩn đi vì không dùng được ở đây; dòng gợi ý ghi trang tự co vừa khung. Sửa lỗi quay lại trang hồi đáp bị lệch xuống và hụt mép dưới: Studio căn lại đến khi bố cục đứng yên, dừng ngay khi người dùng tự cuộn.
+- Thanh thu phóng có nút "Vừa khung" luôn thấy cạnh ô phần trăm (màn lớn); màn nhỏ vẫn chọn Vừa trong danh sách mức.
+- Thống nhất tên gọi "Lời hồi đáp" trong trình soạn: nút "Cài đặt lời hồi đáp" ở tiện ích Xác nhận tham dự, danh sách phần của thiệp mời ở màn chọn loại thiệp.
+- Trạng thái lưu chỉ ghi "Đã lưu"; chú thích khi rê chuột ghi giờ lưu, không còn số phiên bản (r85).
+- Trang hồi đáp người nhận thấy: ô nhập thành dòng viết trên nền giấy nhạt với nét kẻ dưới, không còn khung viền bao quanh như biểu mẫu. Cỡ ô giữ nguyên nên thiệp có hình (tim, tròn…) không đổi bố cục.
+- Triển khai: chỉ đổi frontend, upload Hostinger.
+
+## Unreleased - Studio: mục Lời hồi đáp gọn hơn, chia tab Nội dung và Giao diện (2027-01-01)
+
+- Tiện ích: khi đang sửa một mục, hàng nút các mục thu thành một dòng "‹ Tiện ích / Lời hồi đáp"; bấm dòng đó để mở lại và đổi mục. Vào Tiện ích từ thanh bên thì hàng nút vẫn mở sẵn. Điện thoại vẫn dùng ô chọn như cũ.
+- Lời hồi đáp chia hai tab Nội dung và Giao diện thay cho hai mục gập dài; tab đang mở được giữ khi quay lại.
+- Ô chữ không còn để trống: chưa sửa thì hiện mờ đúng chữ đang có trên thiệp (Lời hồi đáp, Tên của bạn, Lời đáp, Gửi lời đáp; thiệp mời dùng chữ xác nhận tham dự) kèm nhãn "Mặc định"; đã sửa thì có nút "Khôi phục". Chữ mặc định không được lưu vào thiệp, nên người nhận xem tiếng Anh vẫn thấy bản tiếng Anh.
+- Thiệp mời: ba nhãn lựa chọn tham dự gộp vào mục gập "Nhãn lựa chọn tham dự", tự mở khi đã có nhãn riêng.
+- Màu giấy, màu chữ, màu nhấn thành ba ô màu trên một hàng, hiện màu đang dùng (kể cả màu lấy theo thiệp chính, viền nét đứt); bấm ô nào mới mở bảng màu của ô đó, có nút "Theo thiệp chính".
+- Đầu tab Giao diện ghi rõ đang dùng font, màu, họa tiết của thiệp chính hay đã có giao diện riêng, kèm nút "Dùng lại thiết kế thiệp chính".
+- Triển khai: chỉ đổi frontend, upload Hostinger.
+
+## Unreleased - Giao diện Tết Đinh Mùi và trải nghiệm tạo thiệp (2027-01-01)
+
+- Cập nhật trang chủ Tết với phần giới thiệu thiệp mời, thiệp chúc, thiệp tương tác dùng thử và hướng dẫn tạo thiệp trong ba bước.
+- Làm mới trang Về chúng tôi, hộp thoại chọn loại thiệp và màu sắc thanh điều hướng ở chế độ sáng và tối.
+- Thêm viền hồi văn trong Card Studio. Trình phát đĩa than gọn hơn, hỗ trợ tua lùi hoặc tiến 5 giây. Máy chủ hỗ trợ tải từng phần tệp nhạc để tua khi phát.
+
 ## Unreleased - Studio trên màn hình thu gọn (2027-01-01)
 
 - Khi xoay ngang, thu gọn bảng để chuyển công cụ sang cạnh thiệp. Tab đang chọn vẫn hiện khi thay đổi chiều rộng. Thư viện sticker chừa vùng thao tác và giữ nút thêm trang trong tầm nhìn.

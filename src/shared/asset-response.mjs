@@ -41,40 +41,44 @@ export function sendBuiltinThumbnail(req, res, bytes) {
   return res.end(bytes);
 }
 
+export function streamMediaAsset(res, { filePath, range, headers: responseHeaders, headOnly = false }) {
+  if (res.destroyed || res.writableEnded) return;
+  const size = statSync(filePath).size;
+  const headers = { ...responseHeaders, 'accept-ranges': 'bytes' };
+  let start = 0,
+    end = size - 1,
+    status = 200;
+  // Range sai dạng hoặc xin nhiều đoạn (bytes=0-1,5-9): bỏ qua và trả cả tệp (200), như trước khi hỗ trợ Range.
+  // Chỉ trả 416 khi đúng dạng một đoạn nhưng nằm ngoài cỡ tệp.
+  const m = range ? /^bytes=(\d*)-(\d*)$/.exec(range) : null;
+  if (m && (m[1] || m[2])) {
+    start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+    end = m[1] && m[2] ? Math.min(size - 1, Number(m[2])) : size - 1;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start >= size || end < start) {
+      res.writeHead(416, { ...headers, 'content-range': 'bytes */' + size });
+      return res.end();
+    }
+    status = 206;
+    headers['content-range'] = 'bytes ' + start + '-' + end + '/' + size;
+  }
+  res.writeHead(status, { ...headers, 'content-length': end - start + 1 });
+  if (headOnly) return res.end();
+  const source = createReadStream(filePath, { start, end });
+  pipeline(source, res, () => {});
+  return source;
+}
+
 // Quyền truy cập phải được kiểm tra tại route trước khi gọi hàm này.
 export function streamPrivateAsset(res, file) {
   if (res.destroyed || res.writableEnded) return;
   // Video và âm thanh hỗ trợ Range: trình duyệt (nhất là Safari) tua và phát dần thay vì tải hết tệp.
   if (file.contentType === 'video/webm' || file.contentType.startsWith('audio/')) {
-    const size = statSync(file.filePath).size,
-      headers = {
-        'content-type': file.contentType,
-        'cache-control': 'private, no-store',
-        'x-content-type-options': 'nosniff',
-        'accept-ranges': 'bytes',
-      };
-    let start = 0,
-      end = size - 1,
-      status = 200;
-    if (file.range) {
-      const m = /^bytes=(\d*)-(\d*)$/.exec(file.range);
-      if (!m || (!m[1] && !m[2])) {
-        res.writeHead(416, { ...headers, 'content-range': 'bytes */' + size });
-        return res.end();
-      }
-      start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
-      end = m[1] && m[2] ? Math.min(size - 1, Number(m[2])) : size - 1;
-      if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || start >= size || end < start) {
-        res.writeHead(416, { ...headers, 'content-range': 'bytes */' + size });
-        return res.end();
-      }
-      status = 206;
-      headers['content-range'] = 'bytes ' + start + '-' + end + '/' + size;
-    }
-    res.writeHead(status, { ...headers, 'content-length': end - start + 1 });
-    const source = createReadStream(file.filePath, { start, end });
-    pipeline(source, res, () => {});
-    return source;
+    const headers = {
+      'content-type': file.contentType,
+      'cache-control': 'private, no-store',
+      'x-content-type-options': 'nosniff',
+    };
+    return streamMediaAsset(res, { filePath: file.filePath, range: file.range, headers });
   }
   res.writeHead(200, {
     'content-type': file.contentType,

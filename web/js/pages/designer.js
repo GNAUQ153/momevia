@@ -129,9 +129,7 @@ export function mountDesigner(main, { id = null, cardSet = null, catalogs, creat
       if (untouched) {
         label = detail = message('admin.studioCatalog.unsavedTemplate');
       } else if (label?.key === 'editor.status.clean') {
-        detail = message('editor.saveFeedback.detail', {
-          status: { format: 'message', ...label }, detail: { format: 'message', ...detail },
-        });
+        // Chỉ ghi "Đã lưu"; chú thích nói giờ lưu, không hiện số phiên bản (r85) vì người dùng không cần biết.
         label = message('editor.saveFeedback.saved');
       }
       setText(status, label);

@@ -1,3 +1,4 @@
+import { displayRecipient } from '../../../../shared/delivery/recipient-naming.js';
 import { redPacketThumbnail } from '../../render/red-packet.js';
 import { surfaceControl } from './surface-control.js';
 import { t } from '../../../../core/i18n.js';
@@ -15,7 +16,7 @@ import { cardPanel, shapesPanel, cardUtilitiesPanel, layersPanel, customPagePane
 import { itemsPanel, giftPanel, countdownPanel, loosePaperPanel } from './enclosure-panel.js';
 import { decorPanel, stickerLibrary, stickersPanel } from './sticker-panel.js';
 import { videoPanel, musicPanel, soundPanel, photoPanel } from './media-panel.js';
-import { PACKAGING_KINDS, PACKAGING_PRESETS, packagingColors, packagingPreset } from '../../../../shared/card-studio/packaging.js';
+import { PACKAGING_KINDS, PACKAGING_PRESETS, activePackaging, packagingColors, packagingPreset } from '../../../../shared/card-studio/packaging.js';
 import { colourPackage, packageArtwork } from '../../render/packaging.js';
 
 function packagingControls(api, set) {
@@ -30,6 +31,7 @@ function packagingControls(api, set) {
   });
   const envelopeFrame = html('span', 'cs-package__envelope-photo');
   envelopeFrame.setAttribute('aria-hidden', 'true');
+  let packetArt = redPacketThumbnail(api.design().envelope.color);
   let envelopeSignature;
   const swatchPreview = colors => html('span', 'cs-package__palette', ...[colors[0], colors[2], colors[3]].map(color => {
     const sample = html('span');
@@ -48,12 +50,14 @@ function packagingControls(api, set) {
   }, t('cardStudio.packaging.label'), { merge: 'envelope.packaging' });
   const type = choices({ label: t('cardStudio.packaging.label'), columns: 3,
     options: [['envelope', t('cardStudio.packaging.kind.envelope'), envelopeFrame],
-      ['red-packet', t('cardStudio.delivery.red-packet'), redPacketThumbnail('#b51f2d')],
+      ['red-packet', t('cardStudio.delivery.red-packet'), packetArt],
       ...thumbnails.map(({ key, frame }) => [key, t(`cardStudio.packaging.kind.${key}`), frame])],
     read: kind, write: key => {
       if (key === kind(api.design())) return;
       if (key === 'red-packet') api.update(design => { design.envelope.delivery = key; }, t('cardStudio.packaging.label'));
-      else choose(finishes(key)[0]?.id, key !== 'envelope');
+      else if (api.design().envelope.delivery === 'red-packet' && packagingPreset(api.design().envelope.packaging)?.kind === key) {
+        api.update(design => { delete design.envelope.delivery; }, t('cardStudio.packaging.label'));
+      } else choose(finishes(key)[0]?.id, key !== 'envelope');
     } });
   const picker = set.add({ node: type.node, update(design) {
     type.update(design);
@@ -61,6 +65,9 @@ function packagingControls(api, set) {
     const signature = [shape, color, material, texture].join('|');
     if (signature !== envelopeSignature) {
       envelopeSignature = signature;
+      const next = redPacketThumbnail(color);
+      packetArt.replaceWith(next);
+      packetArt = next;
       envelopeFrame.replaceChildren(shapeArt(shape, design.envelope));
     }
     for (const { key, preset, art } of thumbnails) {
@@ -137,8 +144,13 @@ function envelopePanel(api, set) {
   const packetTitle = textInput({ label: t('cardStudio.delivery.title'), max: 60,
     read: design => design.envelope.packetTitle ?? '', write: write('packetTitle') });
   packetTitle.input.dataset.redPacketTitle = '';
+  packetTitle.input.addEventListener('focus', api.showPacketTitle);
   set.add({ node: packetTitle.node, update(design) {
     packetTitle.node.hidden = design.envelope.delivery !== 'red-packet';
+    if (!packetTitle.node.hidden) {
+      const document = api.document();
+      packetTitle.input.placeholder = document.bindings?.recipientName ? displayRecipient(document) : '';
+    }
     packetTitle.update(design);
   } });
   return [packaging, packetTitle.node, envelopeOptions];
@@ -269,10 +281,10 @@ function effectsPanel(api, set) {
           else selectOpening(value);
         } }), api, 'effect')),
       set.add({ node: help, update(design) {
-        help.hidden = Boolean(packagingPreset(design.envelope.packaging)) || !design.items.card.enabled || available(design).includes('ink-reveal');
+        help.hidden = Boolean(activePackaging(design.envelope)) || !design.items.card.enabled || available(design).includes('ink-reveal');
       } }),
       set.add({ node: riseHint, update(design) { riseHint.hidden = opening(design) !== 'rise-spin'; } }),
-      set.add({ node: packageHint, update(design) { packageHint.hidden = !packagingPreset(design.envelope.packaging); } }),
+      set.add({ node: packageHint, update(design) { packageHint.hidden = !activePackaging(design.envelope); } }),
       set.add({ node: savedHint, update(design) {
         const kind = savedOpening(design);
         savedHint.hidden = kind === opening(design);

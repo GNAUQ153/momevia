@@ -10,10 +10,13 @@ async function openPacket(root, { touch = false } = {}) {
   assert.equal(await stage.getAttribute('data-side'), 'back');
   assert(await flap.isHidden());
   assert(await stage.locator('.cs-env__items').isHidden());
+  const hint = root.locator('.cs-red-packet__hint');
+  assert.equal(await hint.innerText(), await flip.getAttribute('aria-label'));
   if (touch) await flip.tap();
   else await flip.press('Enter');
   assert.equal(await stage.getAttribute('data-side'), 'front');
   assert(await flip.isHidden());
+  assert.equal(await hint.innerText(), await flap.getAttribute('aria-label'));
   if (touch) await flap.tap();
   else await flap.press('Enter');
   const viewer = root.locator('.cs-viewer:not([hidden])');
@@ -72,12 +75,30 @@ export async function runRedPacketBrowser(base, account) {
     await sender.mouse.up();
     assert.equal(await studioStage.getAttribute('data-side'), 'front');
     await studio.locator('[data-red-packet-title]').fill('Mừng xuân');
+    assert.equal(await studioStage.getAttribute('data-side'), 'back');
+    assert.equal(await studioStage.locator('.cs-red-packet__title').innerText(), 'Mừng xuân');
     await studio.locator('.cs-canvas__envelope [data-red-packet]').first().waitFor();
     await sender.locator('.editor-save-status[data-tone="saved"]').waitFor();
     await sender.reload();
     assert.equal(await studio.locator('button[data-value="red-packet"]').getAttribute('aria-checked'), 'true');
     await sender.locator('[data-editor-action="preview"]').click();
-    await openPacket(sender.locator('dialog.cs-preview[open]'));
+    const preview = sender.locator('dialog.cs-preview[open]');
+    await openPacket(preview);
+    const hint = preview.locator('.cs-red-packet__hint');
+    await hint.click();
+    const lid = preview.locator('[data-red-packet-control="open"]');
+    await lid.waitFor();
+    const { x, y, width, height } = await lid.boundingBox();
+    const pull = async distance => {
+      await sender.mouse.move(x + width / 2, y + height * .8);
+      await sender.mouse.down();
+      await sender.mouse.move(x + width / 2, y + height * .8 - distance, { steps: 8 });
+      await sender.mouse.up();
+    };
+    await pull(8);
+    assert(await lid.isVisible());
+    await pull(height);
+    await preview.locator('.cs-viewer:not([hidden]) .cs-card').first().waitFor();
     await sender.locator('[data-editor-action="preview-close"]').click();
 
     const route = base + '/api/designs/designs/' + id;

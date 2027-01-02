@@ -694,6 +694,10 @@ export class CardStudio {
           if (previous && surface.assetId !== previous) releaseUnusedAssets(document, [previous]);
         }, t('creator.surface.' + target), options);
       },
+      showPacketTitle: () => {
+        if (studio.#experience.opened) studio.#experience.reset({ restoreFocus: false });
+        studio.#experience.envelope.rotateTo(0, 180);
+      },
       insideEnvelope: () => studio.#experience.opened && studio.#experience.envelope.element.dataset.side !== 'back',
       pageKey: () => [studio.#pageId, studio.#detailsPage, studio.#tab,
         studio.#tab === 'envelope-stickers' && studio.#api.insideEnvelope()].join(':'),
@@ -2130,7 +2134,9 @@ export class CardStudio {
     const hint = back && (!packet || open) ? 'cardStudio.canvas.turnFront'
       : active ? (active.surface === 'inside' ? 'cardStudio.sticker.selectedInside' : 'cardStudio.sticker.selectedOutside')
       : stickers && open ? (both ? 'cardStudio.canvas.insideStickerHint' : 'cardStudio.canvas.placeInside')
+      : stickers && packet ? 'cardStudio.delivery.packetStickerHint'
       : stickers ? 'cardStudio.canvas.envelopeStickerHint'
+      : open && packet && ENCLOSURE_TABS.has(this.#tab) ? 'cardStudio.delivery.packetItemsHint'
       : open ? (ENCLOSURE_TABS.has(this.#tab) ? 'cardStudio.tf.itemsHint' : 'cardStudio.canvas.selectItem')
       : packet ? 'cardStudio.delivery.studioHint' : wrapped ? 'cardStudio.packaging.studioHint' : 'cardStudio.canvas.envelopeHint';
     setText(this.#canvasHint, message(hint));
@@ -2259,7 +2265,10 @@ export class CardStudio {
       const side = envelope.element.dataset.side;
       envelope.rotateTo(0, side === 'back' ? 0 : 180);
     }, '', true);
-    const front = tool(message('cardStudio.canvas.front'), 'rotate', () => this.#experience.envelope.rotateTo(0, 0), '', true);
+    const front = tool(message('cardStudio.canvas.front'), 'rotate', () => {
+      const packet = this.#document().cardStudio.envelope.delivery === 'red-packet';
+      this.#experience.envelope.rotateTo(0, packet && !this.#experience.opened ? 180 : 0);
+    }, '', true);
     flip.append(caption('span', 'cs-tool__mobile-label', message('cardStudio.canvas.turn')));
     front.append(caption('span', 'cs-tool__mobile-label', message('cardStudio.canvas.resetView')));
     this.#openTool = tool(message('cardStudio.canvas.open'), 'play', () => this.#playOpen(), 'is-primary');

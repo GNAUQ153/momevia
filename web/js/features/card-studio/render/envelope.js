@@ -173,7 +173,7 @@ export class EnvelopeView {
   #packetDecals = null;
 
   /**
-   * @param {{ onActivate?: (event: Event) => void, onClose?: () => void, onPackageClose?: (velocity: number) => boolean, closeLabel?: string, closeOnEdge?: boolean, rotatable?: boolean, signal?: AbortSignal, label?: string, staticOpen?: boolean }} options
+   * @param {{ onActivate?: (event: Event) => void, onPacketAction?: (button: HTMLButtonElement) => void, onClose?: () => void, onPackageClose?: (velocity: number) => boolean, closeLabel?: string, closeOnEdge?: boolean, rotatable?: boolean, signal?: AbortSignal, label?: string, staticOpen?: boolean }} options
    */
   constructor(options = {}) {
     this.#options = options;
@@ -418,8 +418,10 @@ export class EnvelopeView {
       if (this.#openingMotion !== opening) return;
       onFlapOpening?.();
       if (this.#openingMotion !== opening) return;
-      const flap = this.#flap.animate([{ transform: 'translateZ(3.5px) rotateX(0deg)' }, { transform: 'translateZ(-3.5px) rotateX(180deg)' }],
-        { duration: timing(950, 570), easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'forwards' });
+      const from = this.#packetControls ? this.#flap.style.transform : '';
+      this.#flap.style.removeProperty('transform');
+      const flap = this.#flap.animate([{ transform: from || flapPose(0) }, { transform: flapPose(180) }],
+        { duration: from ? timing(360, 240) : timing(950, 570), easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'forwards' });
       opening.push(flap);
       await flap.finished;
       if (this.#openingMotion !== opening) return;
@@ -649,6 +651,7 @@ export class EnvelopeView {
     if (this.#packetControls) {
       this.#packetControls.flip.hidden = this.#opened || !back;
       this.#packetControls.open.hidden = this.#opened || back;
+      if (!this.#opened) this.#options.onPacketAction?.(back ? this.#packetControls.flip : this.#packetControls.open);
     }
     if (this.#package) {
       this.#package.orient(this.element, this.#rotation);
@@ -672,11 +675,13 @@ export class EnvelopeView {
   #bind() {
     const signal = this.#options.signal;
     this.element.addEventListener('pointerdown', event => {
-      if (!event.isPrimary || event.button !== 0 || event.target.closest?.('[data-red-packet-control="open"], [data-item], .cs-env__close-flap, .cs-package__trigger, .cs-package__close-edge, video')) return;
+      if (!event.isPrimary || event.button !== 0 || event.target.closest?.('[data-item], .cs-env__close-flap, .cs-package__trigger, .cs-package__close-edge, video')) return;
       const close = this.element.hasAttribute('data-close-on-edge') && Boolean(event.target.closest?.('.cs-env__close-edge'));
       const flap = this.element.hasAttribute('data-swipe-flap') && Boolean(event.target.closest?.('.cs-env__flap .cs-env__close-edge'));
+      const lift = this.#packetControls && event.target === this.#packetControls.open;
       this.#drag = { id: event.pointerId, x: event.clientX, y: event.clientY, start: { ...this.#rotation }, moved: false, close,
-        flap: flap ? this.#flap : null, travel: flap ? Math.max(44, this.body.clientHeight * .34) : 0, fold: 0 };
+        started: event.timeStamp, lift, flap: flap || lift ? this.#flap : null,
+        travel: lift ? Math.max(44, event.target.offsetHeight * 1.5) : flap ? Math.max(44, this.body.clientHeight * .34) : 0, fold: 0 };
       this.element.setPointerCapture(event.pointerId);
     }, { signal });
     this.element.addEventListener('pointermove', event => {
@@ -686,7 +691,11 @@ export class EnvelopeView {
       if (!drag.moved && Math.hypot(dx, dy) < 6) return;
       drag.moved = true;
       if (drag.flap) {
-        drag.fold = Math.max(0, Math.min(1, dy / drag.travel));
+        drag.fold = Math.max(0, Math.min(1, (drag.lift ? -dy : dy) / drag.travel));
+        if (drag.lift) {
+          drag.flap.style.transform = flapPose(165 * drag.fold);
+          return;
+        }
         // Keep the flap above the inserts until they begin to tuck inside.
         drag.flap.style.transform = flapPose(180 - 76 * drag.fold);
         return;
@@ -700,20 +709,31 @@ export class EnvelopeView {
       if (!drag || drag.id !== event.pointerId) return;
       this.#drag = null;
       this.element.classList.remove('is-dragging');
-      if (drag.flap && drag.moved) {
-        if (drag.flap === this.#flap && event.type === 'pointerup' && drag.fold >= .48) this.#options.onClose?.();
+      const released = event.type === 'pointerup';
+      const elapsed = Math.max(1, event.timeStamp - drag.started);
+      if (drag.lift && (drag.flap !== this.#flap || this.#opened)) return;
+      if (drag.flap && (drag.moved || drag.lift)) {
+        const lift = !drag.moved || drag.fold >= .4 || (drag.fold > .18 && (drag.y - event.clientY) / elapsed > .5);
+        if (drag.lift && released && lift) this.#options.onActivate?.(event);
+        else if (!drag.lift && drag.flap === this.#flap && released && drag.fold >= .48) this.#options.onClose?.();
         else {
           const from = drag.flap.style.transform;
           drag.flap.style.removeProperty('transform');
-          if (!globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            drag.flap.animate([{ transform: from }, { transform: flapPose(180) }], { duration: 180, easing: 'ease-out' });
+          if (from && !globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            drag.flap.animate([{ transform: from }, { transform: flapPose(drag.lift ? 0 : 180) }], { duration: 180, easing: 'ease-out' });
           }
         }
         return;
       }
       if (this.#packetControls && !this.#opened) {
-        if (drag.moved || event.type !== 'pointerup') this.rotateTo(0, this.element.dataset.side === 'back' ? 180 : 0);
-        else if (this.element.dataset.side === 'back') this.#turnPacket();
+        if (!released) this.rotateTo(drag.start.x, drag.start.y);
+        else if (drag.moved) {
+          const dx = Math.abs(event.clientX - drag.x);
+          const flick = dx > this.body.clientWidth * .18 && dx > Math.abs(event.clientY - drag.y) && dx / elapsed > .5;
+          const startedBack = drag.start.y > 90 && drag.start.y < 270;
+          const back = flick ? !startedBack : this.element.dataset.side === 'back';
+          this.rotateTo(0, back ? 180 : 0);
+        } else if (this.element.dataset.side === 'back') this.#turnPacket();
         return;
       }
       if (drag.moved || event.type !== 'pointerup') return;

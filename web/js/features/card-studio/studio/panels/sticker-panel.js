@@ -1,7 +1,7 @@
 import { currentLocale, t } from '../../../../core/i18n.js';
 import { CARD_LIMITS, CARD_CHOICES, STICKERS, STICKER_THEMES, enclosedStickerKeys, itemRotation, stickerById, STICKER_ITEM_LIMITS, studioStickerReference, UPLOADED_STICKER } from '../../../../shared/card-studio/index.js';
 import { envelopeSurfaceStickers } from '../../../../shared/card-studio/templates.js';
-import { packagingPreset } from '../../../../shared/card-studio/packaging.js';
+import { activePackaging } from '../../../../shared/card-studio/packaging.js';
 import { exteriorExposed, onFlap } from '../../render/envelope.js';
 import { canDetach, supportsPlacement } from '../editing/sticker-transfer.js';
 import { html } from '../../render/paint.js';
@@ -151,11 +151,12 @@ function stickerList(api, set, target) {
   let loopControls = [];
   set.add({ node: list, update(design) {
     const open = target === 'envelope' && api.insideEnvelope?.();
-    const items = target === 'envelope' ? envelopeSurfaceStickers(design, undefined, open) : [];
-    const { delivery, packaging, shape } = design.envelope;
-    const both = open && exteriorExposed(packagingPreset(packaging)?.kind);
+    const packaging = activePackaging(design.envelope);
+    const items = target === 'envelope' ? envelopeSurfaceStickers(design, Boolean(packaging), open) : [];
+    const { delivery, shape } = design.envelope;
+    const both = open && exteriorExposed(packaging?.kind);
     if (both) {
-      const outside = envelopeSurfaceStickers(design);
+      const outside = envelopeSurfaceStickers(design, Boolean(packaging));
       items.push(...outside.filter(item => packaging || delivery === 'red-packet' || !onFlap(shape, item)));
     }
     const nextKey = JSON.stringify(items.map(item => [item.id, both, item.surface, item.hidden, item.props.sticker, item.props.animate, item.props.flipX, item.props.photoAssetIds, item.props.videoAssetId]));

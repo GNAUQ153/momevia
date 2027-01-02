@@ -1,3 +1,9 @@
+## Unreleased - Dễ chỉnh và mở bao lì xì hơn (2027-01-02)
+
+- Chạm vào lời nhắc để lật bao rồi mở nắp, hoặc kéo nắp lên. Bao có nhiều món cho phép chọn từng món theo tên. Hoa mờ dần để dễ nhìn vật phẩm.
+- Khi đổi từ hộp sang bao, Studio hiển thị đúng hình dán và hiệu ứng. Quay lại cùng kiểu hộp sẽ khôi phục màu và mẫu hộp đã chọn. Thiệp pop-up bật lên từ miệng bao.
+- Tiêu đề đổi màu theo giấy và thu phóng cùng bao. Khi sửa chữ, Studio hiển thị mặt có tiêu đề. Vùng soạn chừa thêm chỗ để kéo thiệp lên.
+
 ## Unreleased - Thêm chủ đề sticker Chữ cái (2027-01-02)
 
 - Card Studio có thêm 188 sticker trong chủ đề Chữ cái, gồm 47 mẫu xanh lá, 64 mẫu đỏ vintage, 25 mẫu giấy báo và 52 mẫu nhiều màu. Mỗi mẫu có tên tiếng Việt và tiếng Anh.

@@ -32,6 +32,8 @@ export const PACKAGING_PRESETS = Object.freeze([
 
 export const PACKAGING_IDS = Object.freeze(PACKAGING_PRESETS.map(preset => preset.id));
 export const packagingPreset = id => PACKAGING_PRESETS.find(preset => preset.id === id);
+// A packet can retain its previous box finish for a round trip through the picker.
+export const activePackaging = envelope => envelope.delivery === 'red-packet' ? undefined : packagingPreset(envelope.packaging);
 
 export function packagingColors(preset, design) {
   const { envelope } = design;

@@ -1,5 +1,6 @@
 import { soundtrackById } from '../../../shared/canvas/resources/soundtracks.js';
 import { t } from '../../../core/i18n.js';
+import { selectControl } from '../../../ui/select.js';
 import { CARD_PAPER_POPUP, CARD_RECORD_SECONDS, CARD_RISE_SPIN, CARD_SIZE, ITEM_OFFSET_LIMIT, UPLOADED_STICKER, cardBackgroundEffect, cardPages, envelopeLayers, itemRotation, pageViewCard } from '../../../shared/card-studio/index.js';
 import { effectiveOpeningEffect, openingCardPage } from '../../../shared/card-studio/opening-effects.js';
 import { packagingPreset } from '../../../shared/card-studio/packaging.js';
@@ -104,6 +105,9 @@ export class CardExperience {
   #scene;
   #back;
   #packageClose;
+  #packetPicker = null;
+  #packetAction = null;
+  #packetHint = html('button', 'cs-red-packet__hint');
   #stopAudio;
   #cardItem = null;
   #cardObserver = null;
@@ -164,11 +168,20 @@ export class CardExperience {
     this.#corner = html('div', 'cs-experience__corner', this.#music.button, this.#ambience.button);
     this.#envelope = new EnvelopeView({
       signal, label: options.labels.open, onActivate: event => void this.open({ activation: event }),
+      onPacketAction: control => {
+        if (this.#options.showHint === false || this.#packetAction === control) return;
+        this.#packetAction = control;
+        this.#packetHint.textContent = control.title;
+      },
       closeLabel: options.closeLabel,
       closeOnEdge: options.closeOnEdge,
       onClose: () => void this.#closeEnvelope(),
       onPackageClose: velocity => this.closePackage(velocity),
     });
+    this.#packetHint.type = 'button';
+    // The matching flap/flip button already owns the keyboard action.
+    this.#packetHint.tabIndex = -1;
+    this.#packetHint.addEventListener('click', () => this.#packetAction?.click(), { signal });
     this.hint = html('p', 'cs-experience__hint', options.labels.open);
     this.hint.hidden = options.showHint === false;
     // Bìa thiệp mời: dòng mở đầu, tiêu đề, ngày phía trên phong thư và nút "Mở phong thư" bên dưới.
@@ -336,6 +349,7 @@ export class CardExperience {
       && this.#envelope.items.classList.contains('is-settled');
     // Studio has its own close button. The reader still needs the floating one.
     this.#packageClose.hidden = !ready || Boolean(this.#options.onItemMove);
+    if (this.#packetPicker) this.#packetPicker.hidden = !ready;
     this.#envelope.setPackageCloseEdges(Boolean(ready));
   }
 
@@ -513,6 +527,29 @@ export class CardExperience {
     if (this.#cardItem) this.#cardObserver.observe(this.#cardItem);
     for (const node of inserts) if (node.dataset.item === 'paper') this.#cardObserver.observe(node);
     this.#inserts = [this.#cardItem, ...inserts].filter(Boolean);
+    this.#packetPicker?.remove();
+    this.#packetPicker = null;
+    if (this.#design.envelope.delivery === 'red-packet' && !this.#options.onItemMove) {
+      const readable = this.#inserts.filter(node => !node.dataset.item.startsWith('decor:'));
+      if (readable.length > 1) {
+        // Keep covered inserts reachable without moving the sender's layers.
+        const label = t('cardStudio.tf.group.enclosures');
+        const picker = selectControl({
+          label, options: [['', label], ...readable.map(node => [node.dataset.item, node.getAttribute('aria-label')])],
+          onChange: kind => {
+            const source = readable.find(node => node.dataset.item === kind);
+            picker.value = '';
+            if (!source || picker.hidden) return;
+            this.openItem(kind, source);
+            if (!this.#viewer.hidden) this.#returnFocus = picker;
+          },
+        });
+        picker.classList.add('cs-packet-picker');
+        picker.hidden = true;
+        this.#packetPicker = picker;
+        this.element.append(picker);
+      }
+    }
     this.#envelope.items.classList.toggle('has-inserts', inserts.length > 0);
     this.#envelope.items.classList.toggle('has-card', Boolean(this.#cardItem));
     // Thứ tự lớp do người gửi sắp xếp (mặc định: thiệp dưới cùng, hình trang trí trên cùng).
@@ -523,6 +560,10 @@ export class CardExperience {
     // An open package can be rendered again after autosave. Fit its replacement
     // inserts before making them visible so they never paint outside the well.
     if (this.#envelope.packageOpening) this.#fitItems();
+    if (revealed && this.#options.onItemMove && this.#design.envelope.delivery === 'red-packet') {
+      this.#fitItems();
+      this.#fitScene();
+    }
     this.#envelope.items.classList.toggle('is-risen', revealed);
     clearInterval(this.#insertClock);
     if (this.#quality) this.#refreshClocks();
@@ -562,14 +603,21 @@ export class CardExperience {
     }
     // 0.41: chỗ cho nắp mở và thiệp ở vị trí mặc định; thêm 6% cho bóng đổ.
     const limit = this.#design.envelope.delivery === 'red-packet' ? 2.4 : 1.1;
-    const lift = Math.min(limit, Math.max(.41, -top / width + .06));
+    // Leave drag room above the open packet so small moves don't recenter the
+    // entire workspace on release. Larger offsets still expand the scene.
+    const editingPacket = this.#options.onItemMove && this.opened && this.#design.envelope.delivery === 'red-packet';
+    const lift = Math.min(limit, Math.max(editingPacket ? 1.22 : .41, -top / width + .06));
     this.element.style.setProperty('--scene-lift', lift.toFixed(3));
   }
 
   #renderCover() {
     const design = this.#design;
-    if (design.envelope.delivery === 'red-packet') this.hint.textContent = t('cardStudio.delivery.flip');
-    else this.hint.textContent = this.#options.labels.open;
+    if (design.envelope.delivery === 'red-packet') {
+      if (!this.hint.contains(this.#packetHint)) this.hint.replaceChildren(this.#packetHint);
+    } else {
+      this.#packetAction = null;
+      this.hint.textContent = this.#options.labels.open;
+    }
     const copy = coverCopy(design);
     this.element.toggleAttribute('data-cover', Boolean(copy));
     this.element.style.setProperty('--cover-accent', this.#design.seal.color);
@@ -810,10 +858,19 @@ export class CardExperience {
       drag.position = this.#containItem(drag.origin.x + localX * drag.sx / drag.bounds.width * 100,
         drag.origin.y + localY * drag.sy / drag.bounds.height * 100, drag.bounds);
       this.#positionItem(node, drag.position);
+      if (this.#design.envelope.delivery === 'red-packet' && !drag.frame) {
+        // Fit tall drags while the user can still adjust the placement.
+        drag.frame = requestAnimationFrame(() => {
+          if (!drag || this.#draggedItem !== node || !node.isConnected) return;
+          drag.frame = 0;
+          this.#fitScene();
+        });
+      }
     });
     node.addEventListener('pointerup', event => {
       if (drag?.id !== event.pointerId) return;
       const position = drag.position;
+      if (drag.frame) cancelAnimationFrame(drag.frame);
       drag = null;
       if (this.#draggedItem === node) this.#draggedItem = null;
       if (position) {
@@ -826,6 +883,8 @@ export class CardExperience {
     node.addEventListener('lostpointercapture', () => {
       if (!drag) return;
       this.#positionItem(node, drag.origin);
+      if (drag.frame) cancelAnimationFrame(drag.frame);
+      if (this.#design.envelope.delivery === 'red-packet') this.#fitScene();
       drag = null;
       if (this.#draggedItem === node) this.#draggedItem = null;
     });
@@ -1017,10 +1076,10 @@ export class CardExperience {
         // Nhiều lớp vẫn phải xuất hiện hết trước thời hạn chờ hiệu ứng mở thư.
         const stagger = Math.min(1, 12 / this.#inserts.length);
         const animations = this.#inserts.map((node, index) => {
-          if (packet) return slideRedPacketInsert(node, index * stagger, false, compact).finished;
           if (paperPopup && node === this.#cardItem) {
-            return playPocketPopup(node, { mouth, intensity, compact, signal });
+            return playPocketPopup(node, { mouth, intensity, compact, signal, packet });
           }
+          if (packet) return slideRedPacketInsert(node, index * stagger, false, compact).finished;
           const spring = reveal && !riseSpin && !paperOpening && node === this.#cardItem;
           return riseFromPocket(node, index * stagger, mouth, compact, spring, insertDelay).finished;
         });

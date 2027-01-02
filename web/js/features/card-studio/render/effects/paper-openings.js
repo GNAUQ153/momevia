@@ -42,20 +42,21 @@ export function playInkReveal(target, card, { intensity, delay, signal }) {
   ], { delay, duration: 620 + intensity * 80 }]], signal, () => delete text.dataset.paperOpening);
 }
 
-export function playPocketPopup(insert, { mouth, intensity, compact, signal }) {
+export function playPocketPopup(insert, { mouth, intensity, compact, signal, packet = false }) {
   const face = insert.querySelector('.cs-item__card');
   if (!face || signal.aborted) return;
   // The pocket itself occludes the print. Keep the hinge inside it and preserve the saved layer order.
-  const dx = mouth.x - insert.offsetLeft;
-  const dy = mouth.y - insert.offsetTop - insert.offsetHeight * .3;
+  const dx = packet ? 0 : mouth.x - insert.offsetLeft;
+  const dy = packet ? 0 : mouth.y - insert.offsetTop - insert.offsetHeight * .3;
   const angle = 54 + intensity * 5;
   const timing = { duration: compact ? 730 : 950 };
-  const rest = 'translate(-50%, calc(var(--item-rise) * -1)) rotate(var(--item-angle))';
+  const rise = packet ? 'var(--packet-rise)' : 'var(--item-rise)';
+  const rest = `translate(-50%, calc(${rise} * -1)) rotate(var(--item-angle))`;
   face.dataset.paperOpening = CARD_PAPER_POPUP;
   return play([
     [insert, [
       { transform: `translate(calc(-50% + ${dx}px), ${dy}px) rotate(0deg)`, easing: 'cubic-bezier(.22,.8,.3,1)' },
-      { transform: `translate(-50%, calc(var(--item-rise) * -1 - ${intensity}%)) rotate(var(--item-angle))`,
+      { transform: `translate(-50%, calc(${rise} * -1 - ${intensity}%)) rotate(var(--item-angle))`,
         offset: .75, easing: 'ease-in-out' },
       { transform: rest },
     ], timing],

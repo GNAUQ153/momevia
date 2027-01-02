@@ -8785,6 +8785,10 @@ body.is-designing:has(.cs-workspace) {
   --env-width: min(310px, 68cqw, calc((100cqh - var(--scene-reserve)) / (var(--scene-lift) + 1.96)));
 }
 
+.cs-experience[data-red-packet] > .cs-experience__scene:has(.cs-insert.is-movable:active) {
+  transition: none;
+}
+
 .cs-env[data-red-packet] {
   aspect-ratio: 5 / 9;
 }
@@ -8811,6 +8815,32 @@ body.is-designing:has(.cs-workspace) {
   transform: translate(-50%, calc(-1 * var(--packet-rise, 0px))) rotate(var(--item-angle));
 }
 
+.cs-experience[data-red-packet] > .cs-experience__hint {
+  top: min(calc(50% + var(--env-width) * .9 + 10px), calc(100% - 52px));
+  padding: 0;
+}
+
+.cs-experience[data-red-packet] > .cs-flower-bloom {
+  z-index: 12;
+  transition: opacity .25s ease-out;
+}
+
+.cs-experience[data-red-packet]:has(.cs-env__items.is-settled) > .cs-flower-bloom {
+  opacity: .18;
+}
+
+.cs-red-packet__hint {
+  display: block;
+  min-height: 44px;
+  padding: 8px 16px;
+  background: transparent;
+  border: 0;
+  border-radius: inherit;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
 .cs-red-packet__control--flip {
   touch-action: pan-y;
   cursor: grab;
@@ -8824,10 +8854,15 @@ body.is-designing:has(.cs-workspace) {
   position: absolute;
   inset: 35% 8% auto;
   color: #fff5df;
-  font: 650 clamp(.85rem, 2.7cqw, 1.65rem) / 1.25 var(--font-serif);
+  font: 650 calc(var(--env-width) * .083) / 1.25 var(--font-serif);
   text-align: center;
   overflow-wrap: anywhere;
   text-shadow: 0 1px 3px #190b0b;
+}
+
+.cs-red-packet__title.is-dark-ink {
+  color: #562333;
+  text-shadow: 0 1px 2px #fff5df;
 }
 
 .cs-red-packet__control {
@@ -8845,6 +8880,7 @@ body.is-designing:has(.cs-workspace) {
 }
 
 .cs-red-packet__control--open {
+  touch-action: none;
   align-self: start;
   height: 17%;
 }

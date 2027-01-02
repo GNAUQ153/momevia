@@ -1,4 +1,4 @@
-import { darken, html, lighten, svg } from './paint.js';
+import { darken, html, lighten, luminance, svg } from './paint.js';
 import { canvas, gradient, surface } from '../../../shared/card-studio/render/envelope-art.js';
 
 const width = 600;
@@ -28,7 +28,12 @@ export function redPacketFaces(design, { recipient, assetUrl }) {
   const envelope = design.envelope;
   const front = paper('cs-env__back', envelope, rectangle, assetUrl);
   const label = envelope.packetTitle?.trim() || recipient;
-  if (label) front.append(html('span', 'cs-red-packet__title', label));
+  if (label) {
+    const title = html('span', 'cs-red-packet__title', label);
+    const lightness = (luminance(envelope.color) + luminance(envelope.gradient?.end ?? envelope.color)) / 2;
+    title.classList.toggle('is-dark-ink', lightness > .55);
+    front.append(title);
+  }
   const inside = paper('cs-env__inside', design.liner, rectangle, assetUrl);
   const pocket = paper('cs-env__pocket', envelope, rectangle, assetUrl);
   pocket.firstElementChild.append(svg('path', {
@@ -48,7 +53,8 @@ export function redPacketControl(label, kind, activate) {
   button.setAttribute('aria-label', label);
   button.title = label;
   button.addEventListener('click', event => {
-    if (kind !== 'flip' || event.detail === 0) activate(event);
+    // Pointer gestures finish on pointerup. Keep keyboard and hint activation.
+    if (event.detail === 0) activate(event);
   });
   return button;
 }

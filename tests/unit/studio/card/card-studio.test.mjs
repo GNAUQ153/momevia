@@ -370,6 +370,12 @@ test('Opening compatibility uses package, front card and visible resolved text w
       assert.deepEqual(availableOpeningEffects(design), ['none', 'confetti', 'sparkles', 'hearts']);
       assert.equal(effectiveOpeningEffect(design), 'none');
       assert.equal(design.openEffect.kind, 'petals-spiral');
+      design.envelope.delivery = 'red-packet';
+      assert.equal(effectiveOpeningEffect(design), 'petals-spiral');
+      assert(availableOpeningEffects(design).includes('paper-popup'));
+      assert.equal(design.envelope.packaging, preset.id);
+      delete design.envelope.delivery;
+      assert.equal(effectiveOpeningEffect(design), 'none');
     }
     delete design.envelope.packaging;
     assert.equal(effectiveOpeningEffect(design), 'petals-spiral');

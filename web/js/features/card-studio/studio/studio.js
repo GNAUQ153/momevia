@@ -13,6 +13,7 @@ import { displayRecipient } from '../../../shared/delivery/recipient-naming.js';
 import { clearSurfaceImage, CARD_CHOICES, CARD_LIMITS, CARD_MUSIC_LIMITS, CARD_RECORD_TRACKS, CARD_SIZE, DETAIL_LIMITS, cardBackgroundEffect, cardPages, cardRsvpEnabled, catalogTemplateRef, createCardDesign, createCatalogCard, createDetailBlock, createDetails, detailPageElements, elementId, pageCard, pageViewCard } from '../../../shared/card-studio/index.js';
 import { effectiveOpeningEffect } from '../../../shared/card-studio/opening-effects.js';
 import { cardInitials, cardText, playerLabels } from '../player.js';
+import { isFreeText } from '../card-text.js';
 import { customPageId, customPageTitle, detailCustomPages, detailsMode, renderDetails } from '../render/details.js';
 import { CardExperience, applyBackground } from '../render/experience.js';
 import { bindCardBackgroundTap, cardPose } from '../render/card-transition.js';
@@ -452,7 +453,7 @@ export class CardStudio {
       expandText(id) {
         const card = this.design().card;
         const model = card.elements.find(item => item.id === id);
-        const box = studio.#editor.element.querySelector('.cs-el.is-selected .cs-el__text[data-fitted]');
+        const box = studio.#editor.element.querySelector('.cs-el.is-selected .cs-el__text:is([data-fitted], [data-extended])');
         if (!box || model?.type !== 'text' || model.locked || studio.#selection !== id) return;
         const line = box.firstElementChild;
         const styles = line.style.cssText;
@@ -460,7 +461,9 @@ export class CardStudio {
         line.style.letterSpacing = box.style.letterSpacing;
         const height = line.offsetHeight + 2;
         line.style.cssText = styles;
-        const frame = expandedTextFrame(card, model, height);
+        const frame = expandedTextFrame(card, model, height, {
+          automatic: box.hasAttribute('data-extended') && !box.hasAttribute('data-fitted'),
+        });
         if (!frame) return studio.#host.onError(new Error(t('cardStudio.text.noSpace')));
         this.updateElement(id, item => Object.assign(item, frame), 'height', false);
       },
@@ -847,7 +850,20 @@ export class CardStudio {
         if (!item || (item.locked && !['lock', 'visibility', 'layerName'].includes(key))) return;
         const previous = item.props.assetId;
         const prizePhotos = item.props.prizes?.map(prize => prize.assetId).filter(Boolean);
+        const previousWidth = item.width, previousHeight = item.height;
+        const reflow = isFreeText(item) && !item.hidden && !item.locked;
         editDetailElement(item, mutate, key);
+        // Only a side drag reflows lines. Corner drags already scale both axes and the font.
+        const widthOnly = key === 'resize' && item.width !== previousWidth && item.height === previousHeight;
+        if (reflow && item.props.text && (widthOnly ||
+            ['text', 'font', 'size', 'lineHeight', 'letterSpacing', 'weight', 'italic', 'uppercase', 'emphasis'].includes(key))) {
+          const card = pageViewCard(design, studio.#pageId);
+          const model = card.elements.find(layer => layer.id === id);
+          if (model) {
+            const height = studio.#editor.naturalTextHeight(model);
+            if (height > item.height) Object.assign(item, expandedTextFrame(card, model, height + 2, { automatic: true }));
+          }
+        }
         if (prizePhotos?.length) releaseUnusedAssets(document, prizePhotos);
         if (previous && previous !== item.props.assetId) releaseUnusedAssets(document, [previous]);
       },
@@ -1397,7 +1413,10 @@ export class CardStudio {
         this.#views?.flow.style.setProperty('--detail-column', Math.round(CARD_SIZE.width * scale) + 'px');
         this.#zoomControl?.refresh();
       },
-      onChange: (id, box, mode) => this.#api.updateElement(id, item => Object.assign(item, box), mode, mode === 'nudge'),
+      onChange: (id, box, mode, format) => this.#api.updateElement(id, item => {
+        Object.assign(item, box);
+        if (format) Object.assign(item.props, format);
+      }, mode, mode === 'nudge'),
       onMove: (changes, mode) => this.#api.moveElements(changes, mode),
       onDelete: (ids, reason) => this.#api.removeElements(ids, reason),
       onDuplicate: ids => this.#api.duplicateElements(ids),
@@ -1441,6 +1460,10 @@ export class CardStudio {
         requestAnimationFrame(() => this.#panelBody.querySelector('[data-frame-upload="card"], [data-photo-upload]')?.click());
       },
     });
+    // The font may finish loading after the properties panel was rendered.
+    const textFit = new MutationObserver(() => this.#syncTextHint());
+    textFit.observe(this.#editor.element, { subtree: true, attributes: true, attributeFilter: ['data-fitted', 'data-extended'] });
+    this.#signal.addEventListener('abort', () => textFit.disconnect(), { once: true });
     // Thiệp mời: nội dung chi tiết dựng bằng cùng hàm với trang người nhận, nằm ngay dưới thiệp chính trong khung cuộn.
     const details = html('div', 'cs-canvas__details');
     details.addEventListener('click', event => {
@@ -2255,6 +2278,17 @@ export class CardStudio {
     return html('div', 'cs-canvas__tools', stageBar, actions, this.#multiButton, this.#canvasHint, this.#pageStrip);
   }
 
+  #syncTextHint() {
+    const hint = this.#panelBody.querySelector('.cs-text-fit-hint .cs-field__hint');
+    if (!hint) return;
+    const box = this.#editor.element.querySelector('.cs-el.is-selected .cs-el__text');
+    if (box?.dataset.fitted) {
+      setText(hint, message('cardStudio.text.autoFit', { size: parseFloat(box.style.fontSize), actual: box.dataset.fitted }));
+    } else if (box?.hasAttribute('data-extended')) {
+      setText(hint, message('cardStudio.text.extended'));
+    }
+  }
+
   // Bảng trái: nhóm công cụ hiện tại, hoặc thuộc tính element đang chọn khi chỉnh thiệp chính.
   #renderPanel(force = false) {
     const raw = this.#document().cardStudio;
@@ -2411,6 +2445,7 @@ export class CardStudio {
       }
     }
     this.#panelBody.scrollTop = scrollTop;
+    if (model?.type === 'text') this.#syncTextHint();
   }
 
   #focusSection() {

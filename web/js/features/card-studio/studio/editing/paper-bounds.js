@@ -47,11 +47,11 @@ function allowedFraction(fits) {
 
 // Grow along the local vertical axis. Try the free space below the text,
 // above it, and on both sides. Never move another layer to make room.
-export function expandedTextFrame(card, item, height) {
+export function expandedTextFrame(card, item, height, { automatic = false } = {}) {
   const inside = boundary(card) ?? ((x, y) => x >= 0 && y >= 0 && x <= 600 && y <= 840);
   const original = elementBounds(item);
   const others = card.elements.filter(other => !other.hidden && other.id !== item.id)
-    .map(elementBounds).filter(box => !overlaps(box, original));
+    .map(elementBounds).filter(box => automatic || !overlaps(box, original));
   const angle = (item.rotation ?? 0) * Math.PI / 180;
   const extra = Math.min(1050, height) - item.height;
   if (extra <= 0) return null;
@@ -65,7 +65,11 @@ export function expandedTextFrame(card, item, height) {
     return !others.some(other => overlaps(bounds, other)) && framePoints(box).every(([x, y]) => inside(x, y));
   };
   let best = 0, frame = null;
-  for (const direction of [1, 0, -1]) {
+  // Keep the original centre when typing. Only shift towards a neighbour
+  // automatically if doing so lets the full text fit at the requested size.
+  for (const direction of automatic ? [0, 1, -1] : [1, 0, -1]) {
+    if (fits(grow(extra, direction))) return grow(extra, direction);
+    if (automatic && direction !== 0) continue;
     const amount = Math.floor(extra * allowedFraction(t => fits(grow(t * extra, direction))));
     if (amount > best) {
       best = amount;

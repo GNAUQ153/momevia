@@ -13,6 +13,8 @@ import { renderRandomGift } from './paper/random-gift.js';
 import { inkLayer, inkPath } from './paper/ink.js';
 import { curvedText } from './paper/curved-text.js';
 import { fitPaperContent, paperGeometry } from './paper/paper-shape.js';
+import { textRoom } from './paper/card-layout.js';
+import { isFreeText } from '../card-text.js';
 import { t } from '../../../core/i18n.js';
 
 export function cardPhotoUrl(props, assetUrl) {
@@ -130,6 +132,8 @@ function widgetFonts(root, props, kind) {
   return root;
 }
 
+const freeTextFrames = new WeakMap();
+
 // Measure in the unscaled card, so text wraps identically in the editor,
 // the envelope thumbnail and the opened card. Keep the authored size intact.
 export function fitText(box) {
@@ -142,9 +146,19 @@ export function fitText(box) {
   };
   line.style.lineHeight = '';
   box.removeAttribute('data-fitted');
+  box.removeAttribute('data-extended');
   apply(max);
-  const fits = () => line.offsetHeight <= box.clientHeight && line.scrollWidth <= box.clientWidth;
+  let height = box.clientHeight;
+  const fits = () => line.offsetHeight <= height && line.scrollWidth <= box.clientWidth;
   if (fits()) return;
+  const frame = freeTextFrames.get(box);
+  if (frame && box.clientWidth === Math.round(frame.model.width) && height === Math.round(frame.model.height)) {
+    height = Math.max(height, textRoom(frame.card, frame.model));
+    if (height > box.clientHeight) {
+      box.dataset.extended = '';
+      if (fits()) return;
+    }
+  }
   // Leave room for Vietnamese accents when a large display face wraps to multiple lines.
   line.style.lineHeight = String(Math.max(1.12, parseFloat(box.style.lineHeight)));
   let low = 1, high = Math.ceil(max);
@@ -155,6 +169,7 @@ export function fitText(box) {
     else high = mid;
   }
   apply(low);
+  if (box.hasAttribute('data-extended') && !fits()) box.removeAttribute('data-extended');
   box.dataset.fitted = String(low);
 }
 
@@ -577,7 +592,7 @@ export class CardView {
         view.place(box, model);
         layer.append(box);
       } else if (model.type === 'text') {
-        layer.append(view.renderElement(model, index));
+        layer.append(view.renderElement(model, index, card));
       }
     }
     view.element.append(layer);
@@ -607,7 +622,7 @@ export class CardView {
     }
     for (const [index, model] of card.elements.entries()) {
       if (model.hidden && !this.#options.editing) continue;
-      const element = this.renderElement(model, index);
+      const element = this.renderElement(model, index, card);
       if (model.type !== 'sticker') {
         layer.append(element);
         continue;
@@ -638,13 +653,14 @@ export class CardView {
     return this.element.querySelector(`[data-element-id="${CSS.escape(id)}"]`);
   }
 
-  renderElement(model, index) {
+  renderElement(model, index, card) {
     const node = html('div', `cs-el cs-el--${model.type}`);
     node.dataset.elementId = model.id;
     if (model.hidden) node.classList.add('is-hidden');
     node.style.zIndex = String(index + 1);
     this.place(node, containUtility(model));
     const content = this.#content(model);
+    if (card && isFreeText(model)) freeTextFrames.set(content, { card, model });
     if (content) node.append(content);
     return node;
   }
@@ -655,7 +671,17 @@ export class CardView {
       transform: rotation ? `rotate(${rotation}deg)` : '' });
   }
 
-  #content(model) {
+  // Measure at the requested size without disturbing the caret or observing the probe.
+  naturalTextHeight(model) {
+    const box = this.#content(model, true);
+    Object.assign(box.style, { position: 'absolute', visibility: 'hidden', width: model.width + 'px', height: 'auto' });
+    box.inert = true;
+    this.element.append(box);
+    try { return box.offsetHeight; }
+    finally { box.remove(); }
+  }
+
+  #content(model, measuring = false) {
     const props = model.props;
     if (model.type === 'text') {
       const font = CARD_FONTS[props.font] ?? CARD_FONTS.sans;
@@ -697,7 +723,7 @@ export class CardView {
           if (linked) node.replaceChildren(linked);
         }
       }
-      if (!expanded && !props.curve && value) {
+      if (!measuring && !expanded && !props.curve && value) {
         watchText(node, this.#options.publicView || this.#options.editing ? this.#trackText : undefined);
       }
       return node;

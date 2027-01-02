@@ -1,5 +1,11 @@
 import { displayRecipient } from '../../shared/delivery/recipient-naming.js';
 
+// Chỉ chữ thẳng do người soạn nhập. Trường động phải vừa khung với từng người nhận.
+export function isFreeText(model) {
+  return model.type === 'text' && !model.props.curve && !model.followEvent &&
+    (!model.props.binding || model.props.binding === 'none');
+}
+
 // Nội dung chữ của element: chữ gắn binding lấy từ document.bindings (cá nhân hoá), còn lại lấy chữ của element.
 export function cardText(document, element) {
   const binding = element.props.binding;

@@ -5441,6 +5441,8 @@ body.is-designing:has(.cs-workspace) {
 }
 
 .cs-selection {
+  /* Moveable reads the new box synchronously, even in reduced-motion mode. */
+  transition-property: none;
   position: absolute;
   outline: var(--cs-selection-stroke, 1px) dashed #74568d;
   outline-offset: 0;

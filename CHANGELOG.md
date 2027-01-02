@@ -1,3 +1,9 @@
+## Unreleased - Cải thiện cỡ chữ trong Card Studio (2027-01-02)
+
+- Với chữ thẳng tự thêm, kéo góc để phóng to hoặc thu nhỏ cả chữ và khung. Kéo cạnh ngang để đổi cách xuống dòng mà vẫn giữ cỡ chữ đã đặt.
+- Khi nhập hoặc đổi cỡ chữ, Studio tự nới chiều cao nếu còn chỗ. Nếu chữ vẫn cần thu nhỏ, bảng thuộc tính hiển thị cả cỡ đã đặt và cỡ thực tế.
+- Trên giấy chữ nhật, chữ tự thêm trong khung thấp có thể dùng khoảng trống xung quanh. Mở mẫu cũ không tự ghi lại bố cục. Bạn có thể chọn Nới khung chữ để chỉnh khung.
+
 ## Unreleased - Tối ưu tải trang và trình tạo thiệp (PR #116, 2027-01-02)
 
 - Khám phá ưu tiên dựng các mẫu gần vùng đang xem. Trang chủ dùng lại danh mục mẫu và giữ chỗ cho bộ sưu tập Tết để giảm xê dịch bố cục.

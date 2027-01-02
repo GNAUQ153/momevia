@@ -10,10 +10,10 @@
   scrollbar-width: thin;
 }
 
-.cs-el__text[data-fitted] {
+.cs-el__text[data-fitted]:not([data-extended]) {
   overflow: clip;
 }
 
-.cs-studio:not(:has(.cs-editor .cs-el.is-selected .cs-el__text[data-fitted])) .cs-text-fit-hint {
+.cs-studio:not(:has(.cs-editor .cs-el.is-selected .cs-el__text:is([data-fitted], [data-extended]))) .cs-text-fit-hint {
   display: none;
 }

@@ -66,7 +66,7 @@ export function elementPanel(model, api) {
         }, 'link', false);
       } });
     nodes.push(section(t('cardStudio.text.title'), set.add(content),
-      html('div', 'cs-text-fit-hint', html('p', 'cs-field__hint', t('cardStudio.text.autoFit')),
+      html('div', 'cs-text-fit-hint', html('p', 'cs-field__hint'),
         button(t('cardStudio.text.expand'), () => api.expandText(model.id))),
       binding ? set.add(textInput({ label: t('cardStudio.text.suffix'), max: 80,
         read: design => read(design, 'suffix') ?? '', write: prop('suffix') })) : null,

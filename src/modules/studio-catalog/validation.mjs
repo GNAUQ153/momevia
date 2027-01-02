@@ -134,12 +134,21 @@ export function requireCatalogIds(input) {
   return input.ids;
 }
 
+const bulkItems = items => Array.isArray(items) && items.length >= 1 && items.length <= CATALOG_BULK_LIMIT &&
+  items.every(entry => allowedKeys(['id', 'expectedRevision'])(entry) && matchesIdPattern(entry.id) && validRevision(entry.expectedRevision)) &&
+  uniqueIds(items.map(entry => entry.id));
+
 // Thao tác hàng loạt: một lý do cho cả nhóm, mỗi mục kèm số phiên bản admin đang thấy để không ghi đè thay đổi khác.
 export function requireCatalogBulk(input) {
-  assertValid(allowedKeys(['items', 'reason'])(input) && Array.isArray(input.items) && input.items.length >= 1 &&
-    input.items.length <= CATALOG_BULK_LIMIT && input.items.every(entry => allowedKeys(['id', 'expectedRevision'])(entry) &&
-      matchesIdPattern(entry.id) && validRevision(entry.expectedRevision)) && uniqueIds(input.items.map(entry => entry.id)));
+  assertValid(allowedKeys(['items', 'reason'])(input) && bulkItems(input.items));
   return { items: input.items.map(({ id, expectedRevision }) => ({ id, expectedRevision })), reason: input.reason };
+}
+
+// Đưa nhiều Bộ thiết kế vào hoặc bỏ khỏi một bộ sưu tập: chỉ đổi bản nháp, nên không cần lý do như Xuất bản/Ẩn.
+export function requireCatalogBulkCollection(input) {
+  assertValid(allowedKeys(['items', 'collection', 'add'])(input) && bulkItems(input.items) &&
+    CATALOG_SET_COLLECTIONS.includes(input.collection) && typeof input.add === 'boolean');
+  return { items: input.items.map(({ id, expectedRevision }) => ({ id, expectedRevision })), collection: input.collection, add: input.add };
 }
 
 // sort: '' giữ thứ tự danh mục; updated-desc/updated-asc xếp theo lần cập nhật gần nhất; name-asc/name-desc theo tên.
@@ -147,14 +156,22 @@ const listSorts = new Set(['', 'updated-desc', 'updated-asc', 'name-asc', 'name-
 // Số dòng mỗi trang admin chọn được; bỏ trống giữ mặc định 10 của các trang quản trị khác.
 export const CATALOG_PAGE_SIZES = Object.freeze([10, 25, 50, 100]);
 
-export function catalogListOptions({ kind, status, resourceType, pricing = '', page = 1, q = '', sort = '', size = '', locale = 'vi' } = {}) {
+// Bộ lọc nâng cao của danh sách: chủ đề, loại thiệp, bộ sưu tập (tet hoặc none = chưa vào bộ nào) và có chỉnh sửa chưa công bố.
+const listModes = new Set(['', 'greeting', 'invitation']);
+const listCollections = new Set(['', 'none', ...CATALOG_SET_COLLECTIONS]);
+
+export function catalogListOptions({ kind, status, resourceType, pricing = '', page = 1, q = '', sort = '', size = '', locale = 'vi',
+  topic = '', mode = '', collection = '', pending = '' } = {}) {
   if ((kind && !CATALOG_KINDS.includes(kind)) || (status && !CATALOG_STATUSES.includes(status)) ||
+      (topic !== '' && !matchesIdPattern(topic)) || !listModes.has(mode) || !listCollections.has(collection) ||
+      (pending !== '' && pending !== '1') ||
       (resourceType && !CATALOG_RESOURCE_TYPES.includes(resourceType)) || (pricing !== '' && !pricingStates.has(pricing)) ||
       !listSorts.has(sort) || (size !== '' && !CATALOG_PAGE_SIZES.includes(Number(size))) ||
       !/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(Number(page)) || !text(q, 120))
     throw catalogError(400, 'STUDIO_CATALOG_INVALID_FILTER');
   return { kind, status, resourceType, pricing, sort, page: Number(page), terms: folded(q).split(/\s+/).filter(Boolean),
-    pageSize: size === '' ? undefined : Number(size), locale: locale === 'en' ? 'en' : 'vi' };
+    pageSize: size === '' ? undefined : Number(size), locale: locale === 'en' ? 'en' : 'vi',
+    topic, mode, collection, pending: pending === '1' };
 }
 
 export function folded(value) {

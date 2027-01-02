@@ -11,6 +11,7 @@ import { openCatalogUpload } from './admin-resource-upload.js';
 import { openCreateDialog } from '../../ui/create-dialog.js';
 import { catalogPricingVisible } from '../admin-pricing.js';
 import { icon } from '../../ui/icons.js';
+import { tablePager } from './admin-pager.js';
 
 const route = '/designs/admin/studio-catalog';
 const kinds = ['set', 'sticker', 'topic', 'resource'];
@@ -47,10 +48,23 @@ const hasThumbnail = item => (item.kind === 'set' || item.kind === 'sticker') &&
 // Sắp xếp theo cột Cập nhật: bấm lần lượt mới nhất → cũ nhất → thứ tự danh mục.
 const sorts = ['', 'updated-desc', 'updated-asc'];
 const nextSort = sort => sorts[(sorts.indexOf(sort) + 1) % sorts.length];
-// Lệnh ít dùng (Ẩn) nằm trong menu ba chấm; Xuất bản và Khôi phục vẫn hiện thẳng trên hàng.
-const menuCommands = new Set(['hide']);
 // Bộ sưu tập Tết trên trang chủ: đọc từ bản nháp; trang chủ chỉ đổi sau khi Xuất bản.
 const inTetCollection = item => Boolean(item?.draft.collections?.includes('tet'));
+const pageSizes = [10, 25, 50, 100];
+const listModes = ['greeting', 'invitation'];
+const listCollections = ['tet', 'none'];
+// Bộ lọc ít dùng gom vào nút "Bộ lọc nâng cao" để thanh công cụ gọn.
+const advancedKeys = ['topic', 'mode', 'collection', 'pending', 'pricing'];
+const urlKeys = ['q', 'status', 'sort', 'size', ...advancedKeys];
+// Mỗi lần gửi tối đa 100 mục (giới hạn thao tác hàng loạt của máy chủ).
+const bulkChunk = 100;
+const bulkActions = ['publish', 'hide', 'restore', 'collection-add', 'collection-remove'];
+const bulkCollection = action => action.startsWith('collection-');
+const bulkLabels = { publish: 'bulkPublish', hide: 'bulkHide', restore: 'bulkRestore', 'collection-add': 'bulkCollectionAdd', 'collection-remove': 'bulkCollectionRemove' };
+// Mã UUID dài chỉ hiện 8 ký tự đầu; mã đặt tay (cherry-post) hiện nguyên. Rê chuột xem đủ, nút bên cạnh sao chép.
+const uuidId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const idMarkup = id => `<span class="catalog-entry-id"><code title="${e(id)}">${e(uuidId.test(id) ? id.slice(0, 8) + '…' : id)}</code><button
+  type="button" class="catalog-copy-id" data-catalog-copy="${e(id)}" ${attr('aria-label', link('copyId'), { id })} ${attr('title', link('copyId'), { id })}>${icon('copy', 14)}</button></span>`;
 
 function commandsFor(item) {
   if (!item) return [];
@@ -63,6 +77,14 @@ function commandsFor(item) {
 
 function rowCommands(item) {
   return commandsFor(item).filter(action => action !== 'publish' || item.publishedRevision == null || hasNewDraft(item));
+}
+
+// Mục đã chọn có áp dụng được thao tác hàng loạt này không (mục không hợp được bỏ qua và báo số lượng).
+function bulkFits(item, action) {
+  if (action === 'publish') return rowCommands(item).includes('publish');
+  if (action === 'hide') return item.status === 'published';
+  if (action === 'restore') return item.status === 'hidden';
+  return item.kind === 'set' && inTetCollection(item) === (action === 'collection-remove');
 }
 
 const hasNewDraft = item => item.publishedRevision != null && item.revision !== item.publishedRevision &&
@@ -94,35 +116,44 @@ function sortHeader(sort) {
     ${attr('title', link('sortHint.' + (nextSort(sort) || 'default')))}>${label('updatedColumn')}<span class="catalog-sort__arrow" aria-hidden="true">${arrow}</span></button></span>`;
 }
 
+// Mọi hàng cùng một bố cục: nút Chi tiết, các thao tác khác nằm trong menu ba chấm.
 function rowActions(item, canPublish, canWrite) {
   const commands = canPublish ? rowCommands(item) : [];
-  const direct = commands.filter(action => !menuCommands.has(action)).map(action =>
-    `<button class="btn btn--outline" type="button" data-catalog-row-action="${action}">${label('action.' + action)}</button>`).join('');
-  const more = commands.filter(action => menuCommands.has(action)).map(action =>
-    `<button type="button" data-catalog-row-action="${action}">${label('action.' + action)}</button>`);
-  // Đưa vào/bỏ khỏi bộ sưu tập Tết chỉ lưu bản nháp (quyền sửa), nên không cần lý do như Xuất bản/Ẩn.
-  if (canWrite && item.kind === 'set') more.unshift(`<button type="button" data-catalog-collection="${inTetCollection(item) ? 'remove' : 'add'}">${
-    text(inTetCollection(item) ? 'admin.studioCatalog.collection.remove' : 'admin.studioCatalog.collection.add')}</button>`);
-  return direct + (more.length ? `<details class="catalog-row-menu">
+  const more = [
+    canWrite && item.kind === 'set' ? `<a href="${editDesignSetUrl(item.id)}${e(globalThis.location?.search ?? '')}" data-link>${label('editDesign')}</a>` : '',
+    ...commands.map(action => `<button type="button" data-catalog-row-action="${action}">${label('action.' + action)}</button>`),
+    // Đưa vào/bỏ khỏi bộ sưu tập Tết chỉ lưu bản nháp (quyền sửa), nên không cần lý do như Xuất bản/Ẩn.
+    canWrite && item.kind === 'set' ? `<button type="button" data-catalog-collection="${inTetCollection(item) ? 'remove' : 'add'}">${
+      text(inTetCollection(item) ? 'admin.studioCatalog.collection.remove' : 'admin.studioCatalog.collection.add')}</button>` : '',
+  ].filter(Boolean);
+  return `<button class="btn btn--outline" type="button" data-catalog-item="${e(item.id)}">${label('edit')}</button>` + (more.length ? `<details class="catalog-row-menu">
     <summary ${attr('aria-label', link('moreActions'))} ${attr('title', link('moreActions'))}>${icon('more', 18)}</summary>
     <div class="catalog-row-menu__list">${more.join('')}</div>
   </details>` : '');
 }
 
-function listMarkup(items, pagination, canWrite, canPublish, sort = '') {
+function listMarkup(items, pagination, { canWrite, canPublish, sort = '', size = '', picked }) {
   const priced = items.length && canPrice(items[0].kind);
-  // Đầu bảng: tổng số mục theo bộ lọc, kèm trang hiện tại khi có nhiều trang.
-  const count = items.length ? `<p class="catalog-entry-count">${label('resultCount', { count: pagination.total ?? items.length })}${
-    pagination.totalPages > 1 ? ' · ' + label('resultPage', { page: pagination.page, total: pagination.totalPages }) : ''}</p>` : '';
-  return `${count}${items.length ? `<div role="table" ${attr('aria-label', link('title'))} class="catalog-entry-list" data-priced="${Boolean(priced)}">
-    <div role="row" class="catalog-entry-head"><span role="columnheader">${label('nameColumn')}</span>
+  // Ô tích chọn cho thao tác hàng loạt khi admin được sửa danh mục.
+  const pickable = canWrite && items.length > 0;
+  const allPicked = pickable && items.every(item => picked.has(item.id));
+  const pageSize = `<label class="catalog-page-size"><span>${label('pageSize')}</span>${selectMarkup({ 'data-catalog-size': '' },
+    pageSizes.map(value => option(String(value), String(value), size || '10')).join(''))}</label>`;
+  // Đầu bảng: tổng số mục theo bộ lọc, kèm trang hiện tại khi có nhiều trang, và số dòng mỗi trang.
+  const count = items.length ? `<div class="catalog-entry-toolbar"><p class="catalog-entry-count">${label('resultCount', { count: pagination.total ?? items.length })}${
+    pagination.totalPages > 1 ? ' · ' + label('resultPage', { page: pagination.page, total: pagination.totalPages }) : ''}</p>${pageSize}</div>` : '';
+  return `${count}${items.length ? `<div role="table" ${attr('aria-label', link('title'))} class="catalog-entry-list" data-priced="${Boolean(priced)}" data-pickable="${pickable}">
+    <div role="row" class="catalog-entry-head">${pickable ? `<span role="columnheader" class="catalog-pick-cell"><input type="checkbox" data-catalog-pick-page
+      ${attr('aria-label', link('bulkPickPage'))}${allPicked ? ' checked' : ''}></span>` : ''}<span role="columnheader">${label('nameColumn')}</span>
       <span role="columnheader">${text('admin.accounts.status')}</span>
       ${sortHeader(sort)}
       ${priced ? `<span role="columnheader">${label('price')}</span>` : ''}<span role="columnheader">${text('admin.accounts.action')}</span></div>${items.map(item =>
     `<div role="row" class="catalog-entry-row" data-catalog-row="${e(item.id)}">
+      ${pickable ? `<div role="cell" class="catalog-pick-cell"><input type="checkbox" data-catalog-pick="${e(item.id)}"${picked.has(item.id) ? ' checked' : ''}
+        ${attr('aria-label', link('bulkPick'), { name: localized(item.draft.name) || item.id })}></div>` : ''}
       <div role="rowheader" class="admin-catalog-entry">
         ${hasThumbnail(item) ? '<div class="admin-catalog-thumb" aria-hidden="true" inert></div>' : ''}
-        <div class="admin-record__primary"><strong>${e(localized(item.draft.name))}</strong><small>${e(item.id)}</small>
+        <div class="admin-record__primary"><strong>${e(localized(item.draft.name))}</strong>${idMarkup(item.id)}
           ${inTetCollection(item) ? `<span class="catalog-collection-badge">${text('admin.studioCatalog.collection.badge')}</span>` : ''}</div>
       </div>
       <div role="cell" class="catalog-entry-state"><span class="admin-status" data-status="${e(item.status)}">${label('status.' + item.status)}</span>
@@ -130,17 +161,9 @@ function listMarkup(items, pagination, canWrite, canPublish, sort = '') {
         ${hasNewDraft(item) ? `<small class="catalog-entry-pending">${label('unpublishedEdits')}</small>` : ''}</div>
       <div role="cell" class="catalog-entry-updated">${updated(item.updatedAt)}</div>
       ${priced ? `<div role="cell" class="catalog-row-price">${catalogPrices(item, canWrite)}</div>` : ''}
-      <div role="cell" class="catalog-entry-actions">
-        ${canWrite && item.kind === 'set' ? editDesign(item) : ''}
-        <button class="btn btn--outline" type="button" data-catalog-item="${e(item.id)}">${label('edit')}</button>
-        ${rowActions(item, canPublish, canWrite)}
-      </div></div>`).join('')}</div>`
+      <div role="cell" class="catalog-entry-actions">${rowActions(item, canPublish, canWrite)}</div></div>`).join('')}</div>`
     : `<p role="status">${text('adminLibrary.empty')}</p>`}
-    ${pagination.totalPages > 1 ? `<nav class="pagination" ${attr('aria-label', 'designSets.pagination.label')}>
-      <button class="btn btn--outline" type="button" data-catalog-page="${pagination.page - 1}" ${pagination.page === 1 ? 'disabled' : ''}>${text('catalog.pagination.prev')}</button>
-      <span>${pagination.page} / ${pagination.totalPages}</span>
-      <button class="btn btn--outline" type="button" data-catalog-page="${pagination.page + 1}" ${pagination.page === pagination.totalPages ? 'disabled' : ''}>${text('catalog.pagination.next')}</button>
-    </nav>` : ''}`;
+    ${tablePager(pagination, { pageAttribute: 'data-catalog-page', jumpAttribute: 'data-catalog-jump' })}`;
 }
 
 function itemThumbnail(host, item, signal) {
@@ -323,6 +346,9 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
   const life = new AbortController();
   let request, selection, reasons = [], canWrite = false, selectedItem = null;
   let rows = new Map(), currentPage = 1, rowAction = null, actionPending = false, browseOrigin = null;
+  // Mục đã tích chọn (giữ qua các trang của cùng bộ lọc), và thao tác hàng loạt đang chờ xác nhận.
+  const picked = new Map();
+  let bulkState = null;
   const initial = new URLSearchParams(globalThis.location?.search);
   const urlKind = initial.get('kind');
   const firstKind = kinds.includes(urlKind) ? urlKind : kinds.includes(initialKind) ? initialKind : 'set';
@@ -342,12 +368,22 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       ${field(text('adminLibrary.filterStatus'), selectMarkup({ name: 'status' }, `${option('', text('admin.accounts.all'), '')}${choiceOptions(statuses, 'status')}`))}
       ${field(text('adminLibrary.search'), input('q', '', { type: 'search', maxlength: 120, placeholder: message(link('searchPlaceholder')) }))}
       <input type="hidden" name="sort" value="">
-      <details class="catalog-pricing-filter">
-        <summary>${label('pricingFilter')}</summary>
-        ${field(label('price'), selectMarkup({ name: 'pricing' }, `
-          ${option('', text('admin.accounts.all'), '')}${option('unset', label('priceUnset'))}
-          ${option('free', text('common.price.free'))}${option('priced', label('pricePositive'))}
-        `))}
+      <input type="hidden" name="size" value="">
+      <details class="catalog-advanced-filter" data-catalog-advanced>
+        <summary>${icon('filter', 16)}<span>${label('advancedFilter')}</span><span class="catalog-advanced-filter__count" data-catalog-advanced-count hidden></span></summary>
+        <div class="catalog-advanced-filter__fields">
+          <label class="field" data-filter-field="topic"><span>${label('topicFilter')}</span>
+            ${selectMarkup({ name: 'topic' }, option('', label('topicAll'), ''))}</label>
+          <label class="field" data-filter-field="mode"><span>${text('catalog.cardType.label')}</span>
+            ${selectMarkup({ name: 'mode' }, option('', text('admin.accounts.all'), '') + listModes.map(mode => option(mode, text('shell.nav.exploreMenu.' + mode))).join(''))}</label>
+          <label class="field" data-filter-field="collection"><span>${label('collectionFilter')}</span>
+            ${selectMarkup({ name: 'collection' }, option('', text('admin.accounts.all'), '') + listCollections.map(value => option(value, label({ tet: 'collectionTetFilter', none: 'collectionNoneFilter' }[value]))).join(''))}</label>
+          <label class="field" data-filter-field="pricing"><span>${label('price')}</span>
+            ${selectMarkup({ name: 'pricing' }, `${option('', text('admin.accounts.all'), '')}${option('unset', label('priceUnset'))}
+              ${option('free', text('common.price.free'))}${option('priced', label('pricePositive'))}`)}</label>
+          <label class="catalog-advanced-filter__check" data-filter-field="pending"><input type="checkbox" name="pending" value="1"><span>${label('unpublishedEdits')}</span></label>
+          <button class="btn btn--outline" type="button" data-catalog-filter-clear>${label('clearFilters')}</button>
+        </div>
       </details>
       ${btn('submit', 'btn--outline', label('search'))}
       <button class="btn btn--dark" type="button" data-catalog-new hidden>${label('new')}</button>
@@ -357,6 +393,11 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
     <p role="status" data-catalog-storage></p>
     <div aria-live="polite" data-catalog-notice></div>
     <div data-catalog-list aria-live="polite"></div>
+    <div class="catalog-bulk" role="region" ${attr('aria-label', link('bulkRegion'))} data-catalog-bulk hidden>
+      <p class="catalog-bulk__count" data-catalog-bulk-count></p>
+      <div class="catalog-bulk__actions" data-catalog-bulk-actions></div>
+      <button class="btn btn--outline" type="button" data-catalog-bulk-clear>${label('bulkClear')}</button>
+    </div>
     </div>
     <div data-catalog-detail-screen hidden>
       <div class="admin-module__toolbar"><button type="button" class="btn btn--outline" data-catalog-back>${label('backToList')}</button></div>
@@ -373,6 +414,19 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
           <button class="btn btn--dark" type="submit"></button>
         </div>
         <div data-catalog-command-error aria-live="polite"></div>
+      </form>
+    </dialog>
+    <dialog class="catalog-command-dialog catalog-bulk-dialog" aria-labelledby="catalog-bulk-title" data-catalog-bulk-dialog>
+      <form data-catalog-bulk-form>
+        <h2 id="catalog-bulk-title"></h2>
+        <p data-catalog-bulk-lead></p>
+        <ul class="catalog-bulk-dialog__names" data-catalog-bulk-names></ul>
+        <p class="catalog-bulk-dialog__skipped" data-catalog-bulk-skipped></p>
+        <label class="field" data-catalog-bulk-reason><span>${label('reason')}</span>${selectMarkup({ name: 'reason' })}</label>
+        <div class="catalog-entry-actions">
+          <button class="btn btn--outline" type="button" data-catalog-bulk-cancel>${text('common.actions.close')}</button>
+          <button class="btn btn--dark" type="submit"></button>
+        </div>
       </form>
     </dialog>
     <dialog class="catalog-command-dialog" aria-labelledby="catalog-import-title" data-catalog-import-dialog>
@@ -398,8 +452,13 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
   const importButton = main.querySelector('[data-catalog-import]');
   const importFile = main.querySelector('[data-catalog-import-file]');
   const importDialog = main.querySelector('[data-catalog-import-dialog]');
-  const pricingFilter = main.querySelector('.catalog-pricing-filter');
-  pricingFilter.hidden = !catalogPricingVisible;
+  const advanced = main.querySelector('[data-catalog-advanced]');
+  const advancedCount = advanced.querySelector('[data-catalog-advanced-count]');
+  const bulkBar = main.querySelector('[data-catalog-bulk]');
+  const bulkDialog = main.querySelector('[data-catalog-bulk-dialog]');
+  const bulkForm = bulkDialog.querySelector('form');
+  const bulkConfirm = bulkForm.querySelector('[type=submit]');
+  const bulkCancel = bulkForm.querySelector('[data-catalog-bulk-cancel]');
   const notice = main.querySelector('[data-catalog-notice]');
   const panel = main.querySelector('[role=tabpanel]');
   const tabs = [...main.querySelectorAll('[data-catalog-kind]')];
@@ -417,19 +476,76 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
   const itemPath = (kind, id) => route + '/' + kind + '/' + encodeURIComponent(id);
   const initialStatus = initial.get('status');
   const initialPricing = initial.get('pricing');
+  const initialTopic = initial.get('topic') ?? '';
   filters.elements.status.value = statuses.includes(initialStatus) ? initialStatus : '';
   filters.elements.pricing.value = canPrice(firstKind) && priceFilters.includes(initialPricing) ? initialPricing : '';
   filters.elements.q.value = (initial.get('q') || '').slice(0, 120);
   filters.elements.sort.value = sorts.includes(initial.get('sort')) ? initial.get('sort') : '';
-  pricingFilter.open = Boolean(filters.elements.pricing.value);
+  filters.elements.size.value = pageSizes.slice(1).map(String).includes(initial.get('size')) ? initial.get('size') : '';
+  // Chủ đề từ liên kết: giữ tạm làm một lựa chọn cho tới khi máy chủ trả danh sách chủ đề.
+  if (new RegExp('^' + idRules.pattern + '$').test(initialTopic)) {
+    filters.elements.topic.insertAdjacentHTML('beforeend', option(initialTopic, e(initialTopic), initialTopic));
+  }
+  filters.elements.mode.value = listModes.includes(initial.get('mode')) ? initial.get('mode') : '';
+  filters.elements.collection.value = listCollections.includes(initial.get('collection')) ? initial.get('collection') : '';
+  filters.elements.pending.checked = initial.get('pending') === '1';
+
+  // Ô lọc theo loại: chủ đề (trừ tab Chủ đề), loại thiệp và bộ sưu tập (chỉ Bộ thiết kế), giá khi đang bán lẻ.
+  // Ô ẩn bị tắt để không gửi lên máy chủ.
+  function syncFilterFields(kind) {
+    const shown = { topic: kind !== 'topic', mode: kind === 'set', collection: kind === 'set', pricing: canPrice(kind), pending: true };
+    for (const node of advanced.querySelectorAll('[data-filter-field]')) {
+      const visible = shown[node.dataset.filterField];
+      const control = node.querySelector('select, input');
+      node.hidden = !visible;
+      control.disabled = !visible;
+      if (visible) continue;
+      if (control.type === 'checkbox') control.checked = false;
+      else control.value = '';
+    }
+    syncAdvancedCount();
+  }
+  function activeAdvanced() {
+    return advancedKeys.filter(key => {
+      const control = filters.elements[key];
+      return !control.disabled && (control.type === 'checkbox' ? control.checked : control.value !== '');
+    }).length;
+  }
+  function syncAdvancedCount() {
+    const count = activeAdvanced();
+    advancedCount.hidden = !count;
+    advancedCount.textContent = count ? String(count) : '';
+  }
+  syncFilterFields(firstKind);
+  advanced.open = activeAdvanced() > 0;
+
+  // Thanh thao tác hàng loạt: số mục đã chọn và số mục mỗi lệnh áp dụng được.
+  const canPublishNow = () => canWrite && reasons.length > 0;
+  function renderBulk() {
+    const chosen = [...picked.values()];
+    bulkBar.hidden = !chosen.length;
+    if (!chosen.length) return;
+    bulkBar.querySelector('[data-catalog-bulk-count]').innerHTML = label('bulkSelected', { count: chosen.length });
+    const actions = bulkActions.filter(action => bulkCollection(action) ? canWrite && activeKind === 'set' : canPublishNow());
+    bulkBar.querySelector('[data-catalog-bulk-actions]').innerHTML = actions.map(action => {
+      const count = chosen.filter(item => bulkFits(item, action)).length;
+      return `<button class="btn btn--outline" type="button" data-catalog-bulk-action="${action}"${count ? '' : ' disabled'}>${label(bulkLabels[action], { count })}</button>`;
+    }).join('');
+  }
+  function syncPickPage() {
+    const all = list.querySelector('[data-catalog-pick-page]');
+    if (!all) return;
+    const chosen = [...rows.keys()].filter(id => picked.has(id)).length;
+    all.checked = chosen > 0 && chosen === rows.size;
+    all.indeterminate = chosen > 0 && chosen < rows.size;
+  }
 
   async function load(page = 1, pending = new Map()) {
     request?.abort();
     const active = request = new AbortController();
     list.setAttribute('aria-busy', 'true');
     const params = new URLSearchParams(new FormData(filters));
-    if (!params.get('pricing')) params.delete('pricing');
-    if (!params.get('sort')) params.delete('sort');
+    for (const key of [...params.keys()]) if (!params.get(key)) params.delete(key);
     params.set('page', page);
     try {
       const result = await api.get(route + '?' + params, { signal: active.signal });
@@ -443,11 +559,22 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
         history.replaceState(history.state, '', url);
       }
       rows = new Map(result.items.map(item => [item.id, item]));
+      // Mục đã chọn lấy số phiên bản mới nhất khi hiện lại trên trang.
+      for (const item of result.items) if (picked.has(item.id)) picked.set(item.id, item);
+      if (result.topics) {
+        const select = filters.elements.topic;
+        const current = select.value;
+        select.innerHTML = option('', label('topicAll'), current) + result.topics.map(topic =>
+          option(topic.id, label('topicOption', { name: localized(topic.name) || topic.id, count: topic.count }), current)).join('');
+      }
       creation.hidden = !canWrite;
       importButton.hidden = !canWrite || kindValue() !== 'set';
       creation.innerHTML = label({ set: 'createTemplate', sticker: 'addSticker', resource: 'addResource', topic: 'addTopic' }[kindValue()]);
       storage.innerHTML = canWrite ? '' : label('unavailable');
-      list.innerHTML = listMarkup(result.items, result.pagination, canWrite, canWrite && reasons.length > 0, filters.elements.sort.value);
+      list.innerHTML = listMarkup(result.items, result.pagination, { canWrite, canPublish: canPublishNow(),
+        sort: filters.elements.sort.value, size: filters.elements.size.value, picked });
+      syncPickPage();
+      renderBulk();
       for (const form of list.querySelectorAll('[data-catalog-price-form]')) {
         const edit = pending.get(form.dataset.catalogPriceForm);
         if (edit && rows.get(form.dataset.catalogPriceForm)?.revision === edit.revision) {
@@ -646,6 +773,12 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
   }, { signal: life.signal });
   list.addEventListener('submit', async event => {
     const form = event.target;
+    if (form.matches('[data-catalog-jump]')) {
+      event.preventDefault();
+      const target = Number(form.elements.page.value);
+      if (Number.isInteger(target) && target >= 1) void load(Math.min(target, Number(form.elements.page.max) || target));
+      return;
+    }
     if (!form.matches('[data-catalog-price-form]')) return;
     event.preventDefault();
     const item = rows.get(form.dataset.catalogPriceForm);
@@ -670,6 +803,131 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
         `<button type="button" class="btn btn--outline" data-catalog-page="${currentPage}">${text('common.actions.retry')}</button>` : '');
     } finally { list.inert = false; }
   }, { signal: life.signal });
+  list.addEventListener('change', event => {
+    const control = event.target;
+    if (control.matches('[data-catalog-size]')) {
+      filters.elements.size.value = control.value === '10' ? '' : control.value;
+      applyFilters(1, { keepPicked: true });
+      return;
+    }
+    if (control.matches('[data-catalog-pick-page]')) {
+      for (const item of rows.values()) {
+        if (control.checked) picked.set(item.id, item);
+        else picked.delete(item.id);
+      }
+      for (const box of list.querySelectorAll('[data-catalog-pick]')) box.checked = control.checked;
+    } else if (control.matches('[data-catalog-pick]')) {
+      const item = rows.get(control.dataset.catalogPick);
+      if (control.checked && item) picked.set(item.id, item);
+      else picked.delete(control.dataset.catalogPick);
+      syncPickPage();
+    } else return;
+    renderBulk();
+  }, { signal: life.signal });
+
+  // Sao chép mã mục; trình duyệt không cho dùng bộ nhớ tạm thì hiện mã để admin tự chọn.
+  async function copyId(id) {
+    try {
+      await globalThis.navigator.clipboard.writeText(id);
+      notice.innerHTML = `<p role="status">${label('copiedId', { id })}</p>`;
+    } catch {
+      notice.innerHTML = `<p role="status">${label('copyIdManual', { id })}</p>`;
+    }
+  }
+
+  function openBulk(action) {
+    const chosen = [...picked.values()];
+    const targets = chosen.filter(item => bulkFits(item, action));
+    if (!targets.length || bulkDialog.open) return;
+    bulkState = { action, targets, trigger: bulkBar.querySelector(`[data-catalog-bulk-action="${action}"]`) };
+    const collection = bulkCollection(action);
+    const title = collection ? text(action === 'collection-add' ? 'admin.studioCatalog.collection.add' : 'admin.studioCatalog.collection.remove')
+      : label('action.' + action);
+    bulkForm.querySelector('h2').innerHTML = title;
+    bulkConfirm.innerHTML = title;
+    bulkForm.querySelector('[data-catalog-bulk-lead]').innerHTML = label('bulkLead', { count: targets.length });
+    const shown = targets.slice(0, 10).map(item => `<li>${e(localized(item.draft.name) || item.id)}</li>`).join('');
+    bulkForm.querySelector('[data-catalog-bulk-names]').innerHTML = shown +
+      (targets.length > 10 ? `<li>${label('bulkMore', { count: targets.length - 10 })}</li>` : '');
+    const skipped = chosen.length - targets.length;
+    const skippedNote = bulkForm.querySelector('[data-catalog-bulk-skipped]');
+    skippedNote.innerHTML = skipped ? label('bulkSkipped', { count: skipped }) : '';
+    skippedNote.hidden = !skipped;
+    // Xuất bản, Ẩn, Khôi phục cần lý do như khi làm từng mục; bộ sưu tập chỉ đổi bản nháp.
+    const reason = bulkForm.elements.reason;
+    bulkForm.querySelector('[data-catalog-bulk-reason]').hidden = collection;
+    reason.disabled = collection;
+    reason.required = !collection;
+    reason.innerHTML = option('', label('reason'), '') + choiceOptions(reasons, 'reason', '');
+    bulkDialog.showModal();
+    (collection ? bulkConfirm : reason).focus();
+  }
+
+  function bulkFailure(result) {
+    return result.status === 409 ? label('bulkConflict') : text(result.messageKey ?? 'errors.server');
+  }
+
+  bulkCancel.addEventListener('click', () => bulkDialog.close(), { signal: life.signal });
+  bulkDialog.addEventListener('cancel', event => {
+    if (actionPending) event.preventDefault();
+  }, { signal: life.signal });
+  bulkDialog.addEventListener('close', () => {
+    const trigger = bulkState?.trigger;
+    if (!actionPending) bulkState = null;
+    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+  }, { signal: life.signal });
+  bulkForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!bulkState || actionPending || !bulkForm.reportValidity()) return;
+    const { action, targets } = bulkState;
+    const reason = bulkForm.elements.reason.value;
+    const kind = activeKind;
+    actionPending = bulkConfirm.disabled = bulkCancel.disabled = true;
+    notice.replaceChildren();
+    const results = [];
+    for (let start = 0; start < targets.length; start += bulkChunk) {
+      const items = targets.slice(start, start + bulkChunk).map(item => ({ id: item.id, expectedRevision: item.revision }));
+      try {
+        const response = bulkCollection(action)
+          ? await api.post(route + '/bulk-collection/' + kind, { items, collection: 'tet', add: action === 'collection-add' }, { signal: life.signal })
+          : await api.post(route + '/bulk/' + kind + '/' + action, { items, reason }, { signal: life.signal });
+        results.push(...response.results);
+      } catch (error) {
+        if (life.signal.aborted) return;
+        // Lỗi cả lượt gửi: tính mọi mục trong lượt đó là chưa xử lý được.
+        results.push(...items.map(({ id }) => ({ id, ok: false, status: error.status, messageKey: error.messageKey ?? null })));
+      }
+    }
+    if (life.signal.aborted) return;
+    actionPending = bulkConfirm.disabled = bulkCancel.disabled = false;
+    bulkState = null;
+    bulkDialog.close();
+    const names = new Map(targets.map(item => [item.id, localized(item.draft.name) || item.id]));
+    const done = results.filter(result => result.ok);
+    const failed = results.filter(result => !result.ok);
+    // Mục làm xong bỏ chọn; mục lỗi vẫn được chọn để admin thử lại sau khi tải lại danh sách.
+    for (const result of done) picked.delete(result.id);
+    notice.innerHTML = `${done.length ? `<p role="status">${label('bulkDone', { count: done.length })}</p>` : ''}${failed.length
+      ? `<div role="alert"><p>${label('bulkFailed', { count: failed.length })}</p><ul>${failed.map(result =>
+        `<li>${e(names.get(result.id) ?? result.id)}: ${bulkFailure(result)}</li>`).join('')}</ul></div>` : ''}`;
+    await load(currentPage);
+    if (!life.signal.aborted) (list.querySelector('[data-catalog-pick-page]') ?? filters.elements.q).focus({ preventScroll: true });
+  }, { signal: life.signal });
+
+  bulkBar.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (button?.dataset.catalogBulkAction) openBulk(button.dataset.catalogBulkAction);
+    else if (button?.hasAttribute('data-catalog-bulk-clear')) {
+      picked.clear();
+      for (const box of list.querySelectorAll('[data-catalog-pick], [data-catalog-pick-page]')) {
+        box.checked = false;
+        box.indeterminate = false;
+      }
+      renderBulk();
+      (list.querySelector('[data-catalog-pick-page]') ?? filters.elements.q).focus({ preventScroll: true });
+    }
+  }, { signal: life.signal });
+
   // Menu ba chấm: chỉ mở một menu, đóng khi bấm ra ngoài hoặc nhấn Esc.
   const closeRowMenus = except => {
     for (const menu of list.querySelectorAll('.catalog-row-menu[open]')) if (menu !== except) menu.open = false;
@@ -695,6 +953,7 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       applyFilters();
       return;
     }
+    if (button?.dataset.catalogCopy) return copyId(button.dataset.catalogCopy);
     if (button?.dataset.catalogRowAction) return openRowCommand(button);
     if (button?.dataset.catalogCollection) return toggleCollection(button);
     if (!button?.dataset.catalogItem) return;
@@ -719,14 +978,18 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
     }
   }, { signal: life.signal });
 
-  function applyFilters(page = 1) {
+  // Đổi bộ lọc thì bỏ các mục đã chọn; đổi cách xếp hay số dòng mỗi trang thì giữ.
+  function applyFilters(page = 1, { keepPicked = false } = {}) {
     returnToBrowse();
     notice.replaceChildren();
+    if (!keepPicked) picked.clear();
+    syncAdvancedCount();
     if (globalThis.location?.pathname.replace(/\/+$/, '') === '/admin/studio-catalog') {
       const url = new URL(globalThis.location.href);
       url.searchParams.set('kind', activeKind);
-      for (const key of ['q', 'status', 'pricing', 'sort']) {
-        const value = filters.elements[key].value;
+      for (const key of urlKeys) {
+        const control = filters.elements[key];
+        const value = control.disabled ? '' : control.type === 'checkbox' ? (control.checked ? control.value : '') : control.value;
         if (value) url.searchParams.set(key, value);
         else url.searchParams.delete(key);
       }
@@ -736,16 +999,25 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
   }
   function activateKind(kind) {
     if (kind === activeKind) return;
-    kindStates.set(activeKind, { q: filters.elements.q.value, status: filters.elements.status.value,
-      pricing: filters.elements.pricing.value, page: currentPage });
+    const values = { page: currentPage };
+    for (const key of ['q', 'status', ...advancedKeys]) {
+      const control = filters.elements[key];
+      values[key] = control.type === 'checkbox' ? control.checked : control.value;
+    }
+    kindStates.set(activeKind, values);
     const state = kindStates.get(kind);
     activeKind = kind;
     creation.hidden = importButton.hidden = true;
     filters.elements.kind.value = kind;
-    filters.elements.q.value = state?.q ?? '';
-    filters.elements.status.value = state?.status ?? '';
-    filters.elements.pricing.value = state?.pricing ?? '';
-    pricingFilter.open = !pricingFilter.hidden && Boolean(filters.elements.pricing.value);
+    // Chủ đề mỗi loại khác nhau: danh sách chủ đề nạp lại theo tab.
+    filters.elements.topic.innerHTML = option('', label('topicAll'), '') +
+      (state?.topic ? option(state.topic, e(state.topic), state.topic) : '');
+    for (const key of ['q', 'status', ...advancedKeys]) {
+      const control = filters.elements[key];
+      if (control.type === 'checkbox') control.checked = Boolean(state?.[key]);
+      else control.value = state?.[key] ?? '';
+    }
+    syncFilterFields(kind);
     currentPage = state?.page ?? 1;
     panel.setAttribute('aria-labelledby', 'catalog-tab-' + kind);
     for (const tab of tabs) {
@@ -763,7 +1035,15 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
   }, { signal: life.signal });
   filters.elements.kind.addEventListener('change', () => activateKind(kindValue()), { signal: life.signal });
   filters.elements.status.addEventListener('change', () => filters.requestSubmit(), { signal: life.signal });
-  filters.elements.pricing.addEventListener('change', () => filters.requestSubmit(), { signal: life.signal });
+  for (const key of advancedKeys) filters.elements[key].addEventListener('change', () => filters.requestSubmit(), { signal: life.signal });
+  advanced.querySelector('[data-catalog-filter-clear]').addEventListener('click', () => {
+    for (const key of advancedKeys) {
+      const control = filters.elements[key];
+      if (control.type === 'checkbox') control.checked = false;
+      else control.value = '';
+    }
+    filters.requestSubmit();
+  }, { signal: life.signal });
   for (const [index, tab] of tabs.entries()) {
     tab.addEventListener('click', () => {
       if (kindValue() !== tab.dataset.catalogKind) activateKind(tab.dataset.catalogKind);

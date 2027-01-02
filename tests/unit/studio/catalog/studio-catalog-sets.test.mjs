@@ -166,6 +166,49 @@ test('Home collections are set-only, kept across edits and reach the public cata
   }), { status: 422 });
 });
 
+test('Admin list filters sets by topic, card type, collection and unpublished edits, and bulk edits the Tet collection', async t => {
+  const { catalog } = await fixture(t);
+  const ids = [randomUUID(), randomUUID()];
+  const rows = [];
+  for (const [index, id] of ids.entries()) {
+    const { design } = await catalog.openSetEditor(admin, id, 'vi', true, index ? 'invitation' : 'greeting');
+    await catalog.saveSetDesign(admin, id, { title: 'Lọc QA ' + index, document: design.document, mutationId: randomUUID(), expectedRevision: 0 });
+    rows.push(await catalog.save(admin, 'set', id, { expectedRevision: 1, topics: index ? ['birthday', 'wedding'] : ['birthday'] }));
+  }
+  const listed = async filters => (await catalog.adminList(admin, { kind: 'set', q: 'Lọc QA', ...filters })).items.map(item => item.id).sort();
+  assert.deepEqual(await listed({ mode: 'invitation' }), [ids[1]]);
+  assert.deepEqual(await listed({ topic: 'wedding' }), [ids[1]]);
+  assert.deepEqual(await listed({ topic: 'birthday' }), [...ids].sort());
+  // Ô chọn chủ đề đếm theo các bộ lọc khác, kể cả khi đang lọc một chủ đề.
+  const facet = (await catalog.adminList(admin, { kind: 'set', q: 'Lọc QA', topic: 'wedding' })).topics;
+  assert.deepEqual(facet.map(({ id, count }) => [id, count]).sort(), [['birthday', 2], ['wedding', 1]]);
+  assert.equal(facet.find(topic => topic.id === 'birthday').name.vi.length > 0, true);
+  assert.deepEqual(await listed({ collection: 'none' }), [...ids].sort());
+  // Chỉnh sửa chưa công bố: mẫu đã xuất bản rồi sửa tiếp.
+  await catalog.command(admin, 'set', ids[0], 'publish', action(rows[0].revision));
+  assert.deepEqual(await listed({ pending: '1' }), []);
+  rows[0] = await catalog.save(admin, 'set', ids[0], { expectedRevision: rows[0].revision + 1, order: 7 });
+  assert.deepEqual(await listed({ pending: '1' }), [ids[0]]);
+  for (const filters of [{ mode: 'card' }, { collection: 'xmas' }, { pending: 'yes' }, { topic: 'Có dấu' }])
+    await assert.rejects(catalog.adminList(admin, { kind: 'set', ...filters }), { status: 400 });
+
+  // Đưa hai mẫu vào bộ sưu tập Tết một lượt; mẫu đã có thì giữ nguyên, số phiên bản cũ thì báo xung đột riêng mẫu đó.
+  const bulk = (items, add = true) => catalog.bulkCollection(admin, 'set', { items, collection: 'tet', add });
+  let { results } = await bulk([{ id: ids[0], expectedRevision: rows[0].revision }, { id: ids[1], expectedRevision: rows[1].revision - 1 }]);
+  assert.deepEqual(results.map(result => [result.ok, result.status ?? null]), [[true, null], [false, 409]]);
+  assert.deepEqual(results[0].item.draft.collections, ['tet']);
+  ({ results } = await bulk([{ id: ids[0], expectedRevision: results[0].item.revision }, { id: ids[1], expectedRevision: rows[1].revision }]));
+  assert.deepEqual(results.map(result => [result.ok, Boolean(result.unchanged)]), [[true, true], [true, false]]);
+  assert.deepEqual(await listed({ collection: 'tet' }), [...ids].sort());
+  ({ results } = await bulk(results.map(({ item }) => ({ id: item.id, expectedRevision: item.revision })), false));
+  assert.equal(results.every(result => result.ok && !result.item.draft.collections), true);
+  await assert.rejects(catalog.bulkCollection(sender, 'set', { items: [{ id: ids[0], expectedRevision: 1 }], collection: 'tet', add: true }), { status: 403 });
+  for (const input of [{ items: [], collection: 'tet', add: true }, { items: [{ id: ids[0], expectedRevision: 1 }], collection: 'xmas', add: true },
+    { items: [{ id: ids[0], expectedRevision: 1 }], collection: 'tet', add: 'yes' }])
+    await assert.rejects(catalog.bulkCollection(admin, 'set', input), { status: 422 });
+  await assert.rejects(catalog.bulkCollection(admin, 'sticker', { items: [{ id: 'heart', expectedRevision: 1 }], collection: 'tet', add: true }), { status: 404 });
+});
+
 test('Direct authoring preserves sample text and owned image copies across revisions and concurrent edits', async t => {
   const { catalog, designs } = await fixture(t);
   const id = randomUUID();

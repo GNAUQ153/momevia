@@ -11,7 +11,7 @@ import { cardInitials, cardText, playerLabels } from '../../features/card-studio
 import { icon } from '../../ui/icons.js';
 import { mountAdminResourceUpload, resourceMediaRights } from './admin-resource-upload.js';
 import { catalogPricingVisible as pricing } from '../admin-pricing.js';
-import { pageWindow } from './admin-pager.js';
+import { tablePager } from './admin-pager.js';
 
 const catalogPath = '/designs/admin/studio-catalog';
 const resourcePath = '/designs/admin/studio-resources';
@@ -86,29 +86,8 @@ function paged(pagination, attribute) {
   </nav>`;
 }
 
-// Thanh phân trang của bảng: trang đầu/cuối, trước/sau, các số trang quanh trang hiện tại và ô nhảy tới trang.
-function listPager({ page, totalPages }) {
-  if (totalPages <= 1) return '';
-  const chevron = icon('chevron-down', 16);
-  const step = (target, key, cls, disabled, glyph) => `<button type="button" class="btn btn--outline admin-pager__step ${cls}"
-    data-resource-page="${target}"${disabled ? ' disabled' : ''}>${glyph}<span>${text(key)}</span></button>`;
-  const numbers = pageWindow(page, totalPages).map(value => value === null
-    ? '<li class="admin-pager__gap" aria-hidden="true">…</li>'
-    : `<li><button type="button" class="admin-pager__page" data-resource-page="${value}"${value === page ? ' aria-current="page"' : ''}
-        ${attr('aria-label', 'admin.gifts.pageNumber', { page: value })}>${value}</button></li>`).join('');
-  return `<nav class="admin-pager admin-resource-pager" ${attr('aria-label', 'admin.planOrders.pages')}>
-    ${step(1, 'admin.studioResources.list.first', 'is-first', page <= 1, chevron + chevron)}
-    ${step(page - 1, 'admin.featured.previous', 'is-previous', page <= 1, chevron)}
-    <ol>${numbers}</ol>
-    ${step(page + 1, 'admin.featured.next', 'is-next', page >= totalPages, chevron)}
-    ${step(totalPages, 'admin.studioResources.list.last', 'is-last', page >= totalPages, chevron + chevron)}
-    <form class="admin-pager__jump" data-resource-jump>
-      <label><span>${copy('list.jump')}</span>
-        ${inputMarkup({ type: 'number', name: 'page', min: 1, max: totalPages, step: 1, inputmode: 'numeric', required: true })}</label>
-      ${button(copy('list.jumpGo'), 'type="submit"')}
-    </form>
-  </nav>`;
-}
+// Thanh phân trang của bảng dùng chung với Danh mục Card Studio (admin-pager.js).
+const listPager = pagination => tablePager(pagination, { pageAttribute: 'data-resource-page', jumpAttribute: 'data-resource-jump' });
 
 function rowPrice(item, writable) {
   const amount = item.draft.priceVnd ?? null;

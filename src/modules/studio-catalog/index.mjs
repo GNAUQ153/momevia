@@ -60,6 +60,10 @@ export function registerStudioCatalogRoutes(router, { catalog, resolveUser, desi
     const actor = requireAdminPermission(await resolveUser(req), 'publish');
     sendJson(res, 200, await catalog.bulkCommand(actor, params.kind, params.action, await parseJson(req, 16_000)));
   });
+  router.on('POST', prefix + '/bulk-collection/:kind', async ({ req, res, params }) => {
+    const actor = requireAdminPermission(await resolveUser(req), 'content');
+    sendJson(res, 200, await catalog.bulkCollection(actor, params.kind, await parseJson(req, 16_000)));
+  });
   // Nhập mẫu thiệp từ file JSON (cùng giới hạn kích thước với lần lưu thiết kế trong Studio).
   router.on('POST', prefix + '/import-set', async ({ req, res }) => {
     const actor = requireAdminPermission(await resolveUser(req), 'content');

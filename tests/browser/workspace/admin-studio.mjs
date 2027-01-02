@@ -132,25 +132,87 @@ export async function runAdminStudioBrowser(base, cookie) {
     await page.keyboard.press('Escape');
     assert.equal(await menu.getAttribute('open'), null);
     assert.equal(await menu.locator('summary').evaluate((node) => node === node.ownerDocument.activeElement), true);
+    // Mỗi hàng chỉ một nút Chi tiết; Thiết kế thiệp, Xuất bản/Ẩn/Khôi phục và bộ sưu tập nằm trong menu ba chấm.
+    assert.deepEqual([...new Set(await rows.evaluateAll((nodes) => nodes.map((node) =>
+      node.querySelectorAll('.catalog-entry-actions > .btn').length)))], [1]);
     // Cột Cập nhật sắp xếp được: mẫu vừa ẩn là mẫu sửa gần nhất nên lên đầu.
+    const rowOf = (id) => page.locator(`.catalog-entry-row[data-catalog-row="${id}"]`);
+    // Danh sách tải lại sau mỗi lần đổi bộ lọc: chờ xong rồi mới đọc hoặc bấm trên hàng.
+    const listReady = () => page.locator('[data-catalog-list]:not([aria-busy])').waitFor();
     await page.locator('[data-catalog-sort]').click();
     await page.waitForURL((url) => url.searchParams.get('sort') === 'updated-desc');
-    await rows.first().filter({ hasText: setId }).waitFor();
+    await rows.first().and(rowOf(setId)).waitFor();
     assert.equal(await page.locator('.catalog-entry-head [aria-sort]').getAttribute('aria-sort'), 'descending');
     if (process.env.BROWSER_ARTIFACT_DIR)
       await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-catalog-sorted.png') });
     // Đưa vào/bỏ khỏi bộ sưu tập Tết từ menu ba chấm: lưu bản nháp, hiện nhãn trên hàng.
-    const setRow = rows.filter({ hasText: setId }).first();
+    const setRow = rowOf(setId);
+    // Mã UUID chỉ hiện 8 ký tự đầu, rê chuột thấy đủ.
+    assert.equal(await setRow.locator('.catalog-entry-id code').innerText(), setId.slice(0, 8) + '…');
+    assert.equal(await setRow.locator('.catalog-entry-id code').getAttribute('title'), setId);
     await setRow.locator('.catalog-row-menu summary').click();
+    assert.equal(await setRow.locator('.catalog-row-menu__list a').innerText(), 'Thiết kế thiệp');
     await setRow.locator('[data-catalog-collection="add"]').click();
     await page.locator('[data-catalog-notice]').getByText('vào bộ sưu tập Tết', { exact: false }).waitFor();
-    await rows.filter({ hasText: setId }).first().locator('.catalog-collection-badge').waitFor();
+    await rowOf(setId).locator('.catalog-collection-badge').waitFor();
     const collected = (await (await page.request.get(itemUrl)).json()).item;
     assert.deepEqual(collected.draft.collections, ['tet']);
-    await rows.filter({ hasText: setId }).first().locator('.catalog-row-menu summary').click();
-    await rows.filter({ hasText: setId }).first().locator('[data-catalog-collection="remove"]').click();
+    // Bộ lọc nâng cao: chỉ mẫu trong bộ sưu tập Tết; nút bộ lọc hiện số bộ lọc đang bật.
+    await page.locator('[data-catalog-advanced] > summary').click();
+    await page.locator('select[name="collection"]').selectOption('tet');
+    await page.waitForURL((url) => url.searchParams.get('collection') === 'tet');
+    await listReady();
+    await rowOf(setId).waitFor();
+    assert.equal(await page.locator('[data-catalog-advanced-count]').innerText(), '1');
+    if (process.env.BROWSER_ARTIFACT_DIR)
+      await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-catalog-filter.png') });
+    assert.equal(await rows.evaluateAll((nodes) => nodes.every((node) => node.querySelector('.catalog-collection-badge'))), true);
+    await page.locator('[data-catalog-filter-clear]').click();
+    await page.waitForURL((url) => !url.searchParams.has('collection'));
+    await listReady();
+    await rowOf(setId).locator('.catalog-row-menu summary').click();
+    await rowOf(setId).locator('[data-catalog-collection="remove"]').click();
     await page.locator('[data-catalog-notice]').getByText('khỏi bộ sưu tập Tết', { exact: false }).waitFor();
-    await rows.filter({ hasText: setId }).first().locator('.catalog-collection-badge').waitFor({ state: 'detached' });
+    await rowOf(setId).locator('.catalog-collection-badge').waitFor({ state: 'detached' });
+    // Thao tác hàng loạt: chọn hai mẫu, đưa vào bộ sưu tập Tết sau khi xác nhận, rồi bỏ ra lại.
+    const bulk = page.locator('[data-catalog-bulk]');
+    const pickedIds = await rows.evaluateAll((nodes) => nodes.slice(0, 2).map((node) => node.dataset.catalogRow));
+    for (const id of pickedIds) await rowOf(id).locator('[data-catalog-pick]').check();
+    await bulk.getByText('Đã chọn 2 mục').waitFor();
+    if (process.env.BROWSER_ARTIFACT_DIR)
+      await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-catalog-bulk.png') });
+    const bulkDialog = page.locator('dialog[data-catalog-bulk-dialog]');
+    for (const [action, badges] of [['collection-add', 2], ['collection-remove', 0]]) {
+      if (action === 'collection-remove') for (const id of pickedIds) await rowOf(id).locator('[data-catalog-pick]').check();
+      await bulk.locator(`[data-catalog-bulk-action="${action}"]`).click();
+      await bulkDialog.getByText('Áp dụng cho 2 mục', { exact: false }).waitFor();
+      assert.equal(await bulkDialog.locator('[data-catalog-bulk-reason]').isVisible(), false);
+      await bulkDialog.locator('[type=submit]').click();
+      await page.locator('[data-catalog-notice]').getByText('Đã xong 2 mục.').waitFor();
+      await page.waitForFunction(({ ids, expected }) => ids.filter((id) => globalThis.document
+        .querySelector(`[data-catalog-row="${id}"] .catalog-collection-badge`)).length === expected, { ids: pickedIds, expected: badges });
+      assert.equal(await bulk.isHidden(), true);
+    }
+    // Chọn cả trang rồi Bỏ chọn; Xuất bản hàng loạt cần lý do.
+    await page.locator('[data-catalog-pick-page]').check();
+    await bulk.getByText(`Đã chọn ${await rows.count()} mục`).waitFor();
+    await bulk.locator('[data-catalog-bulk-action="hide"]').click();
+    assert.equal(await bulkDialog.locator('select[name="reason"]').isVisible(), true);
+    await bulkDialog.locator('[data-catalog-bulk-cancel]').click();
+    await bulk.locator('[data-catalog-bulk-clear]').click();
+    assert.equal(await bulk.isHidden(), true);
+    // Phân trang nâng cao: chọn số dòng mỗi trang, nhảy tới trang.
+    await page.locator('[data-catalog-size]').selectOption('25');
+    await page.waitForURL((url) => url.searchParams.get('size') === '25');
+    await listReady();
+    await page.waitForFunction(() => globalThis.document.querySelectorAll('.catalog-entry-row').length > 10);
+    await page.locator('[data-catalog-size]').selectOption('10');
+    await page.waitForURL((url) => !url.searchParams.has('size'));
+    await listReady();
+    const jump = page.locator('[data-catalog-jump]');
+    await jump.locator('input').fill('2');
+    await jump.locator('button').click();
+    await page.locator('.admin-pager__page[aria-current="page"]').getByText('2', { exact: true }).waitFor();
 
     // Thêm mẫu từ file JSON: file lỗi hoặc thiếu thiết kế thiệp báo rõ; file nhiều mẫu hỏi mẫu nào; mẫu vào dạng bản nháp.
     const notice = page.locator('[data-catalog-notice]');

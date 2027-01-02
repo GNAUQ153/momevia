@@ -1,3 +1,12 @@
+## Unreleased - Danh mục Card Studio: danh sách gọn hơn, lọc nâng cao và thao tác hàng loạt (2027-01-02)
+
+- Mỗi hàng chỉ còn nút Chi tiết và menu ba chấm (Thiết kế thiệp, Xuất bản, Ẩn hoặc Khôi phục, Thêm hoặc bỏ khỏi bộ sưu tập Tết), nên mọi hàng cùng một bố cục.
+- Phân trang nâng cao giống Tài nguyên Studio: trang đầu, trang cuối, số trang, ô nhảy tới trang, chọn 10, 25, 50 hoặc 100 dòng mỗi trang. Thanh phân trang nay là mô-đun dùng chung của hai trang.
+- Nút Bộ lọc nâng cao: lọc theo chủ đề (kèm số mục), loại thiệp, bộ sưu tập, giá (khi bán lẻ) và có chỉnh sửa chưa công bố. Máy chủ lọc và trả danh sách chủ đề.
+- Ô tích chọn đầu mỗi hàng và chọn cả trang. Thanh thao tác hàng loạt cho Xuất bản, Ẩn, Khôi phục (hỏi lý do) và Thêm hoặc bỏ khỏi bộ sưu tập Tết. Hộp xác nhận liệt kê các mục, báo mục bị bỏ qua và mục lỗi.
+- Mã UUID chỉ hiện 8 ký tự đầu (rê chuột xem đủ), mã đặt tay hiện nguyên; nút bên cạnh sao chép mã.
+- Cần cập nhật Railway (bộ lọc mới, API bộ sưu tập hàng loạt) trước Hostinger.
+
 ## Unreleased - Bộ sưu tập Tết trên trang chủ xoay vòng liền mạch (2027-01-02)
 
 - Băng chuyền Bộ sưu tập Tết không còn nhảy ngược về mẫu đầu: tới mẫu cuối thì trượt tiếp sang mẫu đầu, bấm lùi ở mẫu đầu thì sang mẫu cuối. Hai mũi tên luôn bấm được.

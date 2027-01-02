@@ -17,7 +17,7 @@ import { createSetAssets } from './set-assets.mjs';
 import { hash } from '../designs/document-hash.mjs';
 import { uuid } from '../designs/errors.mjs';
 import { JsonStudioCatalog, MySqlStudioCatalog, studioCatalogMigration } from './repositories.mjs';
-import { CATALOG_KINDS, CATALOG_RESOURCE_TYPES, catalogError, catalogKey, catalogKindHasPrice, catalogListOptions, draftContent, requireCatalogBulk, requireCatalogCommand, requireCatalogRevision } from './validation.mjs';
+import { CATALOG_KINDS, CATALOG_RESOURCE_TYPES, catalogError, catalogKey, catalogKindHasPrice, catalogListOptions, draftContent, requireCatalogBulk, requireCatalogBulkCollection, requireCatalogCommand, requireCatalogRevision } from './validation.mjs';
 
 const actions = Object.freeze({ publish: 'published', hide: 'hidden', restore: 'restored' });
 const groupNames = { set: 'sets', sticker: 'stickers', topic: 'topics', resource: 'resources' };
@@ -26,6 +26,13 @@ const adminContent = (kind, content) => content && catalogKindHasPrice(kind)
   ? { ...content, priceVnd: content.priceVnd ?? null } : content;
 const adminView = item => ({ ...item, status: statusOf(item),
   draft: adminContent(item.kind, item.draft), published: adminContent(item.kind, item.published) });
+// Bản nháp khác bản đang công bố (cùng cách so với nhãn "Có chỉnh sửa chưa công bố" trên danh sách Admin).
+const hasPendingEdits = item => item.publishedRevision != null && item.revision !== item.publishedRevision &&
+  JSON.stringify(adminContent(item.kind, item.draft)) !== JSON.stringify(adminContent(item.kind, item.published));
+// Bộ lọc nâng cao (trừ chủ đề, vì ô chọn chủ đề đếm số mục theo các bộ lọc còn lại).
+const listFilter = query => item => (!query.mode || item.draft.mode === query.mode) &&
+  (!query.collection || (query.collection === 'none' ? !item.draft.collections?.length : item.draft.collections?.includes(query.collection))) &&
+  (!query.pending || hasPendingEdits(item));
 function pricingStatus(item) {
   if (!catalogKindHasPrice(item.kind)) return null;
   const price = item.draft.priceVnd;
@@ -314,8 +321,19 @@ export function createStudioCatalog({
       requireAdminPermission(actor, 'content');
       const query = catalogListOptions(filters);
       const searchable = item => [item.id, item.draft.name.vi, item.draft.name.en].join(' ');
-      const matches = studioMatches((await all(query.kind)).filter(item => (!query.status || query.status === statusOf(item)) &&
-        (!query.pricing || query.pricing === pricingStatus(item))), query.terms, searchable);
+      const narrowed = studioMatches((await all(query.kind)).filter(item => (!query.status || query.status === statusOf(item)) &&
+        (!query.pricing || query.pricing === pricingStatus(item)) && listFilter(query)(item)), query.terms, searchable);
+      const matches = query.topic ? narrowed.filter(item => item.draft.topics?.includes(query.topic)) : narrowed;
+      // Ô lọc chủ đề: các chủ đề đang gắn trên mục cùng loại, kèm tên và số mục theo các bộ lọc còn lại.
+      let topics;
+      if (query.kind && query.kind !== 'topic') {
+        const counts = new Map();
+        for (const item of narrowed) for (const topic of item.draft.topics ?? []) counts.set(topic, (counts.get(topic) ?? 0) + 1);
+        if (query.topic && !counts.has(query.topic)) counts.set(query.topic, 0);
+        const names = new Map((await all('topic')).map(item => [item.id, item.draft.name]));
+        topics = [...counts].map(([id, count]) => ({ id, name: names.get(id) ?? null, count }))
+          .sort((a, b) => (a.name?.[query.locale] ?? a.id).localeCompare(b.name?.[query.locale] ?? b.id, query.locale));
+      }
       // Tab loại tài nguyên: số đếm theo từng loại với cùng bộ lọc trạng thái, giá và từ khóa (chưa lọc loại).
       let typeCounts;
       if (query.kind === 'resource') {
@@ -326,7 +344,7 @@ export function createStudioCatalog({
       const items = matches.filter(item => !query.resourceType || item.kind === 'resource' && item.draft.resourceType === query.resourceType)
         .sort((a, b) => byName(a, b) || updatedOrder(query.sort, a, b) || compare({ ...a.draft, id: a.id }, { ...b.draft, id: b.id })).map(adminView);
       return { ...pageStudioItems(items, { page: query.page, terms: [], pageSize: query.pageSize }, searchable),
-        ...(typeCounts ? { typeCounts } : {}), storage: storage() };
+        ...(typeCounts ? { typeCounts } : {}), ...(topics ? { topics } : {}), storage: storage() };
     },
     // Nhiều mục theo mã trong một lần đọc danh mục (kiểm tra phụ thuộc hàng loạt); mã không tồn tại bị bỏ qua.
     async adminItems(actor, kind, ids) {
@@ -519,6 +537,31 @@ export function createStudioCatalog({
           results.push({ id, ok: true, item: await this.command(actor, kind, id, command, { expectedRevision, reason }) });
         } catch (error) {
           if (!error?.status || error.status >= 500) console.error('[studio-catalog] bulk command failed', kind, id, command, error?.message);
+          results.push({ id, ok: false, status: error?.status && error.status < 500 ? error.status : 500,
+            code: error?.code ?? null, messageKey: error?.status && error.status < 500 ? error.messageKey ?? null : 'errors.server' });
+        }
+      }
+      return { results };
+    },
+    // Đưa nhiều Bộ thiết kế vào hoặc bỏ khỏi bộ sưu tập: lưu bản nháp từng mẫu; mẫu đã đúng trạng thái thì bỏ qua.
+    async bulkCollection(actor, kind, input) {
+      requireAdminPermission(actor, 'content');
+      if (kind !== 'set') throw notFound();
+      const { items, collection, add } = requireCatalogBulkCollection(input);
+      const results = [];
+      for (const { id, expectedRevision } of items) {
+        try {
+          const current = await get(kind, id);
+          if (!current) throw notFound();
+          const collections = current.draft.collections ?? [];
+          if (collections.includes(collection) === add) {
+            results.push({ id, ok: true, unchanged: true, item: adminView(current) });
+            continue;
+          }
+          const next = add ? [...collections, collection] : collections.filter(entry => entry !== collection);
+          results.push({ id, ok: true, item: await this.save(actor, kind, id, { expectedRevision, collections: next }) });
+        } catch (error) {
+          if (!error?.status || error.status >= 500) console.error('[studio-catalog] bulk collection failed', kind, id, error?.message);
           results.push({ id, ok: false, status: error?.status && error.status < 500 ? error.status : 500,
             code: error?.code ?? null, messageKey: error?.status && error.status < 500 ? error.messageKey ?? null : 'errors.server' });
         }

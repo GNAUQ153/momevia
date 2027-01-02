@@ -1,3 +1,10 @@
+## Unreleased - Admin chọn mẫu cho bộ sưu tập Tết trên trang chủ (2027-01-02)
+
+- Trong Danh mục Card Studio > Bộ thiết kế, admin có ô "Đưa vào bộ sưu tập Tết" trong form sửa mẫu, và lệnh đưa vào/bỏ khỏi trong menu ba chấm của từng hàng. Hàng có mẫu đã chọn hiện nhãn "Bộ sưu tập Tết".
+- Lựa chọn lưu vào bản nháp. Trang chủ chỉ đổi sau khi admin Xuất bản mẫu đó.
+- Bộ sưu tập Tết trên trang chủ hiện các mẫu admin đã chọn (tối đa 8, theo Thứ tự), chỉ hiện mặt thiệp chính. Nếu chưa có mẫu nào được chọn, trang chủ hiện hai bộ Tết cũ. Bỏ các ô trống viền nét đứt; khi ít mẫu thì canh giữa.
+- Cần triển khai máy chủ (Railway) trước Hostinger. Không cần chuyển đổi dữ liệu.
+
 ## Unreleased - Cải thiện cỡ chữ trong Card Studio (2027-01-02)
 
 - Với chữ thẳng tự thêm, kéo cạnh ngang hoặc dọc để đổi khung và giữ cỡ chữ đã đặt. Kéo góc để phóng to hoặc thu nhỏ cả chữ và khung.

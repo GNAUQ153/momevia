@@ -2492,6 +2492,8 @@ html[data-color-mode="dark"] .tet-collection {
   --tet-gap: 30px;
   grid-auto-columns: calc((100% - 3 * var(--tet-gap)) / 4);
   gap: var(--tet-gap);
+  /* Ít mẫu thì canh giữa; đủ dài để cuộn thì quay về canh trái. */
+  justify-content: safe center;
   overflow-x: auto;
   padding-block: 4px 6px;
   scroll-snap-type: x mandatory;
@@ -2525,16 +2527,6 @@ html[data-color-mode="dark"] .tet-collection {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  scroll-snap-align: start;
-}
-
-.tet-collection__placeholder {
-  align-self: start;
-  aspect-ratio: 5 / 7;
-  border: 1px dashed currentColor;
-  border-radius: 7px;
-  color: var(--tet-collection-accent);
-  opacity: .24;
   scroll-snap-align: start;
 }
 

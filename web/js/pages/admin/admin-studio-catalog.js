@@ -49,6 +49,8 @@ const sorts = ['', 'updated-desc', 'updated-asc'];
 const nextSort = sort => sorts[(sorts.indexOf(sort) + 1) % sorts.length];
 // Lệnh ít dùng (Ẩn) nằm trong menu ba chấm; Xuất bản và Khôi phục vẫn hiện thẳng trên hàng.
 const menuCommands = new Set(['hide']);
+// Bộ sưu tập Tết trên trang chủ: đọc từ bản nháp; trang chủ chỉ đổi sau khi Xuất bản.
+const inTetCollection = item => Boolean(item?.draft.collections?.includes('tet'));
 
 function commandsFor(item) {
   if (!item) return [];
@@ -92,16 +94,18 @@ function sortHeader(sort) {
     ${attr('title', link('sortHint.' + (nextSort(sort) || 'default')))}>${label('updatedColumn')}<span class="catalog-sort__arrow" aria-hidden="true">${arrow}</span></button></span>`;
 }
 
-function rowActions(item, canPublish) {
-  if (!canPublish) return '';
-  const commands = rowCommands(item);
+function rowActions(item, canPublish, canWrite) {
+  const commands = canPublish ? rowCommands(item) : [];
   const direct = commands.filter(action => !menuCommands.has(action)).map(action =>
     `<button class="btn btn--outline" type="button" data-catalog-row-action="${action}">${label('action.' + action)}</button>`).join('');
-  const more = commands.filter(action => menuCommands.has(action));
+  const more = commands.filter(action => menuCommands.has(action)).map(action =>
+    `<button type="button" data-catalog-row-action="${action}">${label('action.' + action)}</button>`);
+  // Đưa vào/bỏ khỏi bộ sưu tập Tết chỉ lưu bản nháp (quyền sửa), nên không cần lý do như Xuất bản/Ẩn.
+  if (canWrite && item.kind === 'set') more.unshift(`<button type="button" data-catalog-collection="${inTetCollection(item) ? 'remove' : 'add'}">${
+    text(inTetCollection(item) ? 'admin.studioCatalog.collection.remove' : 'admin.studioCatalog.collection.add')}</button>`);
   return direct + (more.length ? `<details class="catalog-row-menu">
     <summary ${attr('aria-label', link('moreActions'))} ${attr('title', link('moreActions'))}>${icon('more', 18)}</summary>
-    <div class="catalog-row-menu__list">${more.map(action =>
-      `<button type="button" data-catalog-row-action="${action}">${label('action.' + action)}</button>`).join('')}</div>
+    <div class="catalog-row-menu__list">${more.join('')}</div>
   </details>` : '');
 }
 
@@ -118,7 +122,8 @@ function listMarkup(items, pagination, canWrite, canPublish, sort = '') {
     `<div role="row" class="catalog-entry-row" data-catalog-row="${e(item.id)}">
       <div role="rowheader" class="admin-catalog-entry">
         ${hasThumbnail(item) ? '<div class="admin-catalog-thumb" aria-hidden="true" inert></div>' : ''}
-        <div class="admin-record__primary"><strong>${e(localized(item.draft.name))}</strong><small>${e(item.id)}</small></div>
+        <div class="admin-record__primary"><strong>${e(localized(item.draft.name))}</strong><small>${e(item.id)}</small>
+          ${inTetCollection(item) ? `<span class="catalog-collection-badge">${text('admin.studioCatalog.collection.badge')}</span>` : ''}</div>
       </div>
       <div role="cell" class="catalog-entry-state"><span class="admin-status" data-status="${e(item.status)}">${label('status.' + item.status)}</span>
         <small>${label('revision')} ${item.revision}</small>
@@ -128,7 +133,7 @@ function listMarkup(items, pagination, canWrite, canPublish, sort = '') {
       <div role="cell" class="catalog-entry-actions">
         ${canWrite && item.kind === 'set' ? editDesign(item) : ''}
         <button class="btn btn--outline" type="button" data-catalog-item="${e(item.id)}">${label('edit')}</button>
-        ${rowActions(item, canPublish)}
+        ${rowActions(item, canPublish, canWrite)}
       </div></div>`).join('')}</div>`
     : `<p role="status">${text('adminLibrary.empty')}</p>`}
     ${pagination.totalPages > 1 ? `<nav class="pagination" ${attr('aria-label', 'designSets.pagination.label')}>
@@ -194,6 +199,9 @@ function metadataFields(kind, item, { inUploadForm = false } = {}) {
     ${kind !== 'topic' ? field(label('topics'), input('topics', current.topics?.join(', '), { maxlength: 500 })) : ''}
     ${kind === 'set' ? field(text('catalog.cardType.label'),
       selectMarkup({ name: 'mode' }, ['greeting', 'invitation'].map(mode => option(mode, text('shell.nav.exploreMenu.' + mode), current.mode)).join(''))) : ''}
+    ${kind === 'set' ? `<fieldset class="catalog-collection-field"><legend>${text('admin.studioCatalog.collection.legend')}</legend>
+      <label><input type="checkbox" name="collections" value="tet" aria-describedby="catalog-collection-help" ${current.collections?.includes('tet') ? 'checked' : ''}>${text('admin.studioCatalog.collection.tet')}</label>
+      <small id="catalog-collection-help">${text('admin.studioCatalog.collection.help')}</small></fieldset>` : ''}
     ${kind === 'sticker' ? `<fieldset><legend>${label('placements')}</legend>${placements.map(place =>
       `<label><input type="checkbox" name="placements" value="${place}" ${(current.placements ?? placements).includes(place) ? 'checked' : ''}>${label('place.' + place)}</label>`).join(' ')}</fieldset>` : ''}
     ${inUploadForm ? '</details>' : ''}
@@ -277,7 +285,10 @@ function formInput(form, kind, item) {
     order: Number(value.order),
     topics: value.topics?.split(',').map(item => item.trim()).filter(Boolean) || [],
   };
-  if (kind === 'set') input.mode = value.mode;
+  if (kind === 'set') {
+    input.mode = value.mode;
+    input.collections = source.getAll('collections');
+  }
   if (kind === 'sticker') input.placements = source.getAll('placements');
   if (canPrice(kind)) input.priceVnd = value.priceVnd === '' ? null : Number(value.priceVnd);
   if (kind === 'resource') input.resourceType = value.resourceType ?? item.draft.resourceType;
@@ -534,6 +545,33 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
     command.elements.reason.focus();
   }
 
+  // Lệnh nhanh trong menu ba chấm: lưu bản nháp ngay, nhắc admin Xuất bản để trang chủ đổi theo.
+  async function toggleCollection(button) {
+    const item = rows.get(button.closest('[data-catalog-row]')?.dataset.catalogRow);
+    if (!canWrite || !item || list.inert) return;
+    const adding = button.dataset.catalogCollection === 'add';
+    const menu = button.closest('.catalog-row-menu');
+    if (menu) menu.open = false;
+    const active = request;
+    list.inert = true;
+    notice.replaceChildren();
+    try {
+      await api.post(itemPath(item.kind, item.id), { expectedRevision: item.revision,
+        collections: adding ? ['tet'] : [] }, { signal: life.signal });
+      if (active.signal.aborted) return;
+      notice.innerHTML = `<p role="status">${text(adding ? 'admin.studioCatalog.collection.added' : 'admin.studioCatalog.collection.removed', { name: localized(item.draft.name) || item.id })}</p>`;
+      await load(currentPage);
+    } catch (error) {
+      if (!active.signal.aborted) {
+        notice.innerHTML = failure(error);
+        if (error.status === 409) await load(currentPage);
+      }
+    } finally {
+      list.inert = false;
+      if (!life.signal.aborted) focusVisibleRow(item.id);
+    }
+  }
+
   function focusVisibleRow(id) {
     const row = [...list.querySelectorAll('[data-catalog-row]')].find(node => node.dataset.catalogRow === id);
     (row?.querySelector('[data-catalog-item]') ?? filters.elements.q).focus({ preventScroll: true });
@@ -656,6 +694,7 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       return;
     }
     if (button?.dataset.catalogRowAction) return openRowCommand(button);
+    if (button?.dataset.catalogCollection) return toggleCollection(button);
     if (!button?.dataset.catalogItem) return;
     const id = button.dataset.catalogItem;
     enterDetail(button, id);

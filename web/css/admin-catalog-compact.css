@@ -313,6 +313,26 @@
   font-weight: 600;
 }
 
+/* Nhãn mẫu đang nằm trong bộ sưu tập Tết trên trang chủ (theo bản nháp). */
+.catalog-entry-row .catalog-collection-badge {
+  display: inline-block;
+  margin-block-start: 0.25rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-sm);
+  background: #fdecea;
+  color: #9c1c1c;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.catalog-collection-field > small {
+  display: block;
+  margin-block-start: 0.25rem;
+  color: var(--catalog-muted);
+  font-size: 0.8125rem;
+}
+
 .catalog-entry-prices dd {
   margin: 0;
   font-size: 0.875rem;

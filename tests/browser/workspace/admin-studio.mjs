@@ -126,7 +126,7 @@ export async function runAdminStudioBrowser(base, cookie) {
     await page.locator('[data-admin-collapse]').click();
     assert.equal(await page.locator('[data-admin-collapse]').getAttribute('aria-expanded'), 'true');
     // Ẩn nằm trong menu ba chấm; Esc đóng menu và trả focus về nút mở.
-    const menu = rows.locator('.catalog-row-menu').first();
+    const menu = rows.locator('.catalog-row-menu').filter({ has: page.locator('[data-catalog-row-action="hide"]') }).first();
     await menu.locator('summary').click();
     await menu.locator('[data-catalog-row-action="hide"]').waitFor();
     await page.keyboard.press('Escape');
@@ -139,6 +139,18 @@ export async function runAdminStudioBrowser(base, cookie) {
     assert.equal(await page.locator('.catalog-entry-head [aria-sort]').getAttribute('aria-sort'), 'descending');
     if (process.env.BROWSER_ARTIFACT_DIR)
       await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-catalog-sorted.png') });
+    // Đưa vào/bỏ khỏi bộ sưu tập Tết từ menu ba chấm: lưu bản nháp, hiện nhãn trên hàng.
+    const setRow = rows.filter({ hasText: setId }).first();
+    await setRow.locator('.catalog-row-menu summary').click();
+    await setRow.locator('[data-catalog-collection="add"]').click();
+    await page.locator('[data-catalog-notice]').getByText('vào bộ sưu tập Tết', { exact: false }).waitFor();
+    await rows.filter({ hasText: setId }).first().locator('.catalog-collection-badge').waitFor();
+    const collected = (await (await page.request.get(itemUrl)).json()).item;
+    assert.deepEqual(collected.draft.collections, ['tet']);
+    await rows.filter({ hasText: setId }).first().locator('.catalog-row-menu summary').click();
+    await rows.filter({ hasText: setId }).first().locator('[data-catalog-collection="remove"]').click();
+    await page.locator('[data-catalog-notice]').getByText('khỏi bộ sưu tập Tết', { exact: false }).waitFor();
+    assert.equal(await rows.filter({ hasText: setId }).first().locator('.catalog-collection-badge').count(), 0);
 
     // Thêm mẫu từ file JSON: file lỗi hoặc thiếu thiết kế thiệp báo rõ; file nhiều mẫu hỏi mẫu nào; mẫu vào dạng bản nháp.
     const notice = page.locator('[data-catalog-notice]');

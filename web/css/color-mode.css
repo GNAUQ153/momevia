@@ -954,6 +954,11 @@ html[data-color-mode="dark"] .admin-workspace :is(.admin-status--blocked, .admin
   color: var(--mode-error);
 }
 
+html[data-color-mode="dark"] .admin-workspace .catalog-collection-badge {
+  background: #452636;
+  color: #ffc9c4;
+}
+
 html[data-color-mode="dark"] .admin-studio-resources {
   --resource-paper: var(--mode-raised);
 }

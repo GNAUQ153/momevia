@@ -232,7 +232,9 @@ export async function runHomeBrowser(base) {
           if (width !== 390 && width !== 1440) continue;
           const collection = page.locator('[data-tet-collection]');
           await collection.waitFor({ state: 'visible' });
-          assert.equal(await collection.locator('.tet-collection__card, .tet-collection__placeholder').count(), 8);
+          // Chỉ hiện mẫu thật (admin chọn, hoặc hai bộ Tết dự phòng), không còn ô trống giữ chỗ.
+          assert.equal(await collection.locator('.tet-collection__placeholder').count(), 0);
+          assert.ok(await collection.locator('.tet-collection__card').count() >= 1);
           assert.equal(await collection.locator('a[href="/design/new?selectedSet=tet-homecoming"]').count(), 1);
           await guide.scrollIntoViewIfNeeded();
           const guideImages = guide.locator('img');

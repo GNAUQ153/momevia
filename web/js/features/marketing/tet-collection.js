@@ -3,6 +3,7 @@ import { designSetUrl } from '../../core/design-set-url.js';
 import { attr, currentLocale, onLocaleChange, text } from '../../core/i18n.js';
 
 const gallerySize = 8;
+// Dự phòng khi admin chưa xuất bản mẫu nào trong bộ sưu tập Tết.
 const tetSetIds = ['60a4e904-6d3f-4e25-9e3b-0805407fe943', 'tet-homecoming'];
 
 export async function mountTetCollection(section, catalog, signal) {
@@ -10,11 +11,11 @@ export async function mountTetCollection(section, catalog, signal) {
   const result = await catalog;
   const sets = result?.sets ?? [];
   if (signal.aborted) return;
+  // Mẫu admin chọn ở Danh mục Card Studio > Bộ thiết kế, đã xếp theo Thứ tự trong danh mục công khai.
+  const chosen = sets.filter(set => set.collections?.includes('tet'));
   const byId = new Map(sets.map(set => [set.id, set]));
-  const selected = [
-    ...tetSetIds.map(id => byId.get(id)).filter(Boolean),
-    ...sets.filter(set => !tetSetIds.includes(set.id) && set.topics?.includes('tet')),
-  ].slice(0, gallerySize);
+  const selected = (chosen.length ? chosen : tetSetIds.map(id => byId.get(id)).filter(Boolean)).slice(0, gallerySize);
+  if (!selected.length) return;
   const [{ setPreviewSample }, { openCardPreview }, { CardView, fitCard }, { cardText }] = await Promise.all([
     import('../card-studio/preview.js'),
     import('../card-studio/preview-dialog.js'),
@@ -75,7 +76,7 @@ export async function mountTetCollection(section, catalog, signal) {
           <button type="button" aria-haspopup="dialog" ${attr('aria-label', 'catalog.detail.previewLabel', { title: name })}>${text('home.tet.collection.preview')}</button>
         </div>
       </article>`;
-    }).join('') + '<div class="tet-collection__placeholder" aria-hidden="true"></div>'.repeat(gallerySize - selected.length);
+    }).join('');
     selected.forEach((set, index) => {
       const card = track.children[index];
       const use = card.querySelector('a');

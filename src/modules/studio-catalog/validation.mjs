@@ -4,6 +4,8 @@ export const CATALOG_KINDS = Object.freeze(['set', 'sticker', 'topic', 'resource
 export const CATALOG_PLACEMENTS = Object.freeze(['card', 'envelope', 'insert', 'decor']);
 export const CATALOG_RESOURCE_TYPES = Object.freeze(['background', 'pattern', 'frame', 'font', 'music', 'sfx', 'effect']);
 export const CATALOG_STATUSES = Object.freeze(['draft', 'published', 'hidden']);
+// Bộ sưu tập theo mùa trên trang chủ mà admin đưa một Bộ thiết kế vào; chỉ Bộ thiết kế mới có.
+export const CATALOG_SET_COLLECTIONS = Object.freeze(['tet']);
 const maxPriceVnd = 999_999_999;
 const pricingStates = new Set(['unset', 'free', 'priced']);
 export const catalogKindHasPrice = kind => CATALOG_KINDS.includes(kind);
@@ -73,7 +75,8 @@ export function rightsSource(value) {
 }
 
 export function draftContent(kind, input, base, { definition, cover } = {}) {
-  assertValid(allowedKeys(['expectedRevision', 'name', 'description', 'order', 'topics', 'placements', 'mode', 'resourceType', 'rights', 'reason', 'priceVnd'])(input));
+  assertValid(allowedKeys(['expectedRevision', 'name', 'description', 'order', 'topics', 'placements', 'mode', 'resourceType', 'rights', 'reason', 'priceVnd', 'collections'])(input));
+  assertValid(kind === 'set' || !Object.hasOwn(input, 'collections'));
   assertValid(catalogKindHasPrice(kind) || !Object.hasOwn(input, 'priceVnd'), 'STUDIO_CATALOG_PRICE_UNSUPPORTED');
   const choose = (key, defaultValue) => Object.hasOwn(input, key) ? input[key] : base?.[key] ?? defaultValue;
   const order = choose('order', 1000);
@@ -96,6 +99,10 @@ export function draftContent(kind, input, base, { definition, cover } = {}) {
   if (kind === 'set') {
     next.mode = choose('mode', 'greeting');
     assertValid(['greeting', 'invitation'].includes(next.mode));
+    // Chỉ lưu khi có bộ sưu tập, để bản nháp cũ (không có trường này) không bị coi là có thay đổi chưa xuất bản.
+    const collections = uniqueList(choose('collections', []), CATALOG_SET_COLLECTIONS.length,
+      value => CATALOG_SET_COLLECTIONS.includes(value));
+    if (collections.length) next.collections = collections;
   }
   if (kind === 'sticker') {
     next.placements = uniqueList(choose('placements', CATALOG_PLACEMENTS), CATALOG_PLACEMENTS.length,

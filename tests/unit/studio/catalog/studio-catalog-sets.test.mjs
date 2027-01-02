@@ -144,6 +144,28 @@ test('New admin templates start blank and can be saved, reopened and published',
   }
 });
 
+test('Home collections are set-only, kept across edits and reach the public catalog after publishing', async t => {
+  const { catalog } = await fixture(t);
+  const id = randomUUID();
+  const { design } = await catalog.openSetEditor(admin, id, 'vi', true, 'greeting');
+  await catalog.saveSetDesign(admin, id, { title: 'QA Tết', document: design.document, mutationId: randomUUID(), expectedRevision: 0 });
+  let row = await catalog.save(admin, 'set', id, { expectedRevision: 1, collections: ['tet'] });
+  assert.deepEqual(row.draft.collections, ['tet']);
+  // Lưu lại thông tin khác không làm mất lựa chọn bộ sưu tập.
+  row = await catalog.save(admin, 'set', id, { expectedRevision: row.revision, order: 3 });
+  assert.deepEqual(row.draft.collections, ['tet']);
+  assert.equal((await catalog.publicList({ kind: 'set' })).sets.some(set => set.id === id), false);
+  await catalog.command(admin, 'set', id, 'publish', action(row.revision));
+  assert.deepEqual((await catalog.publicList({ kind: 'set' })).sets.find(set => set.id === id).collections, ['tet']);
+  row = await catalog.save(admin, 'set', id, { expectedRevision: row.revision + 1, collections: [] });
+  assert.equal(Object.hasOwn(row.draft, 'collections'), false);
+  for (const collections of [['xmas'], ['tet', 'tet'], 'tet'])
+    await assert.rejects(catalog.save(admin, 'set', id, { expectedRevision: row.revision, collections }), { status: 422 });
+  await assert.rejects(catalog.save(admin, 'sticker', 'qa-tet-sticker', {
+    expectedRevision: 0, name: { vi: 'Nhãn', en: 'Sticker' }, collections: ['tet'],
+  }), { status: 422 });
+});
+
 test('Direct authoring preserves sample text and owned image copies across revisions and concurrent edits', async t => {
   const { catalog, designs } = await fixture(t);
   const id = randomUUID();

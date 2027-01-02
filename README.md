@@ -40,18 +40,18 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `private-con
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Khi mở thiệp bằng tài khoản quản trị (ví dụ từ nút Mở thiệp trong Admin  Thiệp đã gửi), trang thiệp vẫn xem và đọc lời hồi đáp được, nhưng biểu mẫu gửi lời hồi đáp hoặc xác nhận tham dự được thay bằng dòng báo "Bạn đang xem bằng tài khoản quản trị nên không gửi phản hồi được".
-- Máy chủ từ chối gửi lời hồi đáp, sửa lời hồi đáp và gửi xác nhận tham dự từ phiên admin (403). Khách và người gửi dùng như cũ; nếu không đọc được phiên đăng nhập, máy chủ coi như khách.
-- Cần triển khai Railway trước Hostinger.
+- Chạm vào lời nhắc để lật bao rồi mở nắp, hoặc kéo nắp lên. Bao có nhiều món cho phép chọn từng món theo tên. Hoa mờ dần để dễ nhìn vật phẩm.
+- Khi đổi từ hộp sang bao, Studio hiển thị đúng hình dán và hiệu ứng. Quay lại cùng kiểu hộp sẽ khôi phục màu và mẫu hộp đã chọn. Thiệp pop-up bật lên từ miệng bao.
+- Tiêu đề đổi màu theo giấy và thu phóng cùng bao. Khi sửa chữ, Studio hiển thị mặt có tiêu đề. Vùng soạn chừa thêm chỗ để kéo thiệp lên.
 
 **Các commit gần nhất trên `main`:**
 
+- `17f58af` - fix(studio): improve red packet opening, editing and access to enclosed items (2027-01-02)
+- `45a52ff` - feat(studio): add 188 alphabet, number and symbol stickers from four local sets (2027-01-02)
 - `e580866` - feat(gifts): keep admins from replying to cards on behalf of recipients (2027-01-02)
 - `4cee479` - feat(studio): remove the unused Pixel art sticker topic entirely (2027-01-02)
 - `46ba24b` - fix(admin): show the Tet collection notice after the list reloads (2027-01-02)
 - `3fbe69c` - fix(tet): keep the My space header link as plain text (2027-01-02)
-- `7ad89ad` - perf(home): drop the hidden Tet goat image from the hero (2027-01-02)
-- `b2aeb99` - feat(admin): let admins pick Studio sets for the homepage Tet collection (2027-01-02)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

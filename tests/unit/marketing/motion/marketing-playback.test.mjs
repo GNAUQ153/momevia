@@ -9,8 +9,9 @@ const vi = JSON.parse(read('../../../../web/assets/locales/vi.json'));
 const en = JSON.parse(read('../../../../web/assets/locales/en.json'));
 const html = createHomeViews({ state: {}, buttonLink: (url, label) => `<a href="${url}">${label}</a>` }).home();
 
-test('The home hero shows the supplied Tet goat', () => {
-  assert.equal((html.match(/class="tet-hero__goat"/g) || []).length, 1);
+test('The home hero shows the Tet drum without a hidden goat image', () => {
+  assert.equal((html.match(/class="tet-hero__drum"/g) || []).length, 1);
+  assert.doesNotMatch(html, /tet-hero__goat/);
   assert.doesNotMatch(html, /data-template-preview|data-hero-image=|data-hero-progress/);
 });
 

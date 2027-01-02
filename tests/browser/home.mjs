@@ -59,9 +59,8 @@ export async function runHomeBrowser(base) {
           assert.equal(await page.locator('.site-tools button:not([hidden])').count(), 1);
           const art = hero.locator('.tet-hero__art');
           await art.waitFor();
-          await art.locator('.tet-hero__goat').waitFor({ state: 'attached' });
-          await page.waitForFunction(() => globalThis.document.querySelector('.tet-hero__goat')?.naturalWidth > 0);
-          assert.equal(await art.locator('.tet-hero__goat').isVisible(), false);
+          // Ảnh dê ẩn đã bỏ khỏi đầu trang để không tải ảnh không hiện.
+          assert.equal(await art.locator('.tet-hero__goat').count(), 0);
           await art.locator('.tet-hero__drum').evaluate((image) => image.decode());
           const [headingBox, primaryBox, exploreBox, artBox] = await Promise.all([
             heading.boundingBox(),

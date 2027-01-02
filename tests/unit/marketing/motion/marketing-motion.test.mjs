@@ -24,7 +24,8 @@ function renderHome() {
 
 test('The home hero shows the Tet artwork, create actions and guide', () => {
   const html = renderHome();
-  assert.equal((html.match(/class="tet-hero__goat"/g) || []).length, 1);
+  assert.equal((html.match(/class="tet-hero__drum"/g) || []).length, 1);
+  assert.doesNotMatch(html, /tet-hero__goat/);
   assert.match(html, /data-home-create/);
   assert.match(html, /data-mkt-reveal/);
   assert.match(html, /href="\/explore"/);

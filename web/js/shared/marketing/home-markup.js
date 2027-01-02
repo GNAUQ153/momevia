@@ -3,11 +3,6 @@ import { icon } from '../icons.js';
 import { renderOccasions, renderPurposeShowcase } from './home-sections.js';
 
 export const homeHeroImage = '/assets/tet-header/drum.webp';
-const homeGoatImage = {
-  src: '/assets/tet-hero-goat-800.webp',
-  srcset: [360, 520, 800, 1100].map(width => `/assets/tet-hero-goat-${width}.webp ${width}w`).join(', '),
-  sizes: '(max-width: 760px) 60vw, 34vw',
-};
 
 function renderTetCollection({ text, attr }) {
   return `<section class="tet-collection" aria-labelledby="tet-collection-title" data-tet-collection hidden>
@@ -76,7 +71,6 @@ export function createHomeMarkup({ text, attr, translate }) {
           </div>
           <img class="tet-hero__drum" src="${homeHeroImage}" fetchpriority="high" alt="" width="640" height="640" decoding="async" />
           <div class="tet-hero__product cs-player" data-tet-hero-product hidden></div>
-          <img class="tet-hero__goat" hidden src="${homeGoatImage.src}" srcset="${homeGoatImage.srcset}" sizes="${homeGoatImage.sizes}" alt="" width="800" height="827" fetchpriority="low" decoding="async" />
           <button type="button" class="tet-hero__open" data-tet-open hidden>${text('home.tet.open')}</button>
         </div>
         <div class="landing-actions tet-hero__actions" data-home-actions>

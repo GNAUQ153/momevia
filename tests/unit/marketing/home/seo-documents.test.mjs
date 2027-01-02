@@ -100,13 +100,13 @@ test('Public HTML renders distinct heads, real links, and verified public social
     if (page.path === '/') {
       assert.equal(JSON.parse(script.textContent)['@type'], 'WebSite');
       const hero = document.querySelector('.tet-hero__drum');
-      const goat = document.querySelector('.tet-hero__goat');
       const preload = document.querySelector('link[rel="preload"][as="image"]');
       assert.equal(hero.getAttribute('fetchpriority'), 'high');
       assert.equal(preload.getAttribute('href'), hero.getAttribute('src'));
-      assert.equal(goat.hidden, true);
-      assert.match(goat.getAttribute('srcset'), /tet-hero-goat-360.webp 360w/);
-      assert.equal((await sharp(fs.readFileSync(new URL('assets/tet-hero-goat-360.webp', web))).metadata()).width, 360);
+      // Không còn ảnh dê ẩn trong đầu trang; bản 800 chỉ dùng làm ảnh chia sẻ (og:image).
+      assert.equal(document.querySelector('.tet-hero__goat'), null);
+      assert.equal(document.querySelector('meta[property="og:image"]').content, 'https://momevia.io.vn/assets/tet-hero-goat-800.webp');
+      assert.equal((await sharp(fs.readFileSync(new URL('assets/tet-hero-goat-800.webp', web))).metadata()).width, 800);
       for (const section of ['.tet-hero', '.landing-interactive', '.landing-guide', '.landing-closing']) {
         assert.equal(document.querySelectorAll(section + ' [data-home-create][disabled]').length, 1);
       }

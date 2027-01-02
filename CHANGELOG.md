@@ -1,3 +1,9 @@
+## Unreleased - Bỏ ảnh dê ẩn ở đầu trang chủ (2027-01-02)
+
+- Trang chủ không còn thẻ ảnh dê luôn bị ẩn trong phần đầu trang Tết. Trước đây trình duyệt vẫn tải ảnh này (khoảng 28-64 KB mỗi lượt) dù không hiện.
+- Giữ nguyên các file `tet-hero-goat-*.webp`. Bản 800 vẫn là ảnh xem trước khi chia sẻ link trang chủ.
+- Chỉ cần cập nhật Hostinger.
+
 ## Unreleased - Admin chọn mẫu cho bộ sưu tập Tết trên trang chủ (2027-01-02)
 
 - Trong Danh mục Card Studio > Bộ thiết kế, admin có ô "Đưa vào bộ sưu tập Tết" trong form sửa mẫu, và lệnh đưa vào/bỏ khỏi trong menu ba chấm của từng hàng. Hàng có mẫu đã chọn hiện nhãn "Bộ sưu tập Tết".

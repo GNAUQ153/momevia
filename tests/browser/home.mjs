@@ -234,7 +234,10 @@ export async function runHomeBrowser(base) {
           // Chỉ hiện mẫu thật (admin chọn, hoặc hai bộ Tết dự phòng), không còn ô trống giữ chỗ.
           assert.equal(await collection.locator('.tet-collection__placeholder').count(), 0);
           assert.ok(await collection.locator('.tet-collection__card').count() >= 1);
-          assert.equal(await collection.locator('a[href="/design/new?selectedSet=tet-homecoming"]').count(), 1);
+          assert.equal(
+            await collection.locator('.tet-collection__card:not([data-clone]) a[href="/design/new?selectedSet=tet-homecoming"]').count(),
+            1,
+          );
           await guide.scrollIntoViewIfNeeded();
           const guideImages = guide.locator('img');
           assert.equal(await guideImages.count(), 4);
@@ -336,6 +339,7 @@ export async function runHomeBrowser(base) {
       }
     }
     await verifyOccasionPointer(browser, base);
+    await verifyTetCollectionLoop(browser, base, sets);
     console.log(
       'PASS Browser home VI/EN: seven viewports, clickable occasion previews, Tet hero, December artwork, create choices, guide, legacy redirects.',
     );
@@ -356,6 +360,51 @@ async function verifyPublishedCatalogSize(page, expected) {
   const cards = page.locator('.design-sets-results .design-set');
   await cards.nth(expected - 1).waitFor({ state: 'attached' });
   assert.equal(await cards.count(), expected);
+}
+
+// Bộ sưu tập Tết xoay vòng: bản sao nối phía sau, tới mẫu cuối thì trượt tiếp về mẫu đầu thay vì nhảy ngược.
+async function verifyTetCollectionLoop(browser, base, sets) {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  try {
+    const chosen = sets.slice(0, 3).map((set) => ({ ...set, collections: ['tet'] }));
+    await page.route('**/api/designs/studio-catalog?kind=set', (route) =>
+      route.fulfill({ json: { sets: [...chosen, ...sets.slice(3)] } }),
+    );
+    await page.goto(base);
+    const collection = page.locator('[data-tet-collection]');
+    await collection.waitFor({ state: 'visible' });
+    const cards = collection.locator('.tet-collection__card');
+    const clones = collection.locator('.tet-collection__card[data-clone]');
+    assert.equal(await cards.count(), 7);
+    assert.equal(await clones.count(), 4);
+    assert.deepEqual(
+      await clones.evaluateAll((nodes) => [
+        ...new Set(nodes.flatMap((node) => [node.getAttribute('aria-hidden'), ...[...node.querySelectorAll('a, button')].map((control) => control.tabIndex)])),
+      ]),
+      ['true', -1],
+    );
+    const track = collection.locator('.tet-collection__track');
+    // Ô đầu tiên nằm trong khung cho biết mẫu đang đứng đầu.
+    const leading = () =>
+      track.evaluate((node) => {
+        const left = node.getBoundingClientRect().left;
+        const card = [...node.children].find((child) => child.getBoundingClientRect().left >= left - 2);
+        return card.hasAttribute('data-clone') ? 'clone' : card.querySelector('h3').textContent;
+      });
+    const name = (set) => set.name?.vi || set.id;
+    const previous = collection.locator('[data-tet-previous]');
+    const next = collection.locator('[data-tet-next]');
+    assert.equal(await previous.isEnabled(), true);
+    assert.equal(await leading(), name(chosen[0]));
+    await previous.click();
+    await page.waitForFunction(() => globalThis.document.querySelector('.tet-collection__track').scrollLeft > 0);
+    assert.equal(await leading(), name(chosen[2]));
+    await next.click();
+    await page.waitForFunction(() => globalThis.document.querySelector('.tet-collection__track').scrollLeft < 2);
+    assert.equal(await leading(), name(chosen[0]));
+  } finally {
+    await page.close();
+  }
 }
 
 async function verifyOccasionPointer(browser, base) {

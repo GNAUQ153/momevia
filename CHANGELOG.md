@@ -1,3 +1,9 @@
+## Unreleased - Bộ sưu tập Tết trên trang chủ xoay vòng liền mạch (2027-01-02)
+
+- Băng chuyền Bộ sưu tập Tết không còn nhảy ngược về mẫu đầu: tới mẫu cuối thì trượt tiếp sang mẫu đầu, bấm lùi ở mẫu đầu thì sang mẫu cuối. Hai mũi tên luôn bấm được.
+- Ít mẫu (ví dụ 3 mẫu trên máy tính) vẫn tự trượt vì danh sách được nối thêm bản sao phía sau. Bản sao ẩn với trình đọc màn hình và phím Tab.
+- Chỉ đổi phía web, cập nhật Hostinger là đủ.
+
 ## Unreleased - Dễ chỉnh và mở bao lì xì hơn (2027-01-02)
 
 - Chạm vào lời nhắc để lật bao rồi mở nắp, hoặc kéo nắp lên. Bao có nhiều món cho phép chọn từng món theo tên. Hoa mờ dần để dễ nhìn vật phẩm.

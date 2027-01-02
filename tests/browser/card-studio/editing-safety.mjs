@@ -104,6 +104,17 @@ export async function checkEditingSafety(browser, base) {
     const original = (await layers())[2];
     assert.equal(original.height, 40);
     await legacy.click();
+    const history = action => page.locator('[data-editor-action="' + action + '"]').click();
+    // Reducing the font must not expand even an old, undersized frame.
+    await page.locator('[data-selection-tool="sizeDown"]').click();
+    assert.deepEqual((await layers())[2], { ...original, props: { ...original.props, size: 30 } });
+    await page.waitForFunction(() => {
+      const line = globalThis.document.querySelector('.cs-editor .is-selected .cs-el__text[data-extended] > span')?.getBoundingClientRect();
+      const bar = globalThis.document.querySelector('.cs-editor .cs-selection-bar')?.getBoundingClientRect();
+      return line && bar?.height && (bar.top >= line.bottom + 8 || bar.bottom <= line.top - 8);
+    });
+    await history('undo');
+    assert.deepEqual((await layers())[2], original);
     await hint.locator('button').click();
     const expanded = (await layers())[2];
     assert(expanded.height > 40);
@@ -114,8 +125,9 @@ export async function checkEditingSafety(browser, base) {
       await page.waitForFunction(dir => {
         const box = globalThis.document.querySelector('.cs-editor .cs-selection')?.getBoundingClientRect();
         const grip = globalThis.document.querySelector('.cs-editor .moveable-control.moveable-' + dir)?.getBoundingClientRect();
-        return box && grip && Math.abs(grip.left + grip.width / 2 - box.right) < 1 &&
-          Math.abs(grip.top + grip.height / 2 - (dir === 'se' ? box.bottom : box.top + box.height / 2)) < 1;
+        return box && grip &&
+          Math.abs(grip.left + grip.width / 2 - (dir.includes('e') ? box.right : box.left + box.width / 2)) < 1 &&
+          Math.abs(grip.top + grip.height / 2 - (dir.includes('s') ? box.bottom : box.top + box.height / 2)) < 1;
       }, direction);
       await handle.hover();
       const rect = await handle.boundingBox();
@@ -125,7 +137,6 @@ export async function checkEditingSafety(browser, base) {
       await page.mouse.move(x + dx, y + dy, { steps: 12 });
       await page.mouse.up();
     };
-    const history = action => page.locator('[data-editor-action="' + action + '"]').click();
     await drag('se', 34, 11);
     const scaled = (await layers())[2];
     assert(scaled.width > expanded.width && scaled.props.size > expanded.props.size);
@@ -140,6 +151,25 @@ export async function checkEditingSafety(browser, base) {
     const narrowed = (await layers())[2];
     assert(narrowed.width < scaled.width);
     assert.equal(narrowed.props.size, scaled.props.size);
+    await drag('e', 28, 0);
+    const wider = (await layers())[2];
+    assert(wider.width > narrowed.width);
+    assert.equal(wider.props.size, scaled.props.size);
+    await drag('s', 0, 18);
+    const taller = (await layers())[2];
+    assert(taller.height > wider.height);
+    assert.equal(taller.props.size, scaled.props.size);
+
+    const size = page.locator('.cs-panel .cs-tt__stepper--size input');
+    await size.fill('60');
+    await size.press('Enter');
+    const larger = (await layers())[2];
+    assert.equal(larger.props.size, 60);
+    assert.equal(larger.width, taller.width);
+    assert(larger.height > taller.height);
+    await size.fill('20');
+    await size.press('Enter');
+    assert.deepEqual((await layers())[2], { ...larger, props: { ...larger.props, size: 20 } });
     assert.deepEqual((await layers())[1], locked);
 
     // If even the minimum font cannot fit, keep the full text but contain its ink.

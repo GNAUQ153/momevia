@@ -850,13 +850,15 @@ export class CardStudio {
         if (!item || (item.locked && !['lock', 'visibility', 'layerName'].includes(key))) return;
         const previous = item.props.assetId;
         const prizePhotos = item.props.prizes?.map(prize => prize.assetId).filter(Boolean);
-        const previousWidth = item.width, previousHeight = item.height;
+        const previousWidth = item.width, previousHeight = item.height, previousSize = item.props.size;
         const reflow = isFreeText(item) && !item.hidden && !item.locked;
         editDetailElement(item, mutate, key);
         // Only a side drag reflows lines. Corner drags already scale both axes and the font.
         const widthOnly = key === 'resize' && item.width !== previousWidth && item.height === previousHeight;
-        if (reflow && item.props.text && (widthOnly ||
-            ['text', 'font', 'size', 'lineHeight', 'letterSpacing', 'weight', 'italic', 'uppercase', 'emphasis'].includes(key))) {
+        // A smaller font must preserve the box, even when the text still overflows.
+        const largerFont = key === 'size' && item.props.size > previousSize;
+        if (reflow && item.props.text && (widthOnly || largerFont ||
+            ['text', 'font', 'lineHeight', 'letterSpacing', 'weight', 'italic', 'uppercase', 'emphasis'].includes(key))) {
           const card = pageViewCard(design, studio.#pageId);
           const model = card.elements.find(layer => layer.id === id);
           if (model) {
@@ -1461,7 +1463,12 @@ export class CardStudio {
       },
     });
     // The font may finish loading after the properties panel was rendered.
-    const textFit = new MutationObserver(() => this.#syncTextHint());
+    const textFit = new MutationObserver(changes => {
+      this.#syncTextHint();
+      if (changes.some(change => change.attributeName === 'data-extended' && change.target.closest('.cs-el.is-selected'))) {
+        this.#editor.refreshSelectionTools();
+      }
+    });
     textFit.observe(this.#editor.element, { subtree: true, attributes: true, attributeFilter: ['data-fitted', 'data-extended'] });
     this.#signal.addEventListener('abort', () => textFit.disconnect(), { once: true });
     // Thiệp mời: nội dung chi tiết dựng bằng cùng hàm với trang người nhận, nằm ngay dưới thiệp chính trong khung cuộn.

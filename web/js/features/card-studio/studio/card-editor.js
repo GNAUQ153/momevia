@@ -148,6 +148,10 @@ export class CardEditor {
     return [...this.#ids];
   }
 
+  refreshSelectionTools() {
+    this.#actions.refresh();
+  }
+
   naturalTextHeight(model) {
     return this.#view.naturalTextHeight(model);
   }

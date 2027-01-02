@@ -559,8 +559,10 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       await api.post(itemPath(item.kind, item.id), { expectedRevision: item.revision,
         collections: adding ? ['tet'] : [] }, { signal: life.signal });
       if (active.signal.aborted) return;
-      notice.innerHTML = `<p role="status">${text(adding ? 'admin.studioCatalog.collection.added' : 'admin.studioCatalog.collection.removed', { name: localized(item.draft.name) || item.id })}</p>`;
+      // Báo sau khi danh sách tải lại, để nhãn trên hàng khớp với câu báo.
       await load(currentPage);
+      if (life.signal.aborted) return;
+      notice.innerHTML = `<p role="status">${text(adding ? 'admin.studioCatalog.collection.added' : 'admin.studioCatalog.collection.removed', { name: localized(item.draft.name) || item.id })}</p>`;
     } catch (error) {
       if (!active.signal.aborted) {
         notice.innerHTML = failure(error);

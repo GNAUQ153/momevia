@@ -150,7 +150,7 @@ export async function runAdminStudioBrowser(base, cookie) {
     await rows.filter({ hasText: setId }).first().locator('.catalog-row-menu summary').click();
     await rows.filter({ hasText: setId }).first().locator('[data-catalog-collection="remove"]').click();
     await page.locator('[data-catalog-notice]').getByText('khỏi bộ sưu tập Tết', { exact: false }).waitFor();
-    assert.equal(await rows.filter({ hasText: setId }).first().locator('.catalog-collection-badge').count(), 0);
+    await rows.filter({ hasText: setId }).first().locator('.catalog-collection-badge').waitFor({ state: 'detached' });
 
     // Thêm mẫu từ file JSON: file lỗi hoặc thiếu thiết kế thiệp báo rõ; file nhiều mẫu hỏi mẫu nào; mẫu vào dạng bản nháp.
     const notice = page.locator('[data-catalog-notice]');

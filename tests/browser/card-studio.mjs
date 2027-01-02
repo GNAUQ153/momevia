@@ -1605,7 +1605,6 @@ export async function runCardStudioBrowser(
     for (const [filter, directory, count] of [
       ['y2k', 'chrome', 32],
       ['kawaii', 'sushi', 14],
-      ['pixel', 'pixel', 25],
       ['doodle', 'ink', 42],
       ['clay', 'clay', 2],
       ['pop-art', 'comic', 16],

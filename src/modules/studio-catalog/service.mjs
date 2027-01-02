@@ -1,7 +1,8 @@
-import { cardStickerUses, STICKER_IDS, stickerById, studioStickerMedia, studioStickerRef, studioStickerReference } from '../../../web/js/shared/card-studio/index.js';
+import { cardStickerUses, REMOVED_STICKER_IDS, STICKER_IDS, stickerById, studioStickerMedia, studioStickerRef, studioStickerReference } from '../../../web/js/shared/card-studio/index.js';
 import { cardResourceUses } from '../../../web/js/shared/card-studio/managed-resources.js';
 import { stripLayerNames } from '../../../web/js/shared/card-studio/model.js';
 import { retiredReferenceStickers } from '../../../web/js/shared/card-studio/reference-stickers.js';
+import { REMOVED_STYLE_STICKER_THEMES } from '../../../web/js/shared/card-studio/stickers/style-illustrations.js';
 import { isRetiredPrint } from '../../../web/js/shared/card-studio/media/paper-prints.js';
 import { dataPath } from '../../shared/paths.mjs';
 import { pageStudioItems, studioMatches } from '../../shared/studio-page.mjs';
@@ -32,14 +33,17 @@ function pricingStatus(item) {
   return price === 0 ? 'free' : 'priced';
 }
 
-const legacyStickerIds = new Set(STICKER_IDS);
+// Mã sticker đã gỡ hẳn cũng không được dùng lại cho sticker mới.
+const legacyStickerIds = new Set([...STICKER_IDS, ...REMOVED_STICKER_IDS]);
 // Nền/hoa văn da đã gỡ: Admin không còn thấy hay quản lý, kể cả khi kho dữ liệu còn bản ghi cũ.
 const retiredResource = item => item?.kind === 'resource' && ['pattern', 'background'].includes(item.draft?.resourceType) &&
   isRetiredPrint(item.draft?.definition?.token);
-const retiredStickerIds = new Set(retiredReferenceStickers.map(sticker => sticker.id));
+// Sticker Tết cũ và chủ đề Pixel art đã gỡ: bỏ qua cả khi kho dữ liệu còn bản ghi cũ.
+const retiredStickerIds = new Set([...retiredReferenceStickers.map(sticker => sticker.id), ...REMOVED_STICKER_IDS]);
+const retiredTopicIds = new Set(['cutout-lunar-new-year', ...REMOVED_STYLE_STICKER_THEMES]);
 const retiredCatalogItem = item => retiredResource(item) ||
   (item?.kind === 'sticker' && retiredStickerIds.has(item.id)) ||
-  (item?.kind === 'topic' && item.id === 'cutout-lunar-new-year');
+  (item?.kind === 'topic' && retiredTopicIds.has(item.id));
 const compare = (a, b) => a.order - b.order || a.id.localeCompare(b.id);
 const notFound = () => catalogError(404, 'STUDIO_CATALOG_NOT_FOUND');
 const missingMigration = () => catalogError(503, 'STUDIO_CATALOG_MIGRATION_REQUIRED');

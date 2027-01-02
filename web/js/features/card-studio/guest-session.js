@@ -2,6 +2,7 @@ import { message, t } from '../../core/i18n.js';
 import { icon } from '../../ui/icons.js';
 import { validateDocument } from '../../shared/canvas/index.js';
 import { forgetRemovedPrints } from '../../shared/card-studio/media/paper-prints.js';
+import { forgetRemovedStickers } from '../../shared/card-studio/stickers.js';
 import { node, trapDialog } from '../../ui/editor-dom.js';
 import { trackCardStart, trackTrialEdit } from '../analytics/journey.js';
 import { createGuestDesign, guestCatalogAssetUrl, claimGuestDesign } from './guest-design.js';
@@ -54,6 +55,8 @@ async function readMatching(id, cardMode, cardSet) {
   if (!draft || draft.cardMode !== cardMode || draft.cardSet !== cardSet) throw unavailable();
   // Bản nháp khách lưu trước khi gỡ Da cá sấu: đổi về mặc định để mở lại được.
   forgetRemovedPrints(draft.document?.cardStudio);
+  // Bản nháp khách có sticker Pixel art (đã gỡ 02/01/2027): bỏ các sticker đó để mở lại được.
+  forgetRemovedStickers(draft.document?.cardStudio);
   validateDocument(draft.document);
   return draft;
 }

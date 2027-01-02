@@ -329,7 +329,6 @@ const stickerCategoryCovers = Object.freeze({
   'cutout-romance': 'cutout-40-pink-metallic-heart',
   'cutout-summer': 'cutout-sheet-75-golden-sun-face',
   kawaii: 'sushi-bento-cat',
-  pixel: 'pixel-burger',
   doodle: 'ink-cat-face',
   clay: 'clay-cupcake-keyring',
 });

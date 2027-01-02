@@ -56,33 +56,6 @@ export const styleIllustrations = [
     ['cozy-roll', 208, 164],
     ['twin-cats', 241, 202],
   ]),
-  ...collection('pixel', 'pixel', [
-    ['egg', 80, 75],
-    ['toast', 80, 80],
-    ['burger', 82, 82],
-    ['pizza', 82, 75],
-    ['maki', 60, 66],
-    ['nigiri', 83, 60],
-    ['drumstick', 71, 69],
-    ['steak', 80, 80],
-    ['cheese', 73, 79],
-    ['skewer', 69, 81],
-    ['candy', 78, 64],
-    ['donut', 81, 77],
-    ['cone', 72, 77],
-    ['cookie', 75, 70],
-    ['pink-pastry', 83, 71],
-    ['blue-cupcake', 71, 69],
-    ['watermelon', 82, 70],
-    ['banana', 79, 71],
-    ['broccoli', 75, 81],
-    ['carrot', 61, 82],
-    ['salad', 83, 78],
-    ['soda', 61, 76],
-    ['coffee', 81, 77],
-    ['milk', 71, 83],
-    ['bread', 66, 78],
-  ]),
   ...collection('ink', 'doodle', [
     ['balloon-left', 47, 259],
     ['balloon-right', 49, 248],
@@ -150,3 +123,13 @@ export const styleIllustrations = [
     ['yeah', 165, 126],
   ]),
 ];
+
+// Chủ đề Pixel art đã gỡ hẳn (02/01/2027): không thiệp, bản nháp hay mẫu nào trên production dùng.
+// Giữ danh sách mã để danh mục bỏ qua bản ghi cũ và bản nháp khách trong trình duyệt bỏ các sticker này.
+export const REMOVED_STYLE_STICKER_THEMES = Object.freeze(['pixel']);
+export const REMOVED_STYLE_STICKER_IDS = Object.freeze([
+  'pixel-egg', 'pixel-toast', 'pixel-burger', 'pixel-pizza', 'pixel-maki', 'pixel-nigiri', 'pixel-drumstick',
+  'pixel-steak', 'pixel-cheese', 'pixel-skewer', 'pixel-candy', 'pixel-donut', 'pixel-cone', 'pixel-cookie',
+  'pixel-pink-pastry', 'pixel-blue-cupcake', 'pixel-watermelon', 'pixel-banana', 'pixel-broccoli',
+  'pixel-carrot', 'pixel-salad', 'pixel-soda', 'pixel-coffee', 'pixel-milk', 'pixel-bread',
+]);

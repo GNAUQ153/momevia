@@ -73,6 +73,22 @@ test('repairs untranslated sticker names in saved catalog without overwriting cu
   assert.deepEqual((await catalog.detail(admin, 'sticker', item.id)).item.draft.name, detail.draft.name);
 });
 
+test('Stored rows of the removed Pixel art stickers and topic stay out of the catalog', async t => {
+  const { catalog, config } = await fixture(t);
+  await catalog.seed();
+  const state = JSON.parse(await readFile(config.filepath, 'utf8'));
+  const sticker = state.items.find(row => row.kind === 'sticker' && row.id === 'little-jellyfish');
+  const topic = state.items.find(row => row.kind === 'topic' && row.id === 'kawaii');
+  state.items.push({ ...structuredClone(sticker), id: 'pixel-burger' }, { ...structuredClone(topic), id: 'pixel' });
+  await writeFile(config.filepath, JSON.stringify(state));
+  const listed = await catalog.publicList();
+  assert.equal(listed.stickers.some(item => item.id.startsWith('pixel-')), false);
+  assert.equal(listed.topics.some(item => item.id === 'pixel'), false);
+  assert.equal(await catalog.getPublished('sticker', 'pixel-burger'), null);
+  assert.equal((await catalog.adminList(admin, { kind: 'sticker', q: 'pixel' })).items.length, 0);
+  await assert.rejects(catalog.detail(admin, 'sticker', 'pixel-burger'), { status: 404 });
+});
+
 test('saved set translation keys resolve in the catalog and editor while custom copy survives', async t => {
   const { catalog, config } = await fixture(t);
   await catalog.seed();
@@ -134,6 +150,8 @@ test('Only renderer-backed drafts can be published, references require selectabl
   await assert.rejects(catalog.save(admin, 'sticker', 'new-draft', { ...draft(1), definition: { src: 'https://example.test' } }),
     { status: 422, code: 'STUDIO_CATALOG_INVALID_CONTENT' });
   await assert.rejects(catalog.save(admin, 'sticker', 'cutout-15-sky-blue-blossom', draft(0)),
+    { status: 409, code: 'STUDIO_CATALOG_ID_RETIRED' });
+  await assert.rejects(catalog.save(admin, 'sticker', 'pixel-burger', draft(0)),
     { status: 409, code: 'STUDIO_CATALOG_ID_RETIRED' });
   const updated = await catalog.save(admin, 'sticker', 'new-draft', {
     ...draft(1), topics: ['new-topic', 'birthday', 'other-topic'], rights: { author: 'QA', license: 'CC0', sourceUrl: 'https://example.test/license' },

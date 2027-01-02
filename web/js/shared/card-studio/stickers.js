@@ -9,7 +9,7 @@ import { vintageIllustrations } from './stickers/vintage-illustrations.js';
 import { stationeryMotifs } from './stickers/stationery-motifs.js';
 import { christmasIllustrations } from './stickers/christmas-illustrations.js';
 import { referenceStickerAliases, referenceStickers, referenceStickerThemes, retiredReferenceStickers } from './reference-stickers.js';
-import { styleIllustrations } from './stickers/style-illustrations.js';
+import { REMOVED_STYLE_STICKER_IDS, styleIllustrations } from './stickers/style-illustrations.js';
 import { keepsakeStickers } from './stickers/keepsake-stickers.js';
 import { fieldNotesStickers } from './stickers/field-notes-stickers.js';
 import { mediaFrames } from './media/media-frames.js';
@@ -19,7 +19,7 @@ const ring = (cx, cy, r) => `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${r * 2} 0a${r} ${
 
 export const STICKER_THEMES = Object.freeze([...new Set([
   ...referenceStickerThemes, 'birthday', 'christmas', 'graduation', 'meetup', 'vintage', 'y2k',
-  'geometry', 'kawaii', 'pixel', 'doodle', 'clay', 'pop-art', 'media-frames',
+  'geometry', 'kawaii', 'doodle', 'clay', 'pop-art', 'media-frames',
 ])]);
 
 const geometryStickers = [
@@ -204,4 +204,25 @@ export function stickerById(id) {
   if (id === UPLOADED_STICKER) return uploadedSticker;
   const canonicalId = referenceStickerAliases.get(id) ?? id;
   return stickersById.get(canonicalId) ?? managedSticker(id);
+}
+
+// Sticker đã gỡ hẳn khỏi thư viện (chủ đề Pixel art). Bản nháp khách còn trong trình duyệt (sống tối đa 24 giờ)
+// có thể vẫn chứa chúng: bỏ các sticker đó để bản nháp mở lại và lưu được thay vì báo lỗi.
+export const REMOVED_STICKER_IDS = REMOVED_STYLE_STICKER_IDS;
+const removedStickers = new Set(REMOVED_STICKER_IDS);
+const removedSticker = value => value && typeof value === 'object' &&
+  (value.type === 'sticker' && removedStickers.has(value.props?.sticker) || removedStickers.has(value.stickerId));
+export function forgetRemovedStickers(value) {
+  if (!value || typeof value !== 'object') return;
+  if (Array.isArray(value)) {
+    for (let index = value.length - 1; index >= 0; index -= 1) {
+      if (removedSticker(value[index])) value.splice(index, 1);
+      else forgetRemovedStickers(value[index]);
+    }
+    return;
+  }
+  for (const [key, entry] of Object.entries(value)) {
+    if (removedSticker(entry)) delete value[key];
+    else forgetRemovedStickers(entry);
+  }
 }

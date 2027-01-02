@@ -13,6 +13,7 @@ import { occasionPhotoUrl } from '../../../../web/js/shared/card-studio/media/oc
 import { letteringFonts } from '../../../../web/js/shared/card-studio/media/fonts.js';
 import { CARD_PICKS, OPENING_EFFECTS, pageViewCard } from '../../../../web/js/shared/card-studio/model.js';
 import { MEANDER_BORDERS, RETIRED_SKINS, forgetRemovedPrints } from '../../../../web/js/shared/card-studio/media/paper-prints.js';
+import { REMOVED_STICKER_IDS, forgetRemovedStickers } from '../../../../web/js/shared/card-studio/stickers.js';
 import { availableOpeningEffects, effectiveOpeningEffect } from '../../../../web/js/shared/card-studio/opening-effects.js';
 import { PACKAGING_PRESETS } from '../../../../web/js/shared/card-studio/packaging.js';
 import { meanderFrame } from '../../../../web/js/shared/card-studio/render/meander-border.js';
@@ -262,6 +263,25 @@ test('Removed crocodile print is rejected, and old guest drafts fall back to def
     ['none', 'none', 'none', 'solid', 'none']);
   assert.equal(Object.hasOwn(design.pages[1], 'patternOverride') || Object.hasOwn(design.pages[1], 'borderOverride'), false);
   assert.equal(design.pages[1].card.pattern, 'dots');
+});
+
+test('Removed Pixel art stickers leave the library, and old guest drafts drop them', () => {
+  assert.equal(REMOVED_STICKER_IDS.length, 25);
+  assert.equal(STICKER_THEMES.includes('pixel'), false);
+  assert.equal(STICKERS.some(sticker => sticker.id.startsWith('pixel-') || sticker.themes.includes('pixel')), false);
+  const design = createCardDesign({ mode: 'invitation', templateId: 'cherry-post' });
+  const sticker = (id, name) => ({ id, type: 'sticker', x: 30, y: 30, width: 72, height: 72, rotation: 0, props: { sticker: name } });
+  design.card.elements.push(sticker('kept', 'daisy'), sticker('pixel-card', 'pixel-burger'));
+  design.envelope.stickers = [sticker('pixel-envelope', 'pixel-egg'), sticker('outer', 'pine')];
+  design.items.sticker = { kind: 'sticker', stickerId: 'pixel-donut' };
+  assert.throws(() => validateDocument(documentWith(design)), /sticker/i);
+  forgetRemovedStickers(design);
+  validateDocument(documentWith(design));
+  assert.deepEqual(design.card.elements.filter(element => ['kept', 'pixel-card'].includes(element.id)).map(element => element.id), ['kept']);
+  assert.deepEqual(design.envelope.stickers.map(element => element.id), ['outer']);
+  assert.equal(Object.hasOwn(design.items, 'sticker'), false);
+  for (const id of REMOVED_STICKER_IDS)
+    assert.equal(fs.existsSync(new URL(`../../../../web/assets/card-studio/style-stickers/pixel/${id}.png`, import.meta.url)), false, id);
 });
 
 test('Handwritten ink is validated, published and kept on its own invitation page', () => {

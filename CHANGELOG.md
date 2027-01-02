@@ -1,3 +1,10 @@
+## Unreleased - Gỡ hẳn chủ đề sticker Pixel art (2027-01-02)
+
+- Gỡ chủ đề "Pixel art" cùng 25 sticker đồ ăn pixel khỏi Studio và Danh mục Card Studio của Admin; xóa 25 ảnh PNG (khoảng 280 KB) và câu chữ đi kèm. Tra cứu production ngày 02/01/2027: không bản nháp, thiệp đã gửi hay mẫu thiết kế nào dùng các sticker này.
+- Nếu kho dữ liệu còn bản ghi cũ của các sticker hoặc chủ đề này, máy chủ bỏ qua; mã cũ không dùng lại được cho sticker mới.
+- Bản nháp khách lưu trong trình duyệt có sticker Pixel art tự bỏ các sticker đó khi mở lại, để vẫn mở và lưu được.
+- Cần triển khai Railway trước Hostinger. Upload Hostinger không tự xóa file cũ: có thể xóa tay thư mục `public_html/assets/card-studio/style-stickers/pixel/`.
+
 ## Unreleased - "Không gian của tôi" trở lại là link chữ trong header Tết (2027-01-02)
 
 - Sửa lỗi từ PR #115: nút màu Tết tô nền đỏ cho cả "Không gian của tôi". Mục này trở lại là link chữ như các mục menu khác, ở cả chế độ sáng và tối. "Tạo mẫu" và "Đăng nhập" vẫn là nút đỏ.

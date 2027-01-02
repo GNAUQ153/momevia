@@ -40,19 +40,18 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `private-con
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Màu nút Tết (đỏ, viền vàng) chỉ bật trong khung Tết như nền Tết: tự tắt sau 21/2/2027, ngày 22/2 nút trở về màu thường. Trước đó quy tắc không gắn ngày nên hết Tết vẫn giữ.
-- Nút nằm trong thiệp (trang hồi đáp, xác nhận tham dự, khung thiết kế, phong thư, xem thiệp) giữ màu theo thiệp, không bị màu Tết đè. Trước đó khách mở thiệp mời thấy nút xác nhận tham dự màu kem/đỏ thay vì màu của thiệp.
-- Viền vàng chỉ áp cho nút của app (.btn, .app-button, .landing-button, nút nổi), không áp cho mọi nút (ô màu, ô lựa chọn, nút Thêm trang trong Studio giữ viền riêng).
-- Hộp thoại Tạo mẫu của admin hiện lại tên loại thiệp và gợi ý "Bắt đầu với thiệp chúc/thiệp mời trắng", thay cho lời chào của người gửi.
+- Với chữ thẳng tự thêm, kéo cạnh ngang hoặc dọc để đổi khung và giữ cỡ chữ đã đặt. Kéo góc để phóng to hoặc thu nhỏ cả chữ và khung.
+- Khi tăng cỡ chữ, nội dung tự xuống dòng theo chiều rộng hiện có và khung nới cao nếu còn chỗ. Khi giảm cỡ chữ, khung giữ nguyên kích thước và vị trí. Nếu chữ phải hiển thị nhỏ hơn, bảng thuộc tính cho biết cả cỡ đã đặt và cỡ thực tế.
+- Trên giấy chữ nhật, chữ tự thêm trong khung thấp có thể dùng khoảng trống xung quanh. Mở mẫu cũ không tự ghi lại bố cục. Bạn có thể chọn Nới khung chữ để chỉnh khung.
 
 **Các commit gần nhất trên `main`:**
 
+- `002d071` - Merge pull request #116 from GNAUQ153/feat/card-studio-editing-and-packaging (2027-01-02)
 - `92a45f6` - fix(tet): keep original selector weight for Tet button colours (2027-01-02)
 - `61a6ce9` - fix(tet): gate Tet buttons to the festival window and keep card button colours (2027-01-02)
 - `1b739c3` - Merge pull request #115 from GNAUQ153/redesign-ui-tet-2027 (2027-01-02)
 - `5adb4b1` - feat(studio): reply stage tab, visible fit button and softer reply fields (2027-01-02)
 - `502a2e2` - feat(studio): compact reply card editor with content and appearance tabs (2027-01-01)
-- `3a430d3` - Merge pull request #114 from GNAUQ153/feat/card-studio-editing-and-packaging (2027-01-01)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->

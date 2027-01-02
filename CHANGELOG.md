@@ -1,3 +1,14 @@
+## Unreleased - Danh mục Card Studio: trang chi tiết chia tab, xem trước bên cạnh và thanh lưu ở đáy (2027-01-02)
+
+- Trang chi tiết chia tab Nội dung (tên, mô tả, bản quyền), Phân loại (thứ tự, giá, chủ đề, loại thiệp, bộ sưu tập, vị trí), Thiết kế & ảnh bìa (hoặc Ảnh sticker, Tệp tài nguyên) và Lịch sử phiên bản. Lịch sử chỉ tải khi mở tab.
+- Đầu trang gom mã (sao chép được), trạng thái, phiên bản, bản công bố, nhãn chỉnh sửa chưa công bố và bộ sưu tập Tết.
+- Màn rộng: thông tin bên trái, khung xem trước bên phải đứng yên khi cuộn. Hai nút Máy tính và Điện thoại gộp thành một nút gạt.
+- Chủ đề chọn từ danh sách gợi ý (gõ tên hoặc mã), hiện thành nhãn bỏ được, thay cho ô gõ mã cách nhau bằng dấu phẩy. Báo khi chủ đề không có hoặc đã gắn.
+- Thanh thao tác luôn ở đáy trang: báo có thay đổi chưa lưu (kèm chấm trên tab có thay đổi), Hủy thay đổi, Ẩn hoặc Khôi phục, Lưu bản nháp, Xuất bản. Xuất bản khi còn thay đổi thì lưu bản nháp trước. Ô lỗi ở tab đang ẩn thì tự mở tab đó.
+- Hỏi lại trước khi bỏ thay đổi chưa lưu: về danh sách, đổi loại mục, rời trang, tải lại trang, hoặc dùng thao tác ảnh bìa, nhân bản, lấy bố cục.
+- Sticker có mã không còn trong bộ có sẵn không hiện chữ "null" ở khung xem trước.
+- Chỉ đổi giao diện: cập nhật Hostinger (sau khi Railway đã có đợt danh sách).
+
 ## Unreleased - Danh mục Card Studio: danh sách gọn hơn, lọc nâng cao và thao tác hàng loạt (2027-01-02)
 
 - Mỗi hàng chỉ còn nút Chi tiết và menu ba chấm (Thiết kế thiệp, Xuất bản, Ẩn hoặc Khôi phục, Thêm hoặc bỏ khỏi bộ sưu tập Tết), nên mọi hàng cùng một bố cục.

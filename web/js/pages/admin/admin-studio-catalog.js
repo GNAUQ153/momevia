@@ -28,6 +28,9 @@ const option = (value, name, selected) => `<option value="${e(value)}"${value ==
 const choiceOptions = (keys, group, selected) => keys.map(key => option(key, label(group + '.' + key), selected)).join('');
 const btn = (type, className, copy) => buttonMarkup({ class: 'btn ' + className, type }, copy);
 const idRules = { required: true, maxlength: 80, pattern: '[a-z0-9][a-z0-9_\\-]{0,79}' };
+const idPattern = new RegExp('^' + idRules.pattern + '$');
+// Mỗi mục gắn tối đa 25 chủ đề (giới hạn của máy chủ).
+const topicLimit = 25;
 const rightsFields = rights => `
   ${field(label('rightsAuthor'), input('rightsAuthor', rights?.author, { maxlength: 160 }))}
   ${field(label('rightsLicense'), input('rightsLicense', rights?.license, { maxlength: 160 }))}
@@ -205,96 +208,194 @@ function itemThumbnail(host, item, signal) {
   } else art();
 }
 
-function metadataFields(kind, item, { inUploadForm = false } = {}) {
+// Tên (và mã khi tạo mới) – dùng chung cho hộp tải lên và tab Nội dung của trang chi tiết.
+function nameFields(item) {
   const current = item?.draft ?? {};
   return `
     ${!item ? field(label('id'), input('id', '', idRules)) : ''}
     ${field(text('adminLibrary.nameVi'), input('nameVi', current.name?.vi, { required: true, maxlength: 160 }))}
-    ${field(text('adminLibrary.nameEn'), input('nameEn', current.name?.en, { required: true, maxlength: 160 }))}
-    ${inUploadForm ? `<details><summary>${label('additionalDetails')}</summary>` : ''}
+    ${field(text('adminLibrary.nameEn'), input('nameEn', current.name?.en, { required: true, maxlength: 160 }))}`;
+}
+
+const descriptionFields = current => `
     ${field(label('descriptionVi'), textarea('descriptionVi', current.description?.vi))}
-    ${field(label('descriptionEn'), textarea('descriptionEn', current.description?.en))}
+    ${field(label('descriptionEn'), textarea('descriptionEn', current.description?.en))}`;
+
+// Chủ đề trên trang chi tiết: chọn từ danh sách gợi ý thay cho gõ mã cách nhau bằng dấu phẩy.
+// Ô ẩn `topics` giữ danh sách mã (phân cách bằng dấu phẩy) để gửi lên máy chủ như cũ.
+function topicPicker(topics) {
+  return `<div class="field catalog-topic-picker" data-topic-picker>
+    <span id="catalog-topic-label">${label('topicFilter')}</span>
+    <input type="hidden" name="topics" value="${e(topics.join(','))}">
+    <ul class="catalog-topic-chips" aria-labelledby="catalog-topic-label" data-topic-chips></ul>
+    <div class="catalog-topic-add">
+      ${inputMarkup({ type: 'text', list: 'catalog-topic-options', maxlength: 160, autocomplete: 'off', 'data-topic-input': '',
+        'aria-label': message(link('topicInput')), 'aria-describedby': 'catalog-topic-hint', placeholder: message(link('topicPlaceholder')) })}
+      <button class="btn btn--outline" type="button" data-topic-add>${label('topicAdd')}</button>
+    </div>
+    <datalist id="catalog-topic-options"></datalist>
+    <small id="catalog-topic-hint" aria-live="polite" data-topic-hint>${label('topicHelp')}</small>
+  </div>`;
+}
+
+function classifyFields(kind, item, { picker = false } = {}) {
+  const current = item?.draft ?? {};
+  const published = item?.published?.priceVnd ?? null;
+  const priceChanged = item?.publishedRevision != null && (current.priceVnd ?? null) !== published;
+  return `
     ${field(label('order'), input('order', current.order ?? 1000, { required: true, type: 'number', min: 0, max: 100000 }))}
     ${canPrice(kind) ? `<label class="field"><span>${label('price')}</span>
       ${input('priceVnd', current.priceVnd, { type: 'number', inputmode: 'numeric', min: 0, max: 999999999,
         step: 1, 'aria-describedby': 'catalog-price-help' })}
-      <small id="catalog-price-help">${label('priceHelp')}</small></label>` : ''}
-    ${kind !== 'topic' ? field(label('topics'), input('topics', current.topics?.join(', '), { maxlength: 500 })) : ''}
+      <small id="catalog-price-help">${label('priceHelp')}${priceChanged ? ' ' + label('pricePublished') + ': ' + catalogPrice(published) + '.' : ''}</small></label>` : ''}
+    ${kind !== 'topic' ? picker ? topicPicker(current.topics ?? []) : field(label('topics'), input('topics', current.topics?.join(', '), { maxlength: 500 })) : ''}
     ${kind === 'set' ? field(text('catalog.cardType.label'),
       selectMarkup({ name: 'mode' }, ['greeting', 'invitation'].map(mode => option(mode, text('shell.nav.exploreMenu.' + mode), current.mode)).join(''))) : ''}
     ${kind === 'set' ? `<fieldset class="catalog-collection-field"><legend>${text('admin.studioCatalog.collection.legend')}</legend>
       <label><input type="checkbox" name="collections" value="tet" aria-describedby="catalog-collection-help" ${current.collections?.includes('tet') ? 'checked' : ''}>${text('admin.studioCatalog.collection.tet')}</label>
       <small id="catalog-collection-help">${text('admin.studioCatalog.collection.help')}</small></fieldset>` : ''}
     ${kind === 'sticker' ? `<fieldset><legend>${label('placements')}</legend>${placements.map(place =>
-      `<label><input type="checkbox" name="placements" value="${place}" ${(current.placements ?? placements).includes(place) ? 'checked' : ''}>${label('place.' + place)}</label>`).join(' ')}</fieldset>` : ''}
+      `<label><input type="checkbox" name="placements" value="${place}" ${(current.placements ?? placements).includes(place) ? 'checked' : ''}>${label('place.' + place)}</label>`).join(' ')}</fieldset>` : ''}`;
+}
+
+const resourceTypeField = (kind, item) => kind === 'resource' ? field(label('resourceType'), selectMarkup({ name: 'resourceType', disabled: Boolean(item) }, `
+      ${choiceOptions(resources, 'resource', item?.draft.resourceType)}`)) : '';
+
+// Trường của hộp tải lên mục mới (sticker, tài nguyên): phần ít dùng gom trong "Thông tin bổ sung".
+function metadataFields(kind, item, { inUploadForm = false } = {}) {
+  const current = item?.draft ?? {};
+  return `${nameFields(item)}
+    ${inUploadForm ? `<details><summary>${label('additionalDetails')}</summary>` : ''}
+    ${descriptionFields(current)}
+    ${classifyFields(kind, item)}
     ${inUploadForm ? '</details>' : ''}
-    ${kind === 'resource' ? field(label('resourceType'), selectMarkup({ name: 'resourceType', disabled: Boolean(item) }, `
-      ${choiceOptions(resources, 'resource', current.resourceType)}`)) : ''}
+    ${resourceTypeField(kind, item)}
     ${!inUploadForm && (kind === 'resource' || kind === 'sticker') ? rightsFields(current.rights) : ''}`;
 }
 
+const mediaSection = (title, body) => `<section class="catalog-media-op"><h3>${title}</h3>${body}</section>`;
+
 function setOperations(item) {
-  return `${editDesign(item)}<details><summary>${label('importSet')}</summary>
-      <form data-catalog-import class="admin-filter-bar">
+  return `<div class="catalog-media-op catalog-media-op--lead"><p>${label('designLead')}</p>${editDesign(item).replace('btn btn--outline', 'btn btn--dark')}</div>
+    ${mediaSection(label('importSet'), `<form data-catalog-import class="admin-filter-bar">
         ${field(label('sourceDraft'), input('draftId', '', { required: true, list: 'admin-catalog-drafts', maxlength: 36 }))}
         <datalist id="admin-catalog-drafts"></datalist>
         ${btn('submit', 'btn--outline', label('importSet'))}
-      </form></details>
-    <details><summary>${text('adminLibrary.duplicate')}</summary>
-      <form data-catalog-duplicate class="admin-filter-bar">
+      </form>`)}
+    ${mediaSection(text('adminLibrary.duplicate'), `<form data-catalog-duplicate class="admin-filter-bar">
         ${field(label('id'), input('id', '', idRules))}
         ${btn('submit', 'btn--outline', text('adminLibrary.duplicate'))}
-      </form></details>
-    <details><summary>${label('cover')}</summary>
-      <form data-catalog-cover class="admin-filter-bar">${imageField()}${rightsFields(item.draft.cover?.rights)}
+      </form>`)}
+    ${mediaSection(label('cover'), `<form data-catalog-cover class="admin-filter-bar">${imageField()}${rightsFields(item.draft.cover?.rights)}
         ${btn('submit', 'btn--outline', label('uploadCover'))}
-      </form></details>`;
+      </form>`)}`;
 }
 
 function stickerOperations(item) {
   const motion = item.draft.definition?.motion ?? 'none';
-  return `<details><summary>${label('uploadSticker')}</summary>
-    <form data-catalog-sticker-media class="admin-filter-bar">${imageField()}${rightsFields(item.draft.rights)}
+  return mediaSection(label('uploadSticker'), `<form data-catalog-sticker-media class="admin-filter-bar">${imageField()}${rightsFields(item.draft.rights)}
       ${field(label('motion'), selectMarkup({ name: 'motion' }, choiceOptions(['none', 'bob'], 'motion', motion)))}
       ${btn('submit', 'btn--outline', label('uploadSticker'))}
-    </form>
-  </details>`;
+    </form>`);
 }
 
-function editMarkup(kind, item, canWrite, reasons) {
-  const commands = commandsFor(item);
-  const coverPath = kind === 'resource' ? 'resource' : 'set';
-  const coverAction = kind === 'resource' ? 'preview' : 'cover';
-  return `<section class="finance-panel admin-detail-panel"><h2 tabindex="-1" data-catalog-detail-heading>${item ? e(localized(item.draft.name)) : label('new')}</h2>
-    ${item ? `<p>${e(item.id)} · ${label('status.' + item.status)} · ${label('revision')} ${item.revision}
-      ${item.publishedRevision == null ? '' : ` · ${label('effectiveRevision', { revision: item.publishedRevision })}`}
-      ${hasNewDraft(item) ? ` · ${label('unpublishedEdits')}` : ''}</p>` : ''}
-    ${item ? catalogPrices(item) : ''}
-    ${item?.kind === 'set' ? `<p><a href="/admin/featured?q=${encodeURIComponent(item.id)}" data-link>${label('seeFeaturedSchedules')}</a></p>` : ''}
-    ${item?.draft.cover && ['set', 'resource'].includes(kind) ? `<img class="admin-catalog-cover" src="/api${route}/${coverPath}/${encodeURIComponent(item.id)}/${coverAction}?revision=${item.revision}" alt="">` : ''}
-    ${item?.kind === 'set' && item?.draft.definition ? `
-      <div class="library-admin__inline-actions" role="group" ${attr('aria-label', 'adminLibrary.preview.title')}>
-        <button class="btn btn--outline" type="button" data-catalog-preview-mode="desktop" aria-pressed="true">${label('desktop')}</button>
-        <button class="btn btn--outline" type="button" data-catalog-preview-mode="mobile" aria-pressed="false">${label('mobile')}</button>
-      </div>` : ''}
-    <div class="admin-catalog-preview" data-catalog-preview data-preview-mode="desktop"></div>
-    ${canWrite && item?.kind === 'resource' ? `<div class="library-admin__inline-actions">
+const resourceOperations = item => mediaSection(label('tabResourceMedia'), `<div class="library-admin__inline-actions">
       <button type="button" class="btn btn--outline" data-catalog-upload="image">${text('admin.studioResources.upload.previewAction')}</button>
       ${['music', 'sfx'].includes(item.draft.resourceType) ? `<button type="button" class="btn btn--outline" data-catalog-upload="audio">${text('admin.studioResources.upload.audioTitle')}</button>` : ''}
-    </div>` : ''}
-    <form data-catalog-edit>
-      <fieldset class="admin-filter-grid" ${canWrite ? '' : 'disabled'}>${metadataFields(kind, item)}</fieldset>
-      ${canWrite ? btn('submit', 'btn--dark', text('adminLibrary.save')) : ''}
-    </form>
-    ${canWrite && item?.kind === 'set' ? setOperations(item) : ''}
-    ${canWrite && item?.kind === 'sticker' ? stickerOperations(item) : ''}
-    ${canWrite && commands.length ? `<form data-catalog-action class="admin-filter-bar">
-      ${field(label('reason'), selectMarkup({ required: true, name: 'reason' }, `<option value=""></option>${choiceOptions(reasons, 'reason', '')}`))}
-      <div class="library-admin__inline-actions">${commands.map(action =>
-        `<button class="btn btn--outline" type="submit" name="action" value="${action}">${label('action.' + action)}</button>`).join('')}</div>
-    </form>` : ''}
-    <p role="status" data-catalog-edit-status></p>
-    ${item ? `<section><h3>${label('history')}</h3><div data-catalog-history aria-live="polite"></div></section>` : ''}
+    </div>`);
+
+// Tab của trang chi tiết: Nội dung, Phân loại, tệp/thiết kế (theo loại mục, khi được sửa), Lịch sử.
+const mediaTabs = { set: 'tabDesign', sticker: 'tabStickerMedia', resource: 'tabResourceMedia' };
+function detailTabs(kind, item, canWrite) {
+  return ['content', 'classify', item && canWrite && mediaTabs[kind] ? 'media' : null, item ? 'history' : null].filter(Boolean);
+}
+const tabLabel = (kind, tab) => label(tab === 'media' ? mediaTabs[kind] : { content: 'tabContent', classify: 'tabClassify', history: 'history' }[tab]);
+
+// Khung xem trước bên phải: chỉ có khi mục có thiết kế, ảnh sticker hoặc ảnh bìa.
+function previewable(kind, item) {
+  const definition = item?.draft.definition;
+  if (!item) return false;
+  if (item.draft.cover && ['set', 'resource'].includes(kind)) return true;
+  if (kind === 'set') return Boolean(definition);
+  return kind === 'sticker' && Boolean(definition?.stickerId || definition?.type === 'image');
+}
+
+function previewMarkup(kind, item) {
+  const coverPath = kind === 'resource' ? 'resource' : 'set';
+  const coverAction = kind === 'resource' ? 'preview' : 'cover';
+  const devices = kind === 'set' && item.draft.definition;
+  return `<aside class="catalog-detail-preview" ${attr('aria-label', link('preview'))}><div class="catalog-detail-preview__inner">
+    <div class="catalog-detail-preview__head"><h3>${label('preview')}</h3>
+      ${devices ? `<div class="catalog-device-switch" role="radiogroup" ${attr('aria-label', link('previewDevice'))}>${['desktop', 'mobile'].map(mode =>
+        `<label><input type="radio" name="catalog-preview-mode" value="${mode}" data-catalog-preview-mode="${mode}"${mode === 'desktop' ? ' checked' : ''}>${
+          icon(mode === 'desktop' ? 'monitor' : 'smartphone', 16)}<span>${label(mode)}</span></label>`).join('')}</div>` : ''}
+    </div>
+    ${item.draft.cover && ['set', 'resource'].includes(kind) ? `<img class="admin-catalog-cover" src="/api${route}/${coverPath}/${encodeURIComponent(item.id)}/${coverAction}?revision=${item.revision}" alt="">` : ''}
+    <div class="admin-catalog-preview" data-catalog-preview data-preview-mode="desktop"></div>
+  </div></aside>`;
+}
+
+function detailHead(item) {
+  if (!item) return `<header class="catalog-detail-head"><h2 tabindex="-1" data-catalog-detail-heading>${label('new')}</h2></header>`;
+  return `<header class="catalog-detail-head">
+    <h2 tabindex="-1" data-catalog-detail-heading>${e(localized(item.draft.name))}</h2>
+    <div class="catalog-detail-meta">${idMarkup(item.id)}
+      <span class="admin-status" data-status="${e(item.status)}">${label('status.' + item.status)}</span>
+      <span>${label('revision')} ${item.revision}</span>
+      ${item.publishedRevision == null ? '' : `<span>${label('effectiveRevision', { revision: item.publishedRevision })}</span>`}
+      ${hasNewDraft(item) ? `<span class="catalog-entry-pending">${label('unpublishedEdits')}</span>` : ''}
+      ${inTetCollection(item) ? `<span class="catalog-collection-badge">${text('admin.studioCatalog.collection.badge')}</span>` : ''}
+    </div>
+    ${item.kind === 'set' ? `<p class="catalog-detail-link"><a href="/admin/featured?q=${encodeURIComponent(item.id)}" data-link>${label('seeFeaturedSchedules')}</a></p>` : ''}
+  </header>`;
+}
+
+// Thanh thao tác luôn ở đáy trang: trạng thái thay đổi, Hủy thay đổi, Ẩn/Khôi phục, Lưu bản nháp, Xuất bản.
+function detailBar(item, canWrite, canPublish) {
+  if (!canWrite) return '';
+  const commands = canPublish ? commandsFor(item) : [];
+  const secondary = commands.filter(action => action !== 'publish');
+  const commandButton = (action, style) => `<button class="btn ${style}" type="button" data-catalog-detail-command="${action}">${label('action.' + action)}</button>`;
+  return `<div class="catalog-detail-bar" role="region" ${attr('aria-label', link('detailBar'))} data-catalog-detail-bar>
+    <div class="catalog-detail-bar__state"><strong data-catalog-dirty-state>${label(item ? 'noChanges' : 'newItemState')}</strong>
+      <div role="status" data-catalog-edit-status></div></div>
+    <div class="catalog-detail-bar__actions">
+      <button class="btn btn--outline" type="button" data-catalog-discard disabled>${label('discardChanges')}</button>
+      ${secondary.map(action => commandButton(action, 'btn--outline')).join('')}
+      <button class="btn ${commands.includes('publish') ? 'btn--outline' : 'btn--dark'}" type="submit" form="catalog-edit-form" data-catalog-save${item ? ' disabled' : ''}>${
+        item ? label('saveDraft') : text('adminLibrary.save')}</button>
+      ${commands.includes('publish') ? commandButton('publish', 'btn--dark') : ''}
+    </div>
+  </div>`;
+}
+
+function editMarkup(kind, item, { canWrite, canPublish, tab }) {
+  const tabs = detailTabs(kind, item, canWrite);
+  const active = tabs.includes(tab) ? tab : tabs[0];
+  const tabButton = name => `<button type="button" role="tab" id="catalog-detail-tab-${name}" aria-controls="catalog-detail-panel-${name}"
+    aria-selected="${name === active}" tabindex="${name === active ? 0 : -1}" data-catalog-detail-tab="${name}">${tabLabel(kind, name)}${
+    name === 'content' || name === 'classify' ? `<span class="catalog-detail-tabs__dot" data-tab-dirty hidden><span class="visually-hidden">${label('unsavedChanges')}</span></span>` : ''}</button>`;
+  const panel = (name, body) => `<div role="tabpanel" id="catalog-detail-panel-${name}" aria-labelledby="catalog-detail-tab-${name}"
+    class="catalog-detail-panel" data-catalog-detail-panel="${name}"${name === active ? '' : ' hidden'}>${body}</div>`;
+  const current = item?.draft ?? {};
+  const rights = kind === 'resource' || kind === 'sticker' ? `<fieldset class="catalog-rights-field"><legend>${label('rights')}</legend>${rightsFields(current.rights)}</fieldset>` : '';
+  const media = kind === 'set' ? setOperations : kind === 'sticker' ? stickerOperations : resourceOperations;
+  return `<section class="finance-panel admin-detail-panel catalog-detail">${detailHead(item)}
+    <div class="catalog-detail-layout" data-has-preview="${previewable(kind, item)}">
+      <div class="catalog-detail-main">
+        <div class="catalog-detail-tabs" role="tablist" ${attr('aria-label', link('detailSections'))}>${tabs.map(tabButton).join('')}</div>
+        <form id="catalog-edit-form" data-catalog-edit novalidate>
+          <fieldset class="catalog-detail-fields" ${canWrite ? '' : 'disabled'}>
+            ${panel('content', `<div class="admin-filter-grid">${nameFields(item)}${descriptionFields(current)}</div>${rights}`)}
+            ${panel('classify', `<div class="admin-filter-grid">${classifyFields(kind, item, { picker: true })}${resourceTypeField(kind, item)}</div>`)}
+          </fieldset>
+        </form>
+        ${tabs.includes('media') ? panel('media', media(item)) : ''}
+        ${tabs.includes('history') ? panel('history', `<div data-catalog-history aria-live="polite"></div>`) : ''}
+      </div>
+      ${previewable(kind, item) ? previewMarkup(kind, item) : ''}
+    </div>
+    ${canWrite ? detailBar(item, canWrite, canPublish) : '<p role="status" data-catalog-edit-status></p>'}
   </section>`;
 }
 
@@ -349,6 +450,10 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
   // Mục đã tích chọn (giữ qua các trang của cùng bộ lọc), và thao tác hàng loạt đang chờ xác nhận.
   const picked = new Map();
   let bulkState = null;
+  // Trang chi tiết: tab đang mở, giá trị ban đầu của từng ô (để biết có thay đổi chưa lưu),
+  // danh sách chủ đề cho ô gợi ý (nạp một lần, nạp lại khi sửa tab Chủ đề).
+  let detailTab = 'content', historyLoader = null, topicChoices = null, topicList = null;
+  const initialValues = new WeakMap();
   const initial = new URLSearchParams(globalThis.location?.search);
   const urlKind = initial.get('kind');
   const firstKind = kinds.includes(urlKind) ? urlKind : kinds.includes(initialKind) ? initialKind : 'set';
@@ -408,6 +513,7 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       <form data-catalog-command>
         <h2 id="catalog-command-title"></h2>
         <p data-catalog-command-item></p>
+        <p class="catalog-command-dialog__note" data-catalog-command-note hidden></p>
         ${field(label('reason'), selectMarkup({ name: 'reason', required: true }))}
         <div class="catalog-entry-actions">
           <button class="btn btn--outline" type="button" data-catalog-command-cancel>${text('common.actions.close')}</button>
@@ -483,7 +589,7 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
   filters.elements.sort.value = sorts.includes(initial.get('sort')) ? initial.get('sort') : '';
   filters.elements.size.value = pageSizes.slice(1).map(String).includes(initial.get('size')) ? initial.get('size') : '';
   // Chủ đề từ liên kết: giữ tạm làm một lựa chọn cho tới khi máy chủ trả danh sách chủ đề.
-  if (new RegExp('^' + idRules.pattern + '$').test(initialTopic)) {
+  if (idPattern.test(initialTopic)) {
     filters.elements.topic.insertAdjacentHTML('beforeend', option(initialTopic, e(initialTopic), initialTopic));
   }
   filters.elements.mode.value = listModes.includes(initial.get('mode')) ? initial.get('mode') : '';
@@ -595,20 +701,185 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
     }
   }
 
-  async function show(kind, item) {
+  const editForm = () => detail.querySelector('[data-catalog-edit]');
+  const fieldValue = control => control.type === 'checkbox' || control.type === 'radio' ? control.checked : control.value;
+  const trackedFields = form => [...form.elements].filter(control => control.name && !['FIELDSET', 'BUTTON'].includes(control.tagName));
+  const changed = control => initialValues.has(control) && initialValues.get(control) !== fieldValue(control);
+  const isDirty = () => {
+    const form = editForm();
+    return Boolean(form && canWrite && trackedFields(form).some(changed));
+  };
+  // Hỏi lại trước khi bỏ thay đổi chưa lưu (về danh sách, đổi loại, rời trang, thao tác làm tải lại mục).
+  const confirmDiscard = () => !isDirty() || globalThis.confirm(t(link('discardConfirm')));
+
+  function updateDirty() {
+    const form = editForm();
+    const bar = detail.querySelector('[data-catalog-detail-bar]');
+    if (!form || !bar) return;
+    const dirty = isDirty();
+    // Bắt đầu sửa lại: bỏ câu báo của lần lưu trước.
+    if (dirty && !bar.classList.contains('is-dirty')) bar.querySelector('[data-catalog-edit-status]').replaceChildren();
+    bar.classList.toggle('is-dirty', dirty);
+    bar.querySelector('[data-catalog-dirty-state]').innerHTML = label(dirty ? 'unsavedChanges' : selectedItem ? 'noChanges' : 'newItemState');
+    bar.querySelector('[data-catalog-discard]').disabled = !dirty;
+    if (selectedItem) bar.querySelector('[data-catalog-save]').disabled = !dirty;
+    // Xuất bản khi có bản nháp mới, hoặc khi có thay đổi (lưu rồi xuất bản).
+    const publish = bar.querySelector('[data-catalog-detail-command="publish"]');
+    if (publish) publish.disabled = !dirty && !rowCommands(selectedItem).includes('publish');
+    const fields = trackedFields(form);
+    for (const panelNode of form.querySelectorAll('[data-catalog-detail-panel]')) {
+      const dot = detail.querySelector(`#catalog-detail-tab-${panelNode.dataset.catalogDetailPanel} [data-tab-dirty]`);
+      if (dot) dot.hidden = !fields.some(control => panelNode.contains(control) && changed(control));
+    }
+  }
+
+  function discardChanges() {
+    const form = editForm();
+    if (!form) return;
+    for (const control of trackedFields(form)) {
+      if (!initialValues.has(control)) continue;
+      if (control.type === 'checkbox' || control.type === 'radio') control.checked = initialValues.get(control);
+      else control.value = initialValues.get(control);
+    }
+    const picker = detail.querySelector('[data-topic-picker]');
+    if (picker) {
+      picker.querySelector('[data-topic-input]').value = '';
+      topicHint(picker, 'topicHelp');
+      renderTopics(picker);
+    }
+    detail.querySelector('[data-catalog-edit-status]')?.replaceChildren();
+    updateDirty();
+  }
+
+  function activateDetailTab(name, { focus = false } = {}) {
+    const tab = detail.querySelector(`[data-catalog-detail-tab="${name}"]`);
+    if (!tab) return;
+    detailTab = name;
+    for (const other of detail.querySelectorAll('[data-catalog-detail-tab]')) {
+      const selected = other === tab;
+      other.setAttribute('aria-selected', String(selected));
+      other.tabIndex = selected ? 0 : -1;
+    }
+    for (const node of detail.querySelectorAll('[data-catalog-detail-panel]')) node.hidden = node.dataset.catalogDetailPanel !== name;
+    if (focus) tab.focus();
+    if (name === 'history') historyLoader?.();
+  }
+
+  // Ô bắt buộc nằm ở tab đang ẩn: mở tab đó rồi mới báo lỗi, để admin thấy ô cần sửa.
+  function validEdit(form) {
+    if (form.checkValidity()) return true;
+    const invalid = [...form.elements].find(control => control.willValidate && !control.checkValidity());
+    const panelNode = invalid?.closest('[data-catalog-detail-panel]');
+    if (panelNode) activateDetailTab(panelNode.dataset.catalogDetailPanel);
+    invalid?.reportValidity();
+    return false;
+  }
+
+  // Danh sách chủ đề cho ô gợi ý: đọc tab Chủ đề (100 mục mỗi trang) một lần cho cả phiên.
+  function loadTopicChoices() {
+    topicChoices ??= (async () => {
+      const found = [];
+      for (let page = 1; page <= 20; page += 1) {
+        const result = await api.get(route + '?kind=topic&size=100&page=' + page, { signal: life.signal });
+        found.push(...result.items.map(item => ({ id: item.id, name: item.draft.name })));
+        if (page >= result.pagination.totalPages) break;
+      }
+      return found;
+    })();
+    topicChoices.catch(() => { topicChoices = null; });
+    return topicChoices;
+  }
+  const topicName = id => {
+    const found = topicList?.find(topic => topic.id === id);
+    return (found && localized(found.name)) || id;
+  };
+  const pickedTopics = picker => {
+    const value = picker.querySelector('[name=topics]').value;
+    return value ? value.split(',') : [];
+  };
+  function topicHint(picker, key, warn = false) {
+    const hint = picker.querySelector('[data-topic-hint]');
+    hint.innerHTML = label(key);
+    hint.dataset.warn = String(warn);
+  }
+  function renderTopics(picker) {
+    const ids = pickedTopics(picker);
+    picker.querySelector('[data-topic-chips]').innerHTML = ids.length ? ids.map(id => `<li class="catalog-topic-chip"><span title="${e(id)}">${
+      e(topicName(id))}</span><button type="button" data-topic-remove="${e(id)}" ${attr('aria-label', link('topicRemove'), { name: topicName(id) })}>${
+      icon('close', 14)}</button></li>`).join('') : `<li class="catalog-topic-chips__empty">${label('topicNone')}</li>`;
+    const full = ids.length >= topicLimit;
+    picker.querySelector('[data-topic-input]').disabled = full;
+    picker.querySelector('[data-topic-add]').disabled = full;
+    if (full) topicHint(picker, 'topicLimit');
+    // Gợi ý chỉ gồm chủ đề chưa gắn.
+    picker.querySelector('datalist').innerHTML = (topicList ?? []).filter(topic => !ids.includes(topic.id))
+      .map(topic => `<option value="${e(topic.id)}">${e(localized(topic.name) || topic.id)}</option>`).join('');
+  }
+  // Nhận mã hoặc tên chủ đề (tiếng Việt/Anh). Chưa đọc được danh sách chủ đề thì nhận mã đúng định dạng.
+  function addTopic(picker) {
+    const field = picker.querySelector('[data-topic-input]');
+    const raw = field.value.trim();
+    if (!raw) return;
+    const lower = raw.toLocaleLowerCase();
+    const match = topicList?.find(topic => topic.id === raw ||
+      Object.values(topic.name ?? {}).some(name => typeof name === 'string' && name.toLocaleLowerCase() === lower));
+    const id = match?.id ?? (!topicList && idPattern.test(raw) ? raw : null);
+    const ids = pickedTopics(picker);
+    if (!id) return topicHint(picker, 'topicUnknown', true);
+    if (ids.includes(id)) return topicHint(picker, 'topicExists', true);
+    if (ids.length >= topicLimit) return topicHint(picker, 'topicLimit', true);
+    picker.querySelector('[name=topics]').value = [...ids, id].join(',');
+    field.value = '';
+    topicHint(picker, 'topicHelp');
+    renderTopics(picker);
+    updateDirty();
+    if (!field.disabled) field.focus();
+  }
+  function removeTopic(picker, id) {
+    const ids = pickedTopics(picker);
+    const index = ids.indexOf(id);
+    if (index < 0) return;
+    ids.splice(index, 1);
+    picker.querySelector('[name=topics]').value = ids.join(',');
+    topicHint(picker, 'topicHelp');
+    renderTopics(picker);
+    updateDirty();
+    const chips = picker.querySelectorAll('[data-topic-remove]');
+    (chips[Math.min(index, chips.length - 1)] ?? picker.querySelector('[data-topic-input]')).focus();
+  }
+
+  async function show(kind, item, tab = 'content') {
     selection?.abort();
     const active = selection = new AbortController();
     selectedItem = item;
-    detail.innerHTML = editMarkup(kind, item, canWrite, reasons);
+    detailTab = tab;
+    historyLoader = null;
+    detail.innerHTML = editMarkup(kind, item, { canWrite, canPublish: canPublishNow(), tab });
+    detailTab = detail.querySelector('[data-catalog-detail-tab][aria-selected=true]')?.dataset.catalogDetailTab ?? 'content';
+    const form = editForm();
+    for (const control of trackedFields(form)) initialValues.set(control, fieldValue(control));
+    updateDirty();
+    const picker = detail.querySelector('[data-topic-picker]');
+    if (picker) {
+      renderTopics(picker);
+      void loadTopicChoices().then(found => {
+        if (active.signal.aborted) return;
+        topicList = found;
+        renderTopics(picker);
+      }, () => {});
+    }
     const preview = detail.querySelector('[data-catalog-preview]');
     const asset = item?.draft.definition;
-    if (item?.kind === 'set' && asset) {
+    // Khung xem trước chỉ có khi mục có thiết kế, ảnh sticker hoặc ảnh bìa.
+    if (preview && item?.kind === 'set' && asset) {
       preview.classList.add('design-set__art');
       renderSetPreview(preview, { ...item.draft, id: item.id, revision: item.revision }, active.signal, asset.authored
         ? id => '/api' + itemPath(kind, item.id) + '/editor/assets/' + encodeURIComponent(id) : undefined);
-    }
-    if (asset?.stickerId) preview.append(renderSticker(asset.stickerId));
-    else if (item?.kind === 'sticker' && asset?.type === 'image') {
+    } else if (preview && asset?.stickerId) {
+      // Sticker đã gỡ khỏi bộ có sẵn: không có gì để vẽ.
+      const sticker = renderSticker(asset.stickerId);
+      if (sticker) preview.append(sticker);
+    } else if (preview && item?.kind === 'sticker' && asset?.type === 'image') {
       const src = '/api' + itemPath(kind, item.id) + '/media?revision=' + item.revision;
       preview.append(renderSticker(null, { previewDefinition: {
         ...asset, src, motion: asset.motion === 'none' ? null : asset.motion, defaultLoops: 'infinite',
@@ -637,7 +908,13 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       const button = event.target.closest('[data-history-page]');
       if (button) void loadHistory(Number(button.dataset.historyPage));
     }, { signal: active.signal });
-    await loadHistory();
+    // Lịch sử chỉ nạp khi mở tab Lịch sử.
+    historyLoader = () => {
+      if (history.dataset.loaded) return;
+      history.dataset.loaded = 'true';
+      void loadHistory();
+    };
+    if (detailTab === 'history') historyLoader();
   }
 
   function restoreDetailFocus(previous) {
@@ -661,10 +938,19 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
     // Lệnh trong menu ba chấm: đóng menu, trả focus về nút ba chấm khi hộp thoại đóng.
     const menu = button.closest('.catalog-row-menu');
     if (menu) menu.open = false;
-    rowAction = { item, action, trigger: menu?.querySelector('summary') ?? button };
+    openCommand(item, action, menu?.querySelector('summary') ?? button);
+  }
+
+  // Hộp xác nhận Xuất bản/Ẩn/Khôi phục (hỏi lý do), dùng cho menu ba chấm và thanh thao tác trang chi tiết.
+  function openCommand(item, action, trigger, fromDetail = false) {
+    rowAction = { item, action, trigger, fromDetail };
     const title = label('action.' + action);
     dialog.querySelector('h2').innerHTML = title;
     dialog.querySelector('[data-catalog-command-item]').textContent = localized(item.draft.name) || item.id;
+    const note = dialog.querySelector('[data-catalog-command-note]');
+    const saveFirst = fromDetail && isDirty();
+    note.innerHTML = saveFirst ? label('saveBeforeCommand') : '';
+    note.hidden = !saveFirst;
     command.elements.reason.innerHTML = option('', label('reason'), '') + choiceOptions(reasons, 'reason', '');
     commandError.replaceChildren();
     confirm.innerHTML = title;
@@ -726,7 +1012,14 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
     globalThis.scrollTo({ top: origin.scroll, behavior: 'instant' });
   }
 
-  back.addEventListener('click', () => returnToBrowse(true), { signal: life.signal });
+  back.addEventListener('click', () => {
+    if (confirmDiscard()) returnToBrowse(true);
+  }, { signal: life.signal });
+  globalThis.addEventListener('beforeunload', event => {
+    if (!isDirty()) return;
+    event.preventDefault();
+    event.returnValue = true;
+  }, { signal: life.signal });
   cancel.addEventListener('click', () => dialog.close(), { signal: life.signal });
   dialog.addEventListener('cancel', event => {
     if (actionPending) event.preventDefault();
@@ -739,8 +1032,9 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
   command.addEventListener('submit', async event => {
     event.preventDefault();
     if (!rowAction || actionPending) return;
-    const { item, action } = rowAction;
+    const { item, action, fromDetail } = rowAction;
     const reason = command.elements.reason.value;
+    if (fromDetail) return detailCommand(item, action, reason);
     actionPending = confirm.disabled = cancel.disabled = true;
     commandError.replaceChildren();
     notice.replaceChildren();
@@ -766,6 +1060,51 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       actionPending = confirm.disabled = cancel.disabled = false;
     }
   }, { signal: life.signal });
+
+  // Lệnh từ thanh thao tác trang chi tiết. Có thay đổi chưa lưu thì lưu bản nháp trước rồi mới chạy lệnh.
+  async function detailCommand(item, action, reason) {
+    const form = editForm();
+    const output = () => detail.querySelector('[data-catalog-edit-status]');
+    const active = selection;
+    let current = item;
+    if (isDirty() && !form.checkValidity()) {
+      // Focus về ô cần sửa, không trả về nút đã mở hộp thoại.
+      rowAction.trigger = null;
+      dialog.close();
+      validEdit(form);
+      return;
+    }
+    actionPending = confirm.disabled = cancel.disabled = true;
+    commandError.replaceChildren();
+    try {
+      if (isDirty()) ({ item: current } = await api.post(itemPath(item.kind, item.id), formInput(form, item.kind, item).input, { signal: active.signal }));
+      if (active.signal.aborted) return;
+      const { item: updated } = await api.post(itemPath(current.kind, current.id) + '/' + action,
+        { expectedRevision: current.revision, reason }, { signal: active.signal });
+      if (active.signal.aborted) return;
+      actionPending = false;
+      dialog.close();
+      await Promise.all([show(updated.kind, updated, detailTab), load(currentPage)]);
+      if (selectedItem !== updated) return;
+      output().innerHTML = text('adminLibrary.saved');
+      (detail.querySelector(`[data-catalog-detail-command="${action}"]:not(:disabled)`) ?? detail.querySelector('[data-catalog-detail-heading]')).focus({ preventScroll: true });
+    } catch (error) {
+      if (active.signal.aborted) return;
+      // Đã lưu bản nháp nhưng lệnh không chạy được: hiện lại mục theo phiên bản vừa lưu rồi báo lỗi.
+      if (current !== item) {
+        actionPending = false;
+        dialog.close();
+        await show(current.kind, current, detailTab);
+        output().innerHTML = failure(error);
+      } else if (error.status === 409) {
+        actionPending = false;
+        dialog.close();
+        output().innerHTML = failure(error);
+      } else commandError.innerHTML = failure(error);
+    } finally {
+      actionPending = confirm.disabled = cancel.disabled = false;
+    }
+  }
 
   list.addEventListener('input', event => {
     const form = event.target.closest('[data-catalog-price-form]');
@@ -826,12 +1165,12 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
   }, { signal: life.signal });
 
   // Sao chép mã mục; trình duyệt không cho dùng bộ nhớ tạm thì hiện mã để admin tự chọn.
-  async function copyId(id) {
+  async function copyId(id, output = notice) {
     try {
       await globalThis.navigator.clipboard.writeText(id);
-      notice.innerHTML = `<p role="status">${label('copiedId', { id })}</p>`;
+      output.innerHTML = `<p role="status">${label('copiedId', { id })}</p>`;
     } catch {
-      notice.innerHTML = `<p role="status">${label('copyIdManual', { id })}</p>`;
+      output.innerHTML = `<p role="status">${label('copyIdManual', { id })}</p>`;
     }
   }
 
@@ -998,7 +1337,11 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
     void load(page);
   }
   function activateKind(kind) {
-    if (kind === activeKind) return;
+    if (kind === activeKind) return true;
+    if (!confirmDiscard()) {
+      filters.elements.kind.value = activeKind;
+      return false;
+    }
     const values = { page: currentPage };
     for (const key of ['q', 'status', ...advancedKeys]) {
       const control = filters.elements[key];
@@ -1028,6 +1371,7 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
     rows.clear();
     list.innerHTML = `<p role="status">${text('system.loading')}</p>`;
     applyFilters(currentPage);
+    return true;
   }
   filters.addEventListener('submit', event => {
     event.preventDefault();
@@ -1053,8 +1397,7 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
         Home: 0, End: tabs.length - 1 }[event.key];
       if (target === undefined) return;
       event.preventDefault();
-      tabs[target].focus();
-      if (kindValue() !== tabs[target].dataset.catalogKind) activateKind(tabs[target].dataset.catalogKind);
+      if (activateKind(tabs[target].dataset.catalogKind)) tabs[target].focus();
     }, { signal: life.signal });
   }
   // Nhập mẫu từ file JSON: file danh mục mẫu (nhiều bộ trong `sets`) thì hỏi bộ nào; máy chủ kiểm tra nội dung.
@@ -1128,7 +1471,7 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
 
   main.addEventListener('click', event => {
     const trigger = event.target.closest('[data-catalog-upload]');
-    if (!trigger || !canWrite) return;
+    if (!trigger || !canWrite || !confirmDiscard()) return;
     const kind = kindValue();
     const item = selectedItem;
     if (!item) return;
@@ -1137,23 +1480,69 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
     openCatalogUpload({ api, signal: life.signal, destinations, item, asset, getReasons: () => reasons,
       onSaved(saved) {
         void load(currentPage);
-        if (item && selectedItem?.id === saved.id) void show(kind, saved);
+        if (item && selectedItem?.id === saved.id) void show(kind, saved, detailTab);
       } });
   }, { signal: life.signal });
 
   detail.addEventListener('click', event => {
-    const button = event.target.closest('[data-catalog-preview-mode]');
+    const button = event.target.closest('button');
     if (!button) return;
-    const preview = detail.querySelector('[data-catalog-preview]');
-    preview.dataset.previewMode = button.dataset.catalogPreviewMode;
-    for (const other of detail.querySelectorAll('[data-catalog-preview-mode]'))
-      other.setAttribute('aria-pressed', String(other === button));
+    const picker = button.closest('[data-topic-picker]');
+    if (button.dataset.catalogDetailTab) activateDetailTab(button.dataset.catalogDetailTab);
+    else if (button.dataset.catalogCopy) void copyId(button.dataset.catalogCopy, detail.querySelector('[data-catalog-edit-status]') ?? notice);
+    else if (picker && button.hasAttribute('data-topic-add')) addTopic(picker);
+    else if (picker && button.dataset.topicRemove) removeTopic(picker, button.dataset.topicRemove);
+    else if (button.hasAttribute('data-catalog-discard')) {
+      discardChanges();
+      detail.querySelector('[data-catalog-detail-heading]')?.focus({ preventScroll: true });
+    } else if (button.dataset.catalogDetailCommand && selectedItem && commandsFor(selectedItem).includes(button.dataset.catalogDetailCommand))
+      openCommand(selectedItem, button.dataset.catalogDetailCommand, button, true);
+  }, { signal: life.signal });
+  detail.addEventListener('keydown', event => {
+    const tab = event.target.closest?.('[data-catalog-detail-tab]');
+    if (tab) {
+      const all = [...detail.querySelectorAll('[data-catalog-detail-tab]')];
+      const index = all.indexOf(tab);
+      const target = { ArrowLeft: (index - 1 + all.length) % all.length, ArrowRight: (index + 1) % all.length, Home: 0, End: all.length - 1 }[event.key];
+      if (target === undefined) return;
+      event.preventDefault();
+      activateDetailTab(all[target].dataset.catalogDetailTab, { focus: true });
+      return;
+    }
+    // Enter trong ô chủ đề thêm chủ đề, không gửi biểu mẫu.
+    if (event.key === 'Enter' && event.target.matches?.('[data-topic-input]')) {
+      event.preventDefault();
+      addTopic(event.target.closest('[data-topic-picker]'));
+    }
+  }, { signal: life.signal });
+  detail.addEventListener('input', event => {
+    // Chọn một gợi ý trong danh sách chủ đề thì thêm ngay.
+    if (event.target.matches?.('[data-topic-input]')) {
+      if (event.inputType === 'insertReplacementText' || event.inputType === undefined) {
+        const picker = event.target.closest('[data-topic-picker]');
+        if (topicList?.some(topic => topic.id === event.target.value)) addTopic(picker);
+      }
+      return;
+    }
+    if (event.target.closest?.('[data-catalog-edit]')) updateDirty();
+  }, { signal: life.signal });
+  detail.addEventListener('change', event => {
+    const mode = event.target.closest?.('[data-catalog-preview-mode]');
+    if (mode) {
+      const preview = detail.querySelector('[data-catalog-preview]');
+      if (preview) preview.dataset.previewMode = mode.value;
+      return;
+    }
+    if (event.target.closest?.('[data-catalog-edit]')) updateDirty();
   }, { signal: life.signal });
 
   detail.addEventListener('submit', async event => {
     const form = event.target;
-    if (!form.matches('[data-catalog-edit], [data-catalog-action], [data-catalog-import], [data-catalog-duplicate], [data-catalog-cover], [data-catalog-sticker-media]')) return;
+    if (!form.matches('[data-catalog-edit], [data-catalog-import], [data-catalog-duplicate], [data-catalog-cover], [data-catalog-sticker-media]')) return;
     event.preventDefault();
+    const editing = form.matches('[data-catalog-edit]');
+    // Biểu mẫu chính kiểm tra tại đây để mở đúng tab có ô lỗi; thao tác tệp/thiết kế làm tải lại mục nên hỏi trước khi bỏ thay đổi.
+    if (editing ? !validEdit(form) : !confirmDiscard()) return;
     const kind = kindValue();
     const output = detail.querySelector('[data-catalog-edit-status]');
     const formValues = Object.fromEntries(new FormData(form));
@@ -1180,10 +1569,6 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
         action = 'media';
         id = selectedItem.id;
         input = { expectedRevision, motion: formValues.motion, data: await asDataUrl(formValues.file), rights: rightsFromForm(formValues) };
-      } else if (form.matches('[data-catalog-action]')) {
-        action = event.submitter.value;
-        id = selectedItem.id;
-        input = { expectedRevision, reason: formValues.reason };
       } else ({ id, input } = formInput(form, kind, selectedItem));
       if (active.signal.aborted) return;
       const { item } = await api.post(itemPath(kind, id) + (action ? '/' + action : ''), input, { signal: active.signal });
@@ -1191,7 +1576,9 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       const focused = detail.contains(document.activeElement) ? document.activeElement
         : startedInDetail && document.activeElement === document.body ? submitter : null;
       const page = selectedItem ? currentPage : 1;
-      const renderDetail = show(kind, item);
+      // Tên chủ đề vừa đổi hoặc chủ đề mới: nạp lại danh sách gợi ý ở lần mở sau.
+      if (kind === 'topic') topicChoices = topicList = null;
+      const renderDetail = show(kind, item, action === 'duplicate' ? 'content' : detailTab);
       restoreDetailFocus(focused);
       await Promise.all([renderDetail, load(page)]);
       if (selectedItem === item) detail.querySelector('[data-catalog-edit-status]').innerHTML = text('adminLibrary.saved');
@@ -1206,5 +1593,5 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
     .then(capabilities => { reasons = Array.isArray(capabilities.auditReasonCodes) ? capabilities.auditReasonCodes : []; })
     .catch(error => { if (!life.signal.aborted) storage.innerHTML = failure(error); })
     .then(() => { if (!life.signal.aborted) return load(Math.max(1, Number.parseInt(initial.get('page'), 10) || 1)); });
-  return { ready, dispose() { life.abort(); request?.abort(); selection?.abort(); } };
+  return { ready, beforeLeave: confirmDiscard, dispose() { life.abort(); request?.abort(); selection?.abort(); } };
 }

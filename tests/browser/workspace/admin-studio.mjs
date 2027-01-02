@@ -214,6 +214,72 @@ export async function runAdminStudioBrowser(base, cookie) {
     await jump.locator('button').click();
     await page.locator('.admin-pager__page[aria-current="page"]').getByText('2', { exact: true }).waitFor();
 
+    // Trang chi tiết: tab, xem trước bên phải, chủ đề chọn từ gợi ý, thanh lưu ở đáy, hỏi lại khi rời trang chưa lưu.
+    await page.locator('[data-catalog-filter] [name="q"]').fill(setId);
+    await page.locator('[data-catalog-filter] [type=submit]').click();
+    await listReady();
+    await rowOf(setId).locator('[data-catalog-item]').click();
+    const detail = page.locator('[data-catalog-detail]');
+    const detailTab = (name) => detail.locator(`[data-catalog-detail-tab="${name}"]`);
+    const detailBar = detail.locator('[data-catalog-detail-bar]');
+    await detailTab('content').waitFor();
+    assert.deepEqual(await detail.locator('[data-catalog-detail-tab]').evaluateAll((nodes) =>
+      nodes.map((node) => node.dataset.catalogDetailTab)), ['content', 'classify', 'media', 'history']);
+    const formBox = await detail.locator('.catalog-detail-main').boundingBox();
+    const previewBox = await detail.locator('.catalog-detail-preview').boundingBox();
+    assert(previewBox.x >= formBox.x + formBox.width, 'Desktop detail shows the preview beside the form');
+    assert.equal(await detailBar.locator('[data-catalog-save]').isDisabled(), true);
+    await detailTab('classify').click();
+    const topicInput = detail.locator('[data-topic-input]');
+    // Chờ danh sách gợi ý (đọc từ tab Chủ đề) để ô chủ đề chỉ nhận chủ đề có thật.
+    await detail.locator('#catalog-topic-options option').first().waitFor({ state: 'attached' });
+    await topicInput.fill('chu-de-khong-co');
+    await topicInput.press('Enter');
+    await detail.locator('[data-topic-hint][data-warn="true"]').waitFor();
+    await topicInput.fill('Giáng sinh');
+    await topicInput.press('Enter');
+    await detail.locator('.catalog-topic-chip').getByText('Giáng sinh', { exact: true }).waitFor();
+    await detailBar.getByText('Có thay đổi chưa lưu').waitFor();
+    assert.equal(await detailTab('classify').locator('[data-tab-dirty]').isVisible(), true);
+    // Về danh sách khi còn thay đổi: hỏi lại; chọn ở lại thì vẫn ở trang chi tiết.
+    const leaveQuestions = [];
+    page.once('dialog', (dialog) => {
+      leaveQuestions.push(dialog.message());
+      void dialog.dismiss();
+    });
+    await page.locator('[data-catalog-back]').click();
+    assert.deepEqual(leaveQuestions, ['Mục này có thay đổi chưa lưu. Bỏ các thay đổi đó?']);
+    assert.equal(await detailTab('classify').isVisible(), true);
+    await detailBar.locator('[data-catalog-discard]').click();
+    await detailBar.getByText('Chưa có thay đổi').waitFor();
+    assert.equal(await detail.locator('.catalog-topic-chip').getByText('Giáng sinh', { exact: true }).count(), 0);
+    // Tên trống ở tab khác: Lưu mở lại tab Nội dung, không gửi gì lên máy chủ.
+    await detailTab('content').click();
+    await detail.locator('[name="nameVi"]').fill('');
+    await detailTab('classify').click();
+    await detailBar.locator('[data-catalog-save]').click();
+    assert.equal(await detailTab('content').getAttribute('aria-selected'), 'true');
+    await detailBar.locator('[data-catalog-discard]').click();
+    await detailTab('classify').click();
+    await topicInput.fill('christmas');
+    await topicInput.press('Enter');
+    await detailBar.locator('[data-catalog-save]').click();
+    await detailBar.getByText('Đã lưu thay đổi vào thư viện.').waitFor();
+    assert.equal(await detailBar.locator('[data-catalog-save]').isDisabled(), true);
+    assert.equal(await detailTab('classify').getAttribute('aria-selected'), 'true');
+    assert.equal((await (await page.request.get(itemUrl)).json()).item.draft.topics.at(-1), 'christmas');
+    await detail.locator('[data-catalog-preview-mode="mobile"]').check();
+    assert.equal(await detail.locator('[data-catalog-preview]').getAttribute('data-preview-mode'), 'mobile');
+    if (process.env.BROWSER_ARTIFACT_DIR)
+      await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-catalog-detail.png') });
+    await detailTab('history').click();
+    await detail.locator('[data-catalog-history] li').first().waitFor();
+    await page.locator('[data-catalog-back]').click();
+    await listReady();
+    await rowOf(setId).waitFor();
+    await page.goto(base + '/admin/studio-catalog');
+    await rows.first().waitFor();
+
     // Thêm mẫu từ file JSON: file lỗi hoặc thiếu thiết kế thiệp báo rõ; file nhiều mẫu hỏi mẫu nào; mẫu vào dạng bản nháp.
     const notice = page.locator('[data-catalog-notice]');
     const importJson = (name, value) => page.locator('[data-catalog-import-file]').setInputFiles({

@@ -1,3 +1,11 @@
+## Unreleased - Danh mục Card Studio: lịch sử phiên bản dạng bảng, lọc, xem thay đổi và khôi phục bản cũ (2027-01-02)
+
+- Tab Lịch sử phiên bản là bảng: phiên bản, hành động (nhãn màu), người thực hiện (tên, không hiện email), thời gian, lý do. Đánh dấu bản hiện tại và bản đang công bố. Màn hẹp hiện thành từng thẻ.
+- Lọc theo hành động và người thực hiện, có chia trang.
+- Nút Xem thay đổi liệt kê các trường khác so với phiên bản trước (tên, mô tả, chủ đề, thứ tự, giá, bộ sưu tập, vị trí, thiết kế, ảnh bìa, nhạc, bản quyền); trường ngắn hiện giá trị cũ → mới.
+- Nút Khôi phục bản này hỏi lại rồi tạo bản nháp mới từ phiên bản cũ, không tự xuất bản; bản đang công bố giữ nguyên. Nhật ký quản trị ghi hành động Khôi phục bản cũ.
+- Máy chủ: thêm đường `POST /api/designs/admin/studio-catalog/:kind/:id/history/:revision/revert`, lịch sử trả thêm tên người thực hiện, lý do và thay đổi. Cần cập nhật Railway trước Hostinger.
+
 ## Unreleased - Danh mục Card Studio: trang chi tiết chia tab, xem trước bên cạnh và thanh lưu ở đáy (2027-01-02)
 
 - Trang chi tiết chia tab Nội dung (tên, mô tả, bản quyền), Phân loại (thứ tự, giá, chủ đề, loại thiệp, bộ sưu tập, vị trí), Thiết kế & ảnh bìa (hoặc Ảnh sticker, Tệp tài nguyên) và Lịch sử phiên bản. Lịch sử chỉ tải khi mở tab.

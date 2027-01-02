@@ -23,7 +23,7 @@ const sourceInput = (id, title = 'Thiệp QA') => ({
 });
 const action = expectedRevision => ({ expectedRevision, reason: 'operational_correction' });
 
-async function fixture(t) {
+async function fixture(t, options = {}) {
   const dir = await mkdtemp(path.join(tmpdir(), 'momevia-studio-sets-'));
   t.after(() => rm(dir, { recursive: true, force: true }));
   const store = new JsonDesignRepository(path.join(dir, 'drafts.json'));
@@ -32,7 +32,7 @@ async function fixture(t) {
     flags: { edit: true, publish: true }, profile: { supported: true, mode: 'json' }, mediaRoot: path.join(dir, 'assets'),
   });
   const adminAudit = createAdminAudit({ filepath: path.join(dir, 'audit.json') });
-  const catalog = createStudioCatalog({ filepath: path.join(dir, 'catalog.json'), adminAudit, mediaRoot: path.join(dir, 'media') });
+  const catalog = createStudioCatalog({ filepath: path.join(dir, 'catalog.json'), adminAudit, mediaRoot: path.join(dir, 'media'), ...options });
   designs.studioCatalog = catalog;
   return { catalog, designs };
 }
@@ -324,6 +324,63 @@ test('Import API checks current Admin and source-draft owner', async t => {
   assert.equal((await good.json()).item.draft.definition.type, 'layout');
 });
 
+
+test('Admin history names actors, shows reasons and changed fields, filters, and restores an old version as a new draft', async t => {
+  const { catalog, designs } = await fixture(t, { actorNames: async ids => new Map(ids.map(id => [id, id === admin.sub ? 'Lan QA' : null])) });
+  const other = { sub: 'qa-admin-2', role: 'admin' };
+  const id = randomUUID();
+  const { design } = await catalog.openSetEditor(admin, id, 'vi', true, 'greeting');
+  await catalog.saveSetDesign(admin, id, { title: 'Lịch sử QA', document: design.document, mutationId: randomUUID(), expectedRevision: 0 });
+  let item = await catalog.save(admin, 'set', id, { expectedRevision: 1, topics: ['birthday'], order: 5 });
+  item = await catalog.command(admin, 'set', id, 'publish', action(item.revision));
+  const publishedRevision = item.revision;
+  item = await catalog.save(admin, 'set', id, { expectedRevision: item.revision, order: 9, topics: ['birthday', 'wedding'] });
+  item = await catalog.save(other, 'set', id, { expectedRevision: item.revision, name: { vi: 'Tên mới', en: 'New name' } });
+
+  const history = await catalog.history(admin, 'set', id);
+  const [renamed, reordered, published] = history.items;
+  assert.deepEqual(history.items.slice(0, 3).map(version => version.action), ['updated', 'updated', 'published']);
+  // Tên người thực hiện (không có tên thì để trống, giao diện hiện mã rút gọn) và lý do lấy từ nhật ký quản trị.
+  assert.deepEqual([renamed.actorId, renamed.actorName, reordered.actorName], [other.sub, null, 'Lan QA']);
+  assert.deepEqual([published.reason, reordered.reason], ['operational_correction', null]);
+  assert.deepEqual(history.actors.map(actor => actor.id).sort(), [admin.sub, other.sub]);
+  assert.equal(history.actions.includes('published'), true);
+  // Thay đổi so với phiên bản liền trước; trường ngắn kèm giá trị cũ và mới.
+  assert.deepEqual(reordered.changes, [
+    { field: 'topics', before: ['birthday'], after: ['birthday', 'wedding'] }, { field: 'order', before: 5, after: 9 }]);
+  assert.deepEqual(renamed.changes.map(change => change.field), ['name']);
+  assert.deepEqual(renamed.changes[0].after, { vi: 'Tên mới', en: 'New name' });
+  assert.equal(history.items.at(-1).changes, null);
+  assert.deepEqual((await catalog.history(admin, 'set', id, { action: 'published' })).items.map(version => version.revision), [publishedRevision]);
+  assert.deepEqual((await catalog.history(admin, 'set', id, { actor: other.sub })).items.map(version => version.revision), [item.revision]);
+  for (const filters of [{ action: 'deleted' }, { actor: 'có dấu' }, { page: '0' }])
+    await assert.rejects(catalog.history(admin, 'set', id, filters), { status: 400 });
+
+  // Khôi phục phiên bản 2: thành bản nháp mới, bản đang công bố giữ nguyên.
+  const restored = await catalog.revert(admin, 'set', id, '2', { expectedRevision: item.revision });
+  assert.equal(restored.revision, item.revision + 1);
+  assert.deepEqual([restored.draft.order, restored.draft.topics, restored.draft.name], [5, ['birthday'], reordered.content.name]);
+  assert.deepEqual([restored.status, restored.publishedRevision], ['published', publishedRevision]);
+  assert.equal((await catalog.history(admin, 'set', id)).items[0].action, 'reverted');
+  await assert.rejects(catalog.revert(admin, 'set', id, '2', { expectedRevision: item.revision }), { status: 409 });
+  await assert.rejects(catalog.revert(admin, 'set', id, String(restored.revision), { expectedRevision: restored.revision }), { status: 409 });
+  await assert.rejects(catalog.revert(admin, 'set', id, '99', { expectedRevision: restored.revision }), { status: 404 });
+  for (const [revision, input] of [['abc', { expectedRevision: restored.revision }], ['2', { expectedRevision: restored.revision, reason: 'x' }]])
+    await assert.rejects(catalog.revert(admin, 'set', id, revision, input), { status: 422 });
+  await assert.rejects(catalog.revert(sender, 'set', id, '2', { expectedRevision: restored.revision }), { status: 403 });
+
+  // Qua HTTP: route khôi phục không bị route lệnh /:kind/:id/:action chiếm.
+  const router = new Router();
+  registerStudioCatalogRoutes(router, { catalog, designs, resolveUser: () => admin });
+  const server = router.listen(0);
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  await once(server, 'listening');
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/admin/studio-catalog/set/${id}/history/3/revert`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ expectedRevision: restored.revision }),
+  });
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).item.revision, restored.revision + 1);
+});
 
 test('Template package import and export routes are gone', async t => {
   const { catalog, designs } = await fixture(t);

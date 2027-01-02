@@ -55,6 +55,12 @@ export function registerStudioCatalogRoutes(router, { catalog, resolveUser, desi
     sendJson(res, 200, await catalog.detail(await resolveUser(req), params.kind, params.id)));
   router.on('GET', prefix + '/:kind/:id/history', async ({ req, res, params, url }) =>
     sendJson(res, 200, await catalog.history(await resolveUser(req), params.kind, params.id, Object.fromEntries(url.searchParams))));
+  // Khôi phục phiên bản cũ thành bản nháp mới (quyền sửa nội dung, không xuất bản).
+  router.on('POST', prefix + '/:kind/:id/history/:revision/revert', async ({ req, res, params }) => {
+    const actor = requireAdminPermission(await resolveUser(req), 'content');
+    const input = await parseJson(req, 4_000);
+    sendJson(res, 200, { item: await catalog.revert(actor, params.kind, params.id, params.revision, input) });
+  });
   // Thao tác hàng loạt (xuất bản, ẩn, hiện lại); đăng ký trước các route /:kind/:id để "bulk" không bị hiểu là một loại.
   router.on('POST', prefix + '/bulk/:kind/:action', async ({ req, res, params }) => {
     const actor = requireAdminPermission(await resolveUser(req), 'publish');

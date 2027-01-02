@@ -17,9 +17,20 @@ import { createSetAssets } from './set-assets.mjs';
 import { hash } from '../designs/document-hash.mjs';
 import { uuid } from '../designs/errors.mjs';
 import { JsonStudioCatalog, MySqlStudioCatalog, studioCatalogMigration } from './repositories.mjs';
-import { CATALOG_KINDS, CATALOG_RESOURCE_TYPES, catalogError, catalogKey, catalogKindHasPrice, catalogListOptions, draftContent, requireCatalogBulk, requireCatalogBulkCollection, requireCatalogCommand, requireCatalogRevision } from './validation.mjs';
+import { CATALOG_KINDS, CATALOG_RESOURCE_TYPES, catalogError, catalogKey, catalogKindHasPrice, catalogHistoryOptions, catalogListOptions, draftContent, requireCatalogBulk, requireCatalogBulkCollection, requireCatalogCommand, requireCatalogRevert, requireCatalogRevision } from './validation.mjs';
 
 const actions = Object.freeze({ publish: 'published', hide: 'hidden', restore: 'restored' });
+// "Xem thay đổi" trong lịch sử: so từng trường với phiên bản liền trước. Trường ngắn gửi kèm giá trị cũ/mới;
+// thiết kế, ảnh bìa, âm thanh, mô tả, bản quyền chỉ báo là đã đổi.
+const historyFields = ['name', 'description', 'topics', 'mode', 'order', 'priceVnd', 'collections', 'placements', 'resourceType',
+  'definition', 'cover', 'audioSample', 'rights'];
+const historyValues = new Set(['name', 'topics', 'mode', 'order', 'priceVnd', 'collections', 'placements']);
+const stableJson = value => JSON.stringify(value ?? null);
+function contentChanges(before, after) {
+  if (!before) return null;
+  return historyFields.filter(field => stableJson(before[field]) !== stableJson(after?.[field])).map(field =>
+    historyValues.has(field) ? { field, before: before[field] ?? null, after: after?.[field] ?? null } : { field });
+}
 const groupNames = { set: 'sets', sticker: 'stickers', topic: 'topics', resource: 'resources' };
 const statusOf = item => item.publishedRevision == null ? 'draft' : item.visible ? 'published' : 'hidden';
 const adminContent = (kind, content) => content && catalogKindHasPrice(kind)
@@ -102,6 +113,8 @@ function nameOrder(sort, locale) {
 export function createStudioCatalog({
   mode = 'json', mysqlClient, adminAudit = createAdminAudit({ mode, mysqlClient }),
   filepath = dataPath('designs', 'studio-catalog.json'), mediaRoot = dataPath('designs', 'studio-catalog-media'), now = Date.now,
+  // Tên hiển thị của admin theo mã tài khoản (chỉ tên, không email) cho cột Người thực hiện.
+  actorNames = async () => new Map(),
 } = {}) {
   if (!['json', 'mysql'].includes(mode) || (mode === 'mysql' && !mysqlClient))
     throw new TypeError('Invalid Studio catalog storage');
@@ -182,6 +195,28 @@ export function createStudioCatalog({
       if (tx.connection) await adminAudit.record(input, { connection: tx.connection });
       return adminView(next);
     });
+  }
+
+  // Lý do của từng phiên bản nằm ở nhật ký quản trị (cùng mục, cùng số phiên bản sau thao tác).
+  // Chỉ đọc khoảng thời gian của trang đang xem; nhật ký ghi sau phiên bản vài mili giây nên nới thêm một phút.
+  async function versionReasons(kind, id, items) {
+    const reasons = new Map();
+    const stamps = items.map(entry => entry.at).filter(Boolean).sort();
+    if (!stamps.length) return reasons;
+    const to = new Date(Date.parse(stamps.at(-1)) + 60_000).toISOString();
+    try {
+      for (let page = 1; page <= 20; page += 1) {
+        const result = await adminAudit.query({ targetType: 'studio_' + kind, targetId: id, from: stamps[0], to, page: String(page) });
+        for (const event of result.items) {
+          const revision = event.after?.revision;
+          if (event.reason && Number.isSafeInteger(revision) && !reasons.has(revision)) reasons.set(revision, event.reason);
+        }
+        if (page >= result.pagination.totalPages) break;
+      }
+    } catch {
+      // Nhật ký chưa sẵn sàng: lịch sử vẫn hiện, chỉ thiếu lý do.
+    }
+    return reasons;
   }
 
   async function publishedVersion(kind, id, revision) {
@@ -358,16 +393,47 @@ export function createStudioCatalog({
       if (!item) throw notFound();
       return { item: adminView(item), storage: storage() };
     },
+    // Lịch sử phiên bản: mới nhất trước, kèm tên người thực hiện, lý do (từ nhật ký quản trị) và các trường đã đổi.
     async history(actor, kind, id, filters) {
       requireAdminPermission(actor, 'content');
-      const query = catalogListOptions(filters);
+      const query = catalogHistoryOptions(filters);
       const key = catalogKey(kind, id);
       if (!(await get(kind, id))) throw notFound();
       const saved = available ? await repository.versions(kind, id) : [];
       const seed = baseline.get(key);
-      const versions = !saved.length && seed ? [seedVersion(seed)] : saved;
-      const items = versions.map(entry => ({ ...entry, content: adminContent(kind, repairSeedCopy({ kind, id }, entry.content)) }));
-      return pageStudioItems(items, { page: query.page, terms: [] });
+      const versions = (!saved.length && seed ? [seedVersion(seed)] : saved)
+        .map(entry => ({ ...entry, content: adminContent(kind, repairSeedCopy({ kind, id }, entry.content)) }));
+      // So với phiên bản liền trước trên toàn bộ lịch sử, không theo bộ lọc.
+      const changed = versions.map((entry, index) => ({ ...entry, changes: contentChanges(versions[index + 1]?.content, entry.content) }));
+      const matches = changed.filter(entry => (!query.action || entry.action === query.action) && (!query.actor || entry.actorId === query.actor));
+      const page = pageStudioItems(matches, { page: query.page, terms: [] });
+      const actorIds = [...new Set(versions.map(entry => entry.actorId).filter(Boolean))];
+      const names = await actorNames(actorIds).catch(() => new Map());
+      const reasons = await versionReasons(kind, id, page.items);
+      return {
+        items: page.items.map(entry => ({ ...entry, actorName: names.get(entry.actorId) ?? null, reason: reasons.get(entry.revision) ?? null })),
+        pagination: page.pagination,
+        actors: actorIds.map(actorId => ({ id: actorId, name: names.get(actorId) ?? null })),
+        actions: [...new Set(versions.map(entry => entry.action))],
+      };
+    },
+    // Khôi phục một phiên bản cũ: nội dung phiên bản đó thành bản nháp mới; bản đang công bố giữ nguyên tới khi Xuất bản.
+    async revert(actor, kind, id, revisionParam, input) {
+      requireAdminPermission(actor, 'content');
+      const { expectedRevision, revision } = requireCatalogRevert(input, revisionParam);
+      const key = catalogKey(kind, id);
+      const saved = available ? await repository.version(kind, id, revision) : null;
+      const seed = baseline.get(key);
+      const source = saved ?? (revision === 1 && seed ? seedVersion(seed) : null);
+      if (!source?.content) throw notFound();
+      return mutate(actor, kind, id, expectedRevision, current => {
+        if (!current) throw notFound();
+        if (revision >= current.revision) throw catalogError(409, 'STUDIO_CATALOG_REVISION_CONFLICT');
+        const { editorMutation: _mutation, ...content } = repairSeedCopy({ kind, id }, source.content);
+        // Loại tài nguyên không đổi được sau khi tạo.
+        const draft = kind === 'resource' ? { ...content, resourceType: current.draft.resourceType } : content;
+        return { patch: { draft }, action: 'reverted', reason: null };
+      });
     },
     async save(actor, kind, id, input, internal = {}) {
       requireAdminPermission(actor, 'content');

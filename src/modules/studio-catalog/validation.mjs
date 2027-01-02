@@ -174,6 +174,25 @@ export function catalogListOptions({ kind, status, resourceType, pricing = '', p
     topic, mode, collection, pending: pending === '1' };
 }
 
+// Lịch sử phiên bản: lọc theo hành động và người thực hiện (mã tài khoản như trong nhật ký quản trị).
+export const CATALOG_HISTORY_ACTIONS = Object.freeze(['seed', 'created', 'updated', 'published', 'hidden', 'restored', 'reverted']);
+const actorPattern = /^[a-zA-Z0-9][a-zA-Z0-9:_-]{0,99}$/;
+
+export function catalogHistoryOptions({ page = 1, action = '', actor = '' } = {}) {
+  if (!/^[1-9]\d*$/.test(page) || !Number.isSafeInteger(Number(page)) ||
+      (action !== '' && !CATALOG_HISTORY_ACTIONS.includes(action)) || (actor !== '' && !actorPattern.test(actor)))
+    throw catalogError(400, 'STUDIO_CATALOG_INVALID_FILTER');
+  return { page: Number(page), action, actor };
+}
+
+// Khôi phục một phiên bản cũ thành bản nháp mới: chỉ cần số phiên bản hiện tại (chống ghi đè) và phiên bản muốn lấy lại.
+export function requireCatalogRevert(input, revision) {
+  const target = Number(revision);
+  assertValid(allowedKeys(['expectedRevision'])(input) && /^[1-9]\d*$/.test(String(revision)) && validRevision(target),
+    'STUDIO_CATALOG_INVALID_REVISION');
+  return { expectedRevision: requireCatalogRevision(input.expectedRevision), revision: target };
+}
+
 export function folded(value) {
   return value.normalize('NFD').replace(/\p{M}/gu, '').replace(/[đĐ]/g, 'd').toLocaleLowerCase('vi-VN').trim();
 }

@@ -272,8 +272,38 @@ export async function runAdminStudioBrowser(base, cookie) {
     assert.equal(await detail.locator('[data-catalog-preview]').getAttribute('data-preview-mode'), 'mobile');
     if (process.env.BROWSER_ARTIFACT_DIR)
       await page.screenshot({ path: path.join(process.env.BROWSER_ARTIFACT_DIR, 'admin-catalog-detail.png') });
+    // Lịch sử phiên bản: bảng có người thực hiện, lọc theo hành động, xem thay đổi, khôi phục bản cũ thành bản nháp mới.
+    const saved = (await (await page.request.get(itemUrl)).json()).item;
     await detailTab('history').click();
-    await detail.locator('[data-catalog-history] li').first().waitFor();
+    const history = detail.locator('[data-catalog-history]');
+    const historyRows = history.locator('tr[data-history-row]');
+    await historyRows.first().waitFor();
+    assert.equal(await historyRows.first().locator('.catalog-history-badge').first().textContent(), 'Hiện tại');
+    assert.equal(await historyRows.first().getAttribute('data-history-row'), String(saved.revision));
+    const showChanges = historyRows.first().locator('[data-history-diff]');
+    await showChanges.click();
+    assert.equal(await showChanges.getAttribute('aria-expanded'), 'true');
+    await history.locator(`#catalog-history-diff-${saved.revision}`).getByText('Chủ đề', { exact: true }).waitFor();
+    const historyFilter = detail.locator('[data-catalog-history-filter]');
+    await historyFilter.locator('[name="action"]').selectOption('hidden');
+    await page.waitForFunction(() => [...globalThis.document.querySelectorAll('[data-catalog-history] .catalog-history-action')]
+      .every((node) => node.dataset.action === 'hidden'));
+    await history.locator('.catalog-history-action[data-action="hidden"]').first().waitFor();
+    await historyFilter.locator('[name="action"]').selectOption('');
+    await historyRows.nth(1).waitFor();
+    const older = historyRows.nth(1);
+    const olderRevision = Number(await older.getAttribute('data-history-row'));
+    await older.locator('[data-history-revert]').click();
+    const revertDialog = page.locator('dialog[data-catalog-revert-dialog][open]');
+    await revertDialog.getByText(`Khôi phục phiên bản ${olderRevision}?`).waitFor();
+    await revertDialog.locator('[type=submit]').click();
+    await detailBar.getByText(`Đã khôi phục phiên bản ${olderRevision}`, { exact: false }).waitFor();
+    assert.equal(await detailTab('history').getAttribute('aria-selected'), 'true');
+    const reverted = (await (await page.request.get(itemUrl)).json()).item;
+    assert.equal(reverted.revision, saved.revision + 1);
+    assert.equal(reverted.publishedRevision, saved.publishedRevision, 'Khôi phục không tự xuất bản');
+    assert.equal(reverted.draft.topics.includes('christmas'), false);
+    await history.locator('.catalog-history-action[data-action="reverted"]').first().waitFor();
     await page.locator('[data-catalog-back]').click();
     await listReady();
     await rowOf(setId).waitFor();

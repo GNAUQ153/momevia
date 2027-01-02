@@ -1039,7 +1039,7 @@
 }
 
 @container (min-width: 56rem) {
-  .catalog-detail-layout[data-has-preview='true'] {
+  .catalog-detail-layout[data-has-preview='true']:not([data-tab='history']) {
     grid-template-columns: minmax(0, 1.5fr) minmax(18rem, 1fr);
   }
 
@@ -1069,5 +1069,224 @@
 
   .catalog-topic-add {
     max-width: none;
+  }
+}
+
+/* Lịch sử phiên bản: bộ lọc, bảng, nhãn hành động theo màu, hàng "Xem thay đổi". */
+.catalog-history-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-block-end: 0.75rem;
+}
+
+.catalog-history-filter .field {
+  min-width: min(100%, 13rem);
+}
+
+.catalog-history-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.catalog-history-table th {
+  padding: 0.5rem 0.625rem;
+  background: var(--catalog-head);
+  color: var(--catalog-muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: start;
+  text-transform: uppercase;
+}
+
+.catalog-history-table td {
+  padding: 0.5rem 0.625rem;
+  border-top: 1px solid var(--catalog-line);
+  vertical-align: middle;
+}
+
+.catalog-history-table code {
+  font-size: 0.8125rem;
+}
+
+.catalog-history-time,
+.catalog-history-badge {
+  white-space: nowrap;
+}
+
+.catalog-detail-layout[data-tab='history'] > .catalog-detail-preview {
+  display: none;
+}
+
+.catalog-history-badge {
+  display: inline-block;
+  margin-inline-start: 0.375rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: var(--catalog-head);
+  color: var(--catalog-accent);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.catalog-history-badge--live {
+  background: color-mix(in srgb, #1f7a45 14%, transparent);
+  color: #1f7a45;
+}
+
+.catalog-history-action {
+  --tone: var(--catalog-accent);
+  display: inline-block;
+  padding: 0.125rem 0.55rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  color: var(--tone);
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.catalog-history-action[data-action='published'] {
+  --tone: #1f7a45;
+}
+
+.catalog-history-action[data-action='hidden'] {
+  --tone: #6b6470;
+}
+
+.catalog-history-action[data-action='restored'] {
+  --tone: #1d5f9e;
+}
+
+.catalog-history-action[data-action='reverted'] {
+  --tone: #a4570a;
+}
+
+.catalog-history-action[data-action='updated'] {
+  --tone: #5c4a8a;
+}
+
+.catalog-history-action[data-action='seed'] {
+  --tone: var(--catalog-muted);
+}
+
+html[data-color-mode='dark'] .catalog-history-action[data-action='published'],
+html[data-color-mode='dark'] .catalog-history-badge--live {
+  --tone: #6fd39a;
+  color: #6fd39a;
+}
+
+html[data-color-mode='dark'] .catalog-history-action[data-action='hidden'] {
+  --tone: #bdb5c2;
+}
+
+html[data-color-mode='dark'] .catalog-history-action[data-action='restored'] {
+  --tone: #8cc1f5;
+}
+
+html[data-color-mode='dark'] .catalog-history-action[data-action='reverted'] {
+  --tone: #f0b46a;
+}
+
+html[data-color-mode='dark'] .catalog-history-action[data-action='updated'] {
+  --tone: #cdbcf2;
+}
+
+.catalog-history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.375rem;
+}
+
+.admin-workspace .catalog-history-actions .btn {
+  --control-height: 2rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.6rem;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.catalog-history-diff > td {
+  border-top: 0;
+  border-bottom: 1px solid var(--catalog-line);
+  background: var(--catalog-head);
+}
+
+.catalog-history-diff[hidden] {
+  display: none;
+}
+
+.catalog-history-diff p {
+  margin: 0;
+  color: var(--catalog-muted);
+}
+
+.catalog-history-changes {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.catalog-history-changes li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+}
+
+.catalog-history .admin-pager {
+  margin-block-start: 0.75rem;
+}
+
+/* Màn hẹp: mỗi phiên bản là một thẻ, nhãn cột hiện trước giá trị. */
+@container (max-width: 43rem) {
+  .catalog-history-table,
+  .catalog-history-table tbody,
+  .catalog-history-table tr,
+  .catalog-history-table td {
+    display: block;
+  }
+
+  .catalog-history-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .catalog-history-table tr[data-history-row] {
+    margin-block-start: 0.625rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--catalog-line);
+    border-radius: var(--radius-sm);
+  }
+
+  .catalog-history-table td {
+    padding: 0.25rem 0;
+    border-top: 0;
+  }
+
+  .catalog-history-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--catalog-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+
+  .catalog-history-actions {
+    justify-content: flex-start;
+    padding-block-start: 0.5rem;
+  }
+
+  .catalog-history-diff > td {
+    padding: 0.5rem 0.75rem;
+    border-radius: 0 0 var(--radius-sm) var(--radius-sm);
   }
 }

@@ -381,7 +381,7 @@ function editMarkup(kind, item, { canWrite, canPublish, tab }) {
   const rights = kind === 'resource' || kind === 'sticker' ? `<fieldset class="catalog-rights-field"><legend>${label('rights')}</legend>${rightsFields(current.rights)}</fieldset>` : '';
   const media = kind === 'set' ? setOperations : kind === 'sticker' ? stickerOperations : resourceOperations;
   return `<section class="finance-panel admin-detail-panel catalog-detail">${detailHead(item)}
-    <div class="catalog-detail-layout" data-has-preview="${previewable(kind, item)}">
+    <div class="catalog-detail-layout" data-has-preview="${previewable(kind, item)}" data-tab="${active}">
       <div class="catalog-detail-main">
         <div class="catalog-detail-tabs" role="tablist" ${attr('aria-label', link('detailSections'))}>${tabs.map(tabButton).join('')}</div>
         <form id="catalog-edit-form" data-catalog-edit novalidate>
@@ -391,7 +391,11 @@ function editMarkup(kind, item, { canWrite, canPublish, tab }) {
           </fieldset>
         </form>
         ${tabs.includes('media') ? panel('media', media(item)) : ''}
-        ${tabs.includes('history') ? panel('history', `<div data-catalog-history aria-live="polite"></div>`) : ''}
+        ${tabs.includes('history') ? panel('history', `<form class="catalog-history-filter" data-catalog-history-filter>
+          <label class="field"><span>${label('historyAction')}</span>${selectMarkup({ name: 'action' }, option('', text('admin.accounts.all'), ''))}</label>
+          <label class="field"><span>${label('historyActor')}</span>${selectMarkup({ name: 'actor' }, option('', text('admin.accounts.all'), ''))}</label>
+        </form>
+        <div class="catalog-history" data-catalog-history aria-live="polite"></div>`) : ''}
       </div>
       ${previewable(kind, item) ? previewMarkup(kind, item) : ''}
     </div>
@@ -432,15 +436,74 @@ function asDataUrl(file) {
   });
 }
 
-function historyMarkup(result, page, kind) {
-  return `<ol>${result.items.map(version =>
-    `<li>${label('revision')} ${version.revision} · ${label('event.' + version.action)} ·
-      ${version.action === 'seed' ? label('builtIn') : date(version.at)}${version.actorId ? ' · ' + e(version.actorId) : ''}
-      ${canPrice(kind) && version.content ? ` · ${catalogPrice(version.content.priceVnd)}` : ''}</li>`).join('')}</ol>
-    ${result.pagination.totalPages > 1 ? `<nav class="pagination" ${attr('aria-label', 'designSets.pagination.label')}>
-    <button class="btn btn--outline" type="button" data-history-page="${page - 1}" ${page === 1 ? 'disabled' : ''}>${text('catalog.pagination.prev')}</button>
-    <button class="btn btn--outline" type="button" data-history-page="${page + 1}" ${page === result.pagination.totalPages ? 'disabled' : ''}>${text('catalog.pagination.next')}</button>
-    </nav>` : ''}`;
+// Lịch sử phiên bản: bảng phiên bản, hành động (nhãn màu), người thực hiện, thời gian, lý do; mỗi hàng xem được
+// các trường đã đổi so với phiên bản trước và khôi phục thành bản nháp mới.
+const historyFieldLabels = {
+  name: () => label('historyFieldName'), description: () => label('historyFieldDescription'), topics: () => label('topicFilter'),
+  mode: () => text('catalog.cardType.label'), order: () => label('order'), priceVnd: () => label('price'),
+  collections: () => text('admin.studioCatalog.collection.legend'), placements: () => label('placements'),
+  resourceType: () => label('resourceType'), definition: () => label('historyFieldDesign'), cover: () => label('cover'),
+  audioSample: () => label('historyFieldAudio'), rights: () => label('rights'),
+};
+const actorLabel = version => version.actorName ? e(version.actorName)
+  : version.actorId ? `<code title="${e(version.actorId)}">${e(uuidId.test(version.actorId) ? version.actorId.slice(0, 8) + '…' : version.actorId)}</code>`
+    : label('builtIn');
+
+function historyValue(field, value, topicName) {
+  const empty = () => label('historyNone');
+  if (field === 'name') return localized(value) ? e(localized(value)) : empty();
+  if (field === 'topics') return value?.length ? value.map(id => e(topicName(id))).join(', ') : empty();
+  if (field === 'mode') return value ? text('shell.nav.exploreMenu.' + value) : empty();
+  if (field === 'priceVnd') return catalogPrice(value);
+  if (field === 'collections') return value?.includes('tet') ? text('admin.studioCatalog.collection.tet') : empty();
+  if (field === 'placements') return value?.length ? value.map(place => label('place.' + place)).join(', ') : empty();
+  return value == null ? empty() : e(String(value));
+}
+
+function changesMarkup(version, topicName) {
+  if (version.changes == null) return `<p>${label('historyFirst')}</p>`;
+  if (!version.changes.length) return `<p>${label('historyNoChanges')}</p>`;
+  return `<ul class="catalog-history-changes">${version.changes.map(change => `<li><strong>${historyFieldLabels[change.field]?.() ?? e(change.field)}</strong>${
+    Object.hasOwn(change, 'after') ? `<span>${historyValue(change.field, change.before, topicName)}</span><span aria-hidden="true">→</span><span>${
+      historyValue(change.field, change.after, topicName)}</span>` : `<span>${label('historyChanged')}</span>`}</li>`).join('')}</ul>`;
+}
+
+function historyMarkup(result, { item, canWrite, topicName }) {
+  if (!result.items.length) return `<p role="status">${label('historyEmpty')}</p>`;
+  const cell = (key, body, className = '') => `<td data-label="${e(t(link(key)))}"${className ? ` class="${className}"` : ''}>${body}</td>`;
+  const rows = result.items.map(version => {
+    const badges = [version.revision === item.revision ? `<span class="catalog-history-badge">${label('historyCurrent')}</span>` : '',
+      version.revision === item.publishedRevision ? `<span class="catalog-history-badge catalog-history-badge--live">${label('historyLive')}</span>` : ''].join('');
+    const diff = 'catalog-history-diff-' + version.revision;
+    return `<tr data-history-row="${version.revision}">
+      ${cell('historyRevision', `<strong>${version.revision}</strong>${badges}`)}
+      ${cell('historyAction', `<span class="catalog-history-action" data-action="${e(version.action)}">${label('event.' + version.action)}</span>`)}
+      ${cell('historyActor', actorLabel(version))}
+      ${cell('historyTime', version.action === 'seed' ? '–' : `<time datetime="${e(version.at)}">${date(version.at)}</time>`, 'catalog-history-time')}
+      ${cell('historyReason', version.reason ? label('reason.' + version.reason) : '–')}
+      <td class="catalog-history-actions"><button class="btn btn--outline" type="button" data-history-diff="${version.revision}"
+        aria-expanded="false" aria-controls="${diff}">${label('historyShowChanges')}</button>${canWrite && version.revision < item.revision
+        ? `<button class="btn btn--outline" type="button" data-history-revert="${version.revision}">${label('historyRevert')}</button>` : ''}</td>
+    </tr>
+    <tr class="catalog-history-diff" id="${diff}" hidden><td colspan="6">${changesMarkup(version, topicName)}</td></tr>`;
+  }).join('');
+  return `<table class="catalog-history-table">
+    <caption class="visually-hidden">${label('history')}</caption>
+    <thead><tr>${['historyRevision', 'historyAction', 'historyActor', 'historyTime', 'historyReason'].map(key => `<th scope="col">${label(key)}</th>`).join('')}
+      <th scope="col"><span class="visually-hidden">${text('admin.accounts.action')}</span></th></tr></thead>
+    <tbody>${rows}</tbody>
+  </table>
+  ${tablePager(result.pagination, { pageAttribute: 'data-history-page', jumpAttribute: 'data-history-jump' })}`;
+}
+
+// Bộ lọc lịch sử: hành động và người thực hiện có trong lịch sử của mục.
+function historyFilterOptions(form, result) {
+  const { action, actor } = form.elements;
+  const keep = { action: action.value, actor: actor.value };
+  action.innerHTML = option('', text('admin.accounts.all'), keep.action) +
+    result.actions.map(value => option(value, label('event.' + value), keep.action)).join('');
+  actor.innerHTML = option('', text('admin.accounts.all'), keep.actor) +
+    result.actors.map(person => option(person.id, person.name ? e(person.name) : e(uuidId.test(person.id) ? person.id.slice(0, 8) + '…' : person.id), keep.actor)).join('');
 }
 
 export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'set' }) {
@@ -522,6 +585,18 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
         <div data-catalog-command-error aria-live="polite"></div>
       </form>
     </dialog>
+    <dialog class="catalog-command-dialog" aria-labelledby="catalog-revert-title" data-catalog-revert-dialog>
+      <form data-catalog-revert-form>
+        <h2 id="catalog-revert-title"></h2>
+        <p data-catalog-revert-lead></p>
+        <p class="catalog-command-dialog__note" data-catalog-revert-note hidden>${label('revertDiscard')}</p>
+        <div class="catalog-entry-actions">
+          <button class="btn btn--outline" type="button" data-catalog-revert-cancel>${text('common.actions.close')}</button>
+          <button class="btn btn--dark" type="submit">${label('historyRevert')}</button>
+        </div>
+        <div data-catalog-revert-error aria-live="polite"></div>
+      </form>
+    </dialog>
     <dialog class="catalog-command-dialog catalog-bulk-dialog" aria-labelledby="catalog-bulk-title" data-catalog-bulk-dialog>
       <form data-catalog-bulk-form>
         <h2 id="catalog-bulk-title"></h2>
@@ -573,6 +648,12 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
   const confirm = command.querySelector('[type=submit]');
   const cancel = command.querySelector('[data-catalog-command-cancel]');
   const commandError = command.querySelector('[data-catalog-command-error]');
+  const revertDialog = main.querySelector('[data-catalog-revert-dialog]');
+  const revertForm = revertDialog.querySelector('form');
+  const revertConfirm = revertForm.querySelector('[type=submit]');
+  const revertCancel = revertForm.querySelector('[data-catalog-revert-cancel]');
+  const revertError = revertForm.querySelector('[data-catalog-revert-error]');
+  let revertState = null, revertPending = false;
   const kindValue = () => filters.elements.kind.value;
   // Lỗi từ máy chủ mang khóa câu báo (để đổi ngôn ngữ tại chỗ); lỗi tại trình duyệt là chuỗi thường.
   const failure = error => {
@@ -761,6 +842,9 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       other.tabIndex = selected ? 0 : -1;
     }
     for (const node of detail.querySelectorAll('[data-catalog-detail-panel]')) node.hidden = node.dataset.catalogDetailPanel !== name;
+    // Tab Lịch sử dùng cả bề ngang (bảng nhiều cột), không cần khung xem trước.
+    const layout = detail.querySelector('.catalog-detail-layout');
+    if (layout) layout.dataset.tab = name;
     if (focus) tab.focus();
     if (name === 'history') historyLoader?.();
   }
@@ -893,20 +977,43 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
     }
     const history = detail.querySelector('[data-catalog-history]');
     if (!history) return;
+    const historyFilter = detail.querySelector('[data-catalog-history-filter]');
+    let historyRequest = null;
     async function loadHistory(page = 1) {
+      historyRequest?.abort();
+      const request = historyRequest = new AbortController();
+      const signal = AbortSignal.any([active.signal, request.signal]);
+      const params = new URLSearchParams({ page });
+      for (const [key, value] of new FormData(historyFilter)) if (value) params.set(key, value);
       history.setAttribute('aria-busy', 'true');
       try {
-        const result = await api.get(itemPath(kind, item.id) + '/history?page=' + page, { signal: active.signal });
-        if (!active.signal.aborted) history.innerHTML = historyMarkup(result, result.pagination.page, kind);
+        const result = await api.get(itemPath(kind, item.id) + '/history?' + params, { signal });
+        if (signal.aborted) return;
+        historyFilterOptions(historyFilter, result);
+        history.innerHTML = historyMarkup(result, { item, canWrite, topicName });
       } catch (error) {
-        if (!active.signal.aborted) history.innerHTML = failure(error);
+        if (!signal.aborted) history.innerHTML = failure(error);
       } finally {
-        if (!active.signal.aborted) history.removeAttribute('aria-busy');
+        if (!signal.aborted) history.removeAttribute('aria-busy');
       }
     }
+    historyFilter.addEventListener('change', () => void loadHistory(1), { signal: active.signal });
     history.addEventListener('click', event => {
-      const button = event.target.closest('[data-history-page]');
-      if (button) void loadHistory(Number(button.dataset.historyPage));
+      const button = event.target.closest('button');
+      if (button?.dataset.historyPage) void loadHistory(Number(button.dataset.historyPage));
+      else if (button?.dataset.historyDiff) {
+        // Xem thay đổi: mở hàng chi tiết ngay dưới phiên bản.
+        const open = button.getAttribute('aria-expanded') !== 'true';
+        button.setAttribute('aria-expanded', String(open));
+        history.querySelector('#' + button.getAttribute('aria-controls')).hidden = !open;
+      } else if (button?.dataset.historyRevert) openRevert(item, Number(button.dataset.historyRevert), button);
+    }, { signal: active.signal });
+    history.addEventListener('submit', event => {
+      const form = event.target.closest('[data-history-jump]');
+      if (!form) return;
+      event.preventDefault();
+      const target = Number(form.elements.page.value);
+      if (Number.isInteger(target) && target >= 1) void loadHistory(Math.min(target, Number(form.elements.page.max) || target));
     }, { signal: active.signal });
     // Lịch sử chỉ nạp khi mở tab Lịch sử.
     historyLoader = () => {
@@ -1058,6 +1165,56 @@ export function mountAdminStudioCatalog(main, { api, navigate, initialKind = 'se
       } else commandError.innerHTML = failure(error);
     } finally {
       actionPending = confirm.disabled = cancel.disabled = false;
+    }
+  }, { signal: life.signal });
+
+  // Khôi phục một phiên bản cũ thành bản nháp mới (không xuất bản). Thay đổi chưa lưu trên trang sẽ bị bỏ.
+  function openRevert(item, revision, trigger) {
+    if (!canWrite || revertDialog.open) return;
+    revertState = { item, revision, trigger };
+    revertForm.querySelector('h2').innerHTML = label('revertTitle', { revision });
+    revertForm.querySelector('[data-catalog-revert-lead]').innerHTML = label('revertLead', { revision });
+    revertForm.querySelector('[data-catalog-revert-note]').hidden = !isDirty();
+    revertError.replaceChildren();
+    revertDialog.showModal();
+    revertConfirm.focus();
+  }
+  revertCancel.addEventListener('click', () => revertDialog.close(), { signal: life.signal });
+  revertDialog.addEventListener('cancel', event => {
+    if (revertPending) event.preventDefault();
+  }, { signal: life.signal });
+  revertDialog.addEventListener('close', () => {
+    const trigger = revertState?.trigger;
+    revertState = null;
+    if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+  }, { signal: life.signal });
+  revertForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (!revertState || revertPending) return;
+    const { item, revision } = revertState;
+    const active = selection;
+    revertPending = revertConfirm.disabled = revertCancel.disabled = true;
+    revertError.replaceChildren();
+    try {
+      const { item: updated } = await api.post(itemPath(item.kind, item.id) + '/history/' + revision + '/revert',
+        { expectedRevision: item.revision }, { signal: active.signal });
+      if (active.signal.aborted) return;
+      revertPending = false;
+      revertState.trigger = null;
+      revertDialog.close();
+      await Promise.all([show(updated.kind, updated, 'history'), load(currentPage)]);
+      if (selectedItem !== updated) return;
+      detail.querySelector('[data-catalog-edit-status]').innerHTML = label('revertDone', { revision });
+      detail.querySelector('[data-catalog-detail-tab="history"]')?.focus({ preventScroll: true });
+    } catch (error) {
+      if (active.signal.aborted) return;
+      if (error.status === 409) {
+        revertPending = false;
+        revertDialog.close();
+        detail.querySelector('[data-catalog-edit-status]').innerHTML = failure(error);
+      } else revertError.innerHTML = failure(error);
+    } finally {
+      revertPending = revertConfirm.disabled = revertCancel.disabled = false;
     }
   }, { signal: life.signal });
 

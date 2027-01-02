@@ -147,7 +147,11 @@ async function assembleHttpApp(
         return identity.service.users.get((await resolveUser(req)).sub);
       },
     }) ?? {};
-  const studioCatalog = createStudioCatalog({ mode: designs.profile.mode, mysqlClient, adminAudit });
+  const studioCatalog = createStudioCatalog({
+    mode: designs.profile.mode, mysqlClient, adminAudit,
+    // Lịch sử Danh mục hiện tên admin (không email) thay cho mã tài khoản.
+    actorNames: async ids => new Map(await Promise.all(ids.map(async id => [id, (await identity.service.users.get(id))?.name ?? null]))),
+  });
   if ((await studioCatalog.ready()).available) await studioCatalog.seed();
   designs.service.studioCatalog = studioCatalog;
   registerStudioCatalogRoutes(designs.router, { catalog: studioCatalog, designs: designs.service, resolveUser });

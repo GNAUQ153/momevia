@@ -29,7 +29,7 @@ const actionLabels = {
   'account.unlocked': 'admin.accounts.unlock', 'account.sessions_revoked': 'admin.accounts.revoke',
   'catalog.created': 'admin.studioCatalog.event.created', 'catalog.updated': 'admin.studioCatalog.event.updated',
   'catalog.published': 'admin.studioCatalog.event.published', 'catalog.hidden': 'admin.studioCatalog.event.hidden',
-  'catalog.restored': 'admin.studioCatalog.event.restored',
+  'catalog.restored': 'admin.studioCatalog.event.restored', 'catalog.reverted': 'admin.studioCatalog.event.reverted',
   'featured.created': 'admin.featured.new', 'featured.updated': 'admin.featured.edit',
   'gift.moderation_blocked': 'admin.workflow.moderation.blockedEvent',
   'gift.moderation_restored': 'admin.workflow.moderation.restoredEvent',

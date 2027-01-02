@@ -282,3 +282,16 @@ html[data-color-mode="dark"] .recipient-section--card .recipient-share__button {
 .cs-player[data-mode="public"] .cs-sticker[data-recipient-print] .cs-print-frame[data-current-print] {
   opacity: 1;
 }
+
+/* Admin mở thiệp để kiểm tra: thay biểu mẫu phản hồi bằng một dòng báo chỉ xem. */
+.recipient-admin-notice {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px dashed currentColor;
+  border-radius: 10px;
+  background: color-mix(in srgb, #fff 72%, transparent);
+  color: #4b3a4f;
+  font-size: .9375rem;
+  line-height: 1.5;
+  text-align: center;
+}

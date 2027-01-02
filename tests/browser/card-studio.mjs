@@ -2812,6 +2812,23 @@ export async function runCardStudioBrowser(
       await recipient.getByRole('dialog', { name: 'Gửi lời đáp này?' }).locator('[data-confirm-ok]').click();
       await reply.locator('form.reply-card').getByText('Lời hồi đáp của bạn đã được gửi', { exact: true }).waitFor();
     }
+    // Admin mở thiệp để kiểm tra: xem được thiệp nhưng không có biểu mẫu gửi phản hồi thay người nhận.
+    const adminContext = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+    await adminContext.route('**/api/auth/me', (route) =>
+      route.fulfill({ json: { user: { id: 'qa-admin', sub: 'qa-admin', role: 'admin', name: 'QA Admin', email: 'qa-admin@example.test' } } }),
+    );
+    const adminView = await adminContext.newPage();
+    await adminView.goto(link);
+    await adminView.locator('[data-recipient-gate] [name=cardName]').fill('Minh Anh');
+    await adminView.locator('[data-recipient-gate]').getByRole('button', { name: 'Mở thiệp', exact: true }).click();
+    const adminPlayer = adminView.locator('.cs-player');
+    await adminPlayer.locator('.cs-env__seal').click();
+    await adminPlayer.locator('.cs-env.is-open').waitFor();
+    await clickExposed(adminPlayer.locator('.cs-env__items.is-risen [data-item="card"]'), adminView);
+    const adminResponse = adminPlayer.locator('.cs-viewer:not([hidden]) [data-response-page]');
+    await adminResponse.locator('.recipient-admin-notice').waitFor({ state: 'attached' });
+    assert.equal(await adminResponse.locator('form.reply-card textarea, .rsvp-panel button').count(), 0);
+    await adminContext.close();
     // Máy tính: phông nền của thiệp phủ kín trang người nhận (không lộ nền web hai bên);
     // nút quay lại là nút tròn ở góc trên bên trái, không chiếm chỗ dưới thiệp.
     const wideContext = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });

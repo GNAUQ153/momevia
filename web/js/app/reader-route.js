@@ -6,9 +6,11 @@ import { isModuleLoadError } from '../core/module-load.js';
 import { icon } from '../ui/icons.js';
 
 export async function mountReaderRoute({
-  id, main, modal, isCurrent, showClosedGift, render, openModal, navigate, setController, setModalDisposer,
+  id, main, modal, isCurrent, showClosedGift, render, openModal, navigate, setController, setModalDisposer, isAdmin = async () => false,
 }) {
   const lifetime = new AbortController();
+  // Hỏi vai trò song song với tải thiệp để không làm chậm lúc mở.
+  const adminCheck = isAdmin().catch(() => false);
   const giftEndpoint = `/gifts/gifts/${encodeURIComponent(id)}`;
   const search = new URLSearchParams(location.search);
   const invite = search.get("invite");
@@ -99,9 +101,14 @@ export async function mountReaderRoute({
   // Thiệp cũ không dùng hộp thoại này giữ thiết lập trong bản thiết kế.
   const replyEnabled = card && !invitation &&
     (gift.deliveryMode || gift.recipientMode === 'self' || gift.documentSnapshot.cardStudio.event?.reply);
-  const canSend = replyEnabled && gift.replyPermissions?.canSend;
+  // Tài khoản quản trị chỉ xem thiệp và đọc lời hồi đáp; máy chủ cũng chặn gửi từ phiên admin.
+  const adminViewer = card && await adminCheck;
+  if (!isCurrent() || lifetime.signal.aborted) return;
+  const replyOpen = replyEnabled && gift.replyPermissions?.canSend;
+  const rsvpOpen = invitation && gift.rsvp && gift.replyPermissions?.canSend && gift.documentSnapshot.cardStudio.replyCard?.enabled !== false;
+  const canSend = replyOpen && !adminViewer;
   const canRead = replyEnabled && gift.replyPermissions?.canRead;
-  const canRsvp = invitation && gift.rsvp && gift.replyPermissions?.canSend && gift.documentSnapshot.cardStudio.replyCard?.enabled !== false;
+  const canRsvp = rsvpOpen && !adminViewer;
   const optionalModuleError = error => {
     if (!isModuleLoadError(error)) throw error;
     return null;
@@ -129,6 +136,14 @@ export async function mountReaderRoute({
     container.append(notice, retry);
     return true;
   };
+  const mountAdminNotice = container => {
+    const notice = document.createElement('p');
+    notice.className = 'recipient-admin-notice';
+    notice.setAttribute('role', 'status');
+    notice.innerHTML = text('gift.reply.adminViewOnly');
+    container.append(notice);
+    return true;
+  };
   const single = gift.deliveryMode === 'single';
   let responseToken = single ? new URLSearchParams(query).get('r') : null;
   const mountRsvpHere = rsvpModule ? container => {
@@ -150,11 +165,11 @@ export async function mountReaderRoute({
       signal: lifetime.signal, onClosed: closed,
     });
     return true;
-  } : canRsvp ? mountUnavailableResponse : undefined;
+  } : canRsvp ? mountUnavailableResponse : rsvpOpen && adminViewer ? mountAdminNotice : undefined;
   // Giữ nguyên phạm vi link mời và mã từng người nhận khi đọc cũng như khi gửi.
   const replyEndpoint = giftEndpoint + '/replies' + (single ? shareQuery : query);
   let reloadReplies;
-  const mountReplyHere = !canSend ? undefined : !replyModule ? mountUnavailableResponse : container => replyModule.mountCardReply(container, { gift, config: gift.documentSnapshot.cardStudio.replyCard, signal: lifetime.signal, closed,
+  const mountReplyHere = replyOpen && adminViewer ? mountAdminNotice : !canSend ? undefined : !replyModule ? mountUnavailableResponse : container => replyModule.mountCardReply(container, { gift, config: gift.documentSnapshot.cardStudio.replyCard, signal: lifetime.signal, closed,
     send: payload => api.post(replyEndpoint, payload, { signal: lifetime.signal }),
     onSent: () => reloadReplies?.(),
   });

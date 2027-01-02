@@ -622,6 +622,8 @@ async function render({ transition = false, resetScroll = false, leaveConfirmed 
       const mounted = await mountReaderRoute({
         id, main, modal, isCurrent: () => generation === renderGeneration,
         showClosedGift, render, openModal, navigate,
+        // Admin mở thiệp để kiểm tra: chỉ xem, không gửi phản hồi thay người nhận.
+        isAdmin: () => loadIdentity().then(() => state.user?.role === 'admin', () => false),
         setController: controller => { routeController = controller; },
         setModalDisposer: dispose => { disposeModal = dispose; },
       });

@@ -14,6 +14,13 @@ export function registerRoutes(router, { config, globalReplies, unlockLimit, ser
   const readerView = async (req, slug, url) => withShareUrl(await service.publicGift(
     slug, url.searchParams.get('invite'), url.searchParams.get('r'), readGiftGrant(req)));
   const ownerShare = gift => giftOwnerView(config.baseUrl, gift);
+  // Admin mở thiệp để kiểm tra: không gửi hay sửa lời hồi đáp, phản hồi tham dự thay người nhận.
+  // Không đọc được phiên (dịch vụ đăng nhập lỗi) thì coi như khách, để người nhận vẫn gửi được.
+  async function rejectAdminResponse(req) {
+    let viewer = null;
+    try { viewer = await resolveUser(req, config.jwtSecret, false); } catch { /* Coi như khách. */ }
+    if (viewer?.role === 'admin') throw localizedError(403, 'errors.gift.adminResponse');
+  }
   router.on('GET', '/health', ({res}) => sendJson(res, 200, {name:'gifts', ok:true}));
   router.on('GET', '/gifts/mine', async ({req,res}) => {
     const user = await resolveUser(req, config.jwtSecret);
@@ -163,6 +170,7 @@ export function registerRoutes(router, { config, globalReplies, unlockLimit, ser
     sendJson(res, 200, { replies: await service.replies(params.slug, url.searchParams.get('invite'), url.searchParams.get('r'), readGiftGrant(req)) });
   });
   router.on('POST', '/gifts/:slug/rsvp', async ({req,res,params,url}) => {
+    await rejectAdminResponse(req);
     if (!globalReplies.consume('all')) throw localizedError(429, 'errors.gift.replyBusy');
     const body = await parseJson(req, 1024);
     const rsvp = await service.respondRsvp(params.slug, url.searchParams.get('invite'), url.searchParams.get('r'), body, readGiftGrant(req));
@@ -170,6 +178,7 @@ export function registerRoutes(router, { config, globalReplies, unlockLimit, ser
     sendJson(res, 200, { rsvp });
   });
   router.on('POST', '/gifts/:slug/replies', async ({req,res,params,url}) => {
+    await rejectAdminResponse(req);
     if (!globalReplies.consume('all')) throw localizedError(429, 'errors.gift.replyBusy');
     const body = await parseJson(req, 8192);
     const reply = await service.reply(params.slug, body, clientIp(req), url.searchParams.get('invite'), url.searchParams.get('r'), readGiftGrant(req));
@@ -177,6 +186,7 @@ export function registerRoutes(router, { config, globalReplies, unlockLimit, ser
     sendJson(res, 201, { reply: replyView(reply), ...(reply.editKeyHash ? { author: authorMetadata(reply, true) } : {}) });
   });
   const authored = editing => async ({ req, res, params, url }) => {
+    if (editing) await rejectAdminResponse(req);
     if (!globalReplies.consume('all')) throw localizedError(429, 'errors.gift.replyBusy');
     const body = await parseJson(req, 8192);
     const result = await service.authorReply(params.slug, editing ? params.id : null, body, url.searchParams.get('invite'), url.searchParams.get('r'), readGiftGrant(req));

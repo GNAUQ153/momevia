@@ -41,7 +41,7 @@ function fixture(t, mode, audience = 'sender') {
   const service = new GiftService({ giftsRepo, repliesRepo, config, repliesLimit: allow, canvas: { repository, profile: { mode: 'json' }, flags: { read: true } } });
   service.analytics = analytics;
   const router = new Router();
-  registerRoutes(router, { service, config, recordGiftResponse, globalReplies: allow, resolveUser: req => req.headers.cookie === 'owner' ? owner : other });
+  registerRoutes(router, { service, config, recordGiftResponse, globalReplies: allow, resolveUser: req => req.headers.cookie === 'owner' ? owner : req.headers.cookie === 'admin' ? { sub: randomUUID(), role: 'admin' } : other });
   async function call(url, body, cookie) {
     const req = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : []);
     Object.assign(req, { method: body ? 'POST' : 'GET', url, socket: { remoteAddress: '127.0.0.1' }, headers: {
@@ -58,6 +58,19 @@ function fixture(t, mode, audience = 'sender') {
     storedGift: () => service.validateSlug(gift.slug),
     secondLegacyGift: () => giftsRepo.insert({ ...gift, id: randomUUID(), slug: randomBytes(18).toString('base64url') }) };
 }
+
+test('Admin sessions cannot send or edit replies or RSVPs on a card', async t => {
+  const f = fixture(t, 'legacy', 'link');
+  const root = '/gifts/' + f.slug;
+  for (const url of [root + '/replies', root + '/replies/' + randomUUID() + '/edit', root + '/rsvp']) {
+    const { status, data } = await f.call(url, { name: 'Admin', message: 'Kiểm tra' }, 'admin');
+    assert.equal(status, 403, url);
+    assert.equal(data.messageKey, 'errors.gift.adminResponse', url);
+  }
+  assert.equal((await f.storedGift()).replyCount, 0);
+  const sent = await f.call(root + '/replies', { name: 'Khách', message: 'Chúc mừng' }, f.otherCookie);
+  assert.notEqual(sent.status, 403);
+});
 
 for (const adapter of ['legacy', 'canvas']) {
   test(adapter + ' JSON sends once, allows author correction under sender-only read and preserves counters', async t => {

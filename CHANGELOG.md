@@ -1,3 +1,9 @@
+## Unreleased - Admin chỉ xem thiệp, không gửi phản hồi thay người nhận (2027-01-02)
+
+- Khi mở thiệp bằng tài khoản quản trị (ví dụ từ nút Mở thiệp trong Admin > Thiệp đã gửi), trang thiệp vẫn xem và đọc lời hồi đáp được, nhưng biểu mẫu gửi lời hồi đáp hoặc xác nhận tham dự được thay bằng dòng báo "Bạn đang xem bằng tài khoản quản trị nên không gửi phản hồi được".
+- Máy chủ từ chối gửi lời hồi đáp, sửa lời hồi đáp và gửi xác nhận tham dự từ phiên admin (403). Khách và người gửi dùng như cũ; nếu không đọc được phiên đăng nhập, máy chủ coi như khách.
+- Cần triển khai Railway trước Hostinger.
+
 ## Unreleased - Gỡ hẳn chủ đề sticker Pixel art (2027-01-02)
 
 - Gỡ chủ đề "Pixel art" cùng 25 sticker đồ ăn pixel khỏi Studio và Danh mục Card Studio của Admin; xóa 25 ảnh PNG (khoảng 280 KB) và câu chữ đi kèm. Tra cứu production ngày 02/01/2027: không bản nháp, thiệp đã gửi hay mẫu thiết kế nào dùng các sticker này.

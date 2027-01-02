@@ -40,18 +40,19 @@ PR sửa code chạy trên production (`src/`, `web/`, `services/`, `private-con
 
 **Các chức năng/thay đổi gần đây được ghi nhận trong CHANGELOG:**
 
-- Chạm vào lời nhắc để lật bao rồi mở nắp, hoặc kéo nắp lên. Bao có nhiều món cho phép chọn từng món theo tên. Hoa mờ dần để dễ nhìn vật phẩm.
-- Khi đổi từ hộp sang bao, Studio hiển thị đúng hình dán và hiệu ứng. Quay lại cùng kiểu hộp sẽ khôi phục màu và mẫu hộp đã chọn. Thiệp pop-up bật lên từ miệng bao.
-- Tiêu đề đổi màu theo giấy và thu phóng cùng bao. Khi sửa chữ, Studio hiển thị mặt có tiêu đề. Vùng soạn chừa thêm chỗ để kéo thiệp lên.
+- Tab Lịch sử phiên bản là bảng: phiên bản, hành động (nhãn màu), người thực hiện (tên, không hiện email), thời gian, lý do. Đánh dấu bản hiện tại và bản đang công bố. Màn hẹp hiện thành từng thẻ.
+- Lọc theo hành động và người thực hiện, có chia trang.
+- Nút Xem thay đổi liệt kê các trường khác so với phiên bản trước (tên, mô tả, chủ đề, thứ tự, giá, bộ sưu tập, vị trí, thiết kế, ảnh bìa, nhạc, bản quyền); trường ngắn hiện giá trị cũ → mới.
+- Nút Khôi phục bản này hỏi lại rồi tạo bản nháp mới từ phiên bản cũ, không tự xuất bản; bản đang công bố giữ nguyên. Nhật ký quản trị ghi hành động Khôi phục bản cũ.
 
 **Các commit gần nhất trên `main`:**
 
+- `e0b293c` - feat(admin): add a filterable Card Studio catalog version history with field diffs and restore-as-draft (2027-01-03)
+- `b230644` - feat(admin): split the Card Studio catalog detail into tabs with a side preview and sticky action bar (2027-01-02)
+- `6ddaf01` - feat(admin): streamline the Card Studio catalog list with advanced filters and bulk actions (2027-01-02)
+- `5116f16` - fix(home): loop the Tet collection carousel seamlessly (2027-01-02)
 - `17f58af` - fix(studio): improve red packet opening, editing and access to enclosed items (2027-01-02)
 - `45a52ff` - feat(studio): add 188 alphabet, number and symbol stickers from four local sets (2027-01-02)
-- `e580866` - feat(gifts): keep admins from replying to cards on behalf of recipients (2027-01-02)
-- `4cee479` - feat(studio): remove the unused Pixel art sticker topic entirely (2027-01-02)
-- `46ba24b` - fix(admin): show the Tet collection notice after the list reloads (2027-01-02)
-- `3fbe69c` - fix(tet): keep the My space header link as plain text (2027-01-02)
 
 > Mục này được đồng bộ tự động sau khi CI đạt. Để thông tin tính năng chính xác, mỗi thay đổi nghiệp vụ phải được ghi trong `CHANGELOG.md` và dùng commit message rõ ràng.
 <!-- MOMEVIA-AUTO-END -->
